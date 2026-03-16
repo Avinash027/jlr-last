@@ -92,73 +92,75 @@ def serialize_doc(doc):
 
 # =============== DATABASE INITIALIZATION ===============
 async def init_db():
-    import bcrypt
-    db = get_database()
+    try:
+        import bcrypt
+        db = get_database()
 
-    # Create default users if not exist
-    users = db.users
-    existing = await users.find_one({"username": "creator"})
-    if not existing:
-        hashed_password = bcrypt.hashpw("creator123".encode('utf-8'), bcrypt.gensalt())
-        await users.insert_one({
-            "username": "creator",
-            "password_hash": hashed_password.decode('utf-8'),
-            "role": "creator",
-            "full_name": "Default Creator",
-            "created_at": datetime.utcnow()
-        })
-        print("✅ Default creator account created")
+        # Create default users if not exist
+        users = db.users
+        existing = await users.find_one({"username": "creator"})
+        if not existing:
+            hashed_password = bcrypt.hashpw("creator123".encode('utf-8'), bcrypt.gensalt())
+            await users.insert_one({
+                "username": "creator",
+                "password_hash": hashed_password.decode('utf-8'),
+                "role": "creator",
+                "full_name": "Default Creator",
+                "created_at": datetime.utcnow()
+            })
+            print("✅ Default creator account created")
 
-    # Create operator user if not exist
-    operator_exists = await users.find_one({"username": "operator"})
-    if not operator_exists:
-        hashed_password = bcrypt.hashpw("operator123".encode('utf-8'), bcrypt.gensalt())
-        await users.insert_one({
-            "username": "operator",
-            "password_hash": hashed_password.decode('utf-8'),
-            "role": "user",
-            "full_name": "Default Operator",
-            "created_at": datetime.utcnow()
-        })
-        print("✅ Default operator account created")
+        # Create operator user if not exist
+        operator_exists = await users.find_one({"username": "operator"})
+        if not operator_exists:
+            hashed_password = bcrypt.hashpw("operator123".encode('utf-8'), bcrypt.gensalt())
+            await users.insert_one({
+                "username": "operator",
+                "password_hash": hashed_password.decode('utf-8'),
+                "role": "user",
+                "full_name": "Default Operator",
+                "created_at": datetime.utcnow()
+            })
+            print("✅ Default operator account created")
 
-    # Create ADMIN super user if not exist
-    admin_exists = await users.find_one({"username": "ADMIN"})
-    if not admin_exists:
-        hashed_password = bcrypt.hashpw("ADMIN123".encode('utf-8'), bcrypt.gensalt())
-        await users.insert_one({
-            "username": "ADMIN",
-            "password_hash": hashed_password.decode('utf-8'),
-            "role": "admin",
-            "full_name": "Super Administrator",
-            "created_at": datetime.utcnow()
-        })
-        print("✅ ADMIN super user account created (username: ADMIN, password: ADMIN123)")
+        # Create ADMIN super user if not exist
+        admin_exists = await users.find_one({"username": "ADMIN"})
+        if not admin_exists:
+            hashed_password = bcrypt.hashpw("ADMIN123".encode('utf-8'), bcrypt.gensalt())
+            await users.insert_one({
+                "username": "ADMIN",
+                "password_hash": hashed_password.decode('utf-8'),
+                "role": "admin",
+                "full_name": "Super Administrator",
+                "created_at": datetime.utcnow()
+            })
+            print("✅ ADMIN super user account created (username: ADMIN, password: ADMIN123)")
 
-    # Create indexes for existing collections
-    await users.create_index("username", unique=True)
-    await db.video_steps.create_index("video_id")
-    await db.comments.create_index([("entity_type", 1), ("entity_id", 1)])
-    await db.user_progress.create_index([("user_id", 1), ("video_id", 1)])
-    await db.videos.create_index("wes_number", unique=True, sparse=True)
+        # Create indexes for existing collections
+        await users.create_index("username", unique=True)
+        await db.video_steps.create_index("video_id")
+        await db.comments.create_index([("entity_type", 1), ("entity_id", 1)])
+        await db.user_progress.create_index([("user_id", 1), ("video_id", 1)])
+        await db.videos.create_index("wes_number", unique=True, sparse=True)
+        # Create indexes for new ERP collections
+        await db.stations.create_index("station_number", unique=True)
+        await db.gspas.create_index("gspas_number", unique=True)
+        await db.elements.create_index("wes_number", unique=True, sparse=True)
+        await db.elements.create_index([("gspas_id", 1), ("element_number", 1)])
+        await db.station_element_map.create_index([("station_id", 1), ("element_id", 1)])
+        await db.operators.create_index("qps_id", unique=True)
+        await db.operators.create_index("user_id")
+        await db.pfmea_details.create_index([("element_id", 1), ("wes_number", 1)])
+        await db.control_plan_details.create_index([("element_id", 1), ("wes_number", 1)])
+        await db.execution_logs.create_index("execution_id", unique=True)
+        await db.execution_logs.create_index([("station_id", 1), ("operator_id", 1), ("timestamp", -1)])
 
-    # Create indexes for new ERP collections
-    await db.stations.create_index("station_number", unique=True)
-    await db.gspas.create_index("gspas_number", unique=True)
-    await db.elements.create_index("wes_number", unique=True, sparse=True)
-    await db.elements.create_index([("gspas_id", 1), ("element_number", 1)])
-    await db.station_element_map.create_index([("station_id", 1), ("element_id", 1)])
-    await db.operators.create_index("qps_id", unique=True)
-    await db.operators.create_index("user_id")
-    await db.pfmea_details.create_index([("element_id", 1), ("wes_number", 1)])
-    await db.control_plan_details.create_index([("element_id", 1), ("wes_number", 1)])
-    await db.execution_logs.create_index("execution_id", unique=True)
-    await db.execution_logs.create_index([("station_id", 1), ("operator_id", 1), ("timestamp", -1)])
+        # Seed sample data for testing
+        await seed_sample_data(db)
 
-    # Seed sample data for testing
-    await seed_sample_data(db)
-
-    print("✅ Database initialized successfully with ERP schema")
+        print("✅ Database initialized successfully with ERP schema")
+    except Exception as e:
+        print(f"⚠️  Database initialization skipped or failed: {e}")
 
 async def seed_sample_data(db):
     """Seed sample stations, GSPAS, and elements for testing"""
