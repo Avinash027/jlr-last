@@ -3,7 +3,7 @@
    Super Admin Dashboard Logic
 ================================================================ */
 
-const API = 'http://localhost:8005';
+const API = '';
 
 // ── Auth guard ──────────────────────────────────────────────────
 (function () {

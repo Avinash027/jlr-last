@@ -1,5 +1,5 @@
 // API Base URL
-const API_BASE = 'http://localhost:8005';
+const API_BASE = '';
 
 // Check if already logged in
 function checkAuth() {
