@@ -1,0 +1,19 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Local Database / Logs
+*.log
+mongo_data/
+
+# Heavy Files & Videos (GitHub rejects files > 100MB)
+uploads/
+frontend/uploads/
+*.mp4
+*.mkv
+*.avi
+*.mov
+
+# Environment variables (Docker reads .env directly)
+.env
