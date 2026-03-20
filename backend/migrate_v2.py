@@ -8,7 +8,13 @@ from datetime import datetime
 from motor.motor_asyncio import AsyncIOMotorClient
 from bson import ObjectId
 
-MONGO_URL = "mongodb://localhost:27017"
+import os
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+MONGO_URL = "mongodb+srv://Avinash:Avi12@cluster0.gwrwomo.mongodb.net/?appName=Cluster0"
 DB_NAME   = "Manufacturing_ERP_Training"
 
 STATION_NAMES = {

@@ -395,8 +395,8 @@ async def process_video(
             INSTEAD, use the imperative mood (e.g., "Go to the bin and pick up the support bracket," or "Check the part number on the label"). Use automotive terminology appropriately (bolt, stud, bracket, torque).
 
             CRITICAL MULTILINGUAL DIRECTIVE:
-            You must provide the 'what', 'how', and 'why' fields translated into English ('en'), Marathi ('mr'), and Hindi ('hi').
-
+            You must provide the 'what', 'how', and 'why' fields translated into English ('en'), Marathi ('mr'), Hindi ('hi'), Slovak ('sk'), Tamil ('ta'), and Telugu ('te').
+            
             Return the output STRICTLY as a JSON object matching this schema:
             {
               "full_transcript_english": "The continuous narrative text of the whole video in English...",
@@ -405,9 +405,9 @@ async def process_video(
                   "step_number": 1,
                   "start_time": 0.0,
                   "end_time": 5.5,
-                  "what": {"en": "English title", "mr": "Marathi title", "hi": "Hindi title"},
-                  "how": {"en": "English steps", "mr": "Marathi steps", "hi": "Hindi steps"},
-                  "why": {"en": "English reason", "mr": "Marathi reason", "hi": "Hindi reason"}
+                  "what": {"en": "English title", "mr": "Marathi title", "hi": "Hindi title", "sk": "Slovak title", "ta": "Tamil title", "te": "Telugu title"},
+                  "how": {"en": "English steps", "mr": "Marathi steps", "hi": "Hindi steps", "sk": "Slovak steps", "ta": "Tamil steps", "te": "Telugu steps"},
+                  "why": {"en": "English reason", "mr": "Marathi reason", "hi": "Hindi reason", "sk": "Slovak reason", "ta": "Tamil reason", "te": "Telugu reason"}
                 }
               ]
             }
@@ -642,9 +642,9 @@ async def add_custom_step(
             Address the operator directly (e.g. "Pick up the part"). 
             Return STRICTLY a JSON object matching this schema:
             {
-              "what": {"en": "English title", "mr": "Marathi title", "hi": "Hindi title"},
-              "how": {"en": "English instructions", "mr": "Marathi instructions", "hi": "Hindi instructions"},
-              "why": {"en": "English reason", "mr": "Marathi reason", "hi": "Hindi reason"}
+              "what": {"en": "English title", "mr": "Marathi title", "hi": "Hindi title", "sk": "Slovak title", "ta": "Tamil title", "te": "Telugu title"},
+              "how": {"en": "English instructions", "mr": "Marathi instructions", "hi": "Hindi instructions", "sk": "Slovak instructions", "ta": "Tamil instructions", "te": "Telugu instructions"},
+              "why": {"en": "English reason", "mr": "Marathi reason", "hi": "Hindi reason", "sk": "Slovak reason", "ta": "Tamil reason", "te": "Telugu reason"}
             }
             """
             model = genai.GenerativeModel('gemini-2.5-flash')
