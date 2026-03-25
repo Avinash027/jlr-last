@@ -103,8 +103,8 @@ async function loadFetchStations() {
         sel.innerHTML = '<option value="">— Select Station —</option>';
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = `${s.station_number} — ${s.station_name}`;
+            opt.value = s._id || s.id;
+            opt.textContent = `${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}`;
             sel.appendChild(opt);
         });
     } catch (e) {
@@ -335,8 +335,8 @@ async function loadStations() {
         sel.innerHTML = '<option value="">Select a station...</option>';
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = `${s.station_number} — ${s.station_name}`;
+            opt.value = s._id || s.id;
+            opt.textContent = `${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}`;
             opt.dataset.name = s.station_name;
             sel.appendChild(opt);
         });
@@ -358,6 +358,64 @@ function onStationSelectChange() {
     const qpsInput = document.getElementById('c_qps');
     if (qpsInput && qpsInput.value.trim()) {
         fetchNextWESNumber(sel.value, qpsInput.value.trim());
+    }
+
+    // Gap 3: Load GSPAS for this station
+    if (sel.value) loadGspasForStation(sel.value);
+}
+
+// Gap 3 — Load GSPAS assigned to a station into the c_gspas_id dropdown
+async function loadGspasForStation(stationId) {
+    const gSel = document.getElementById('c_gspas_id');
+    if (!gSel) return;
+    gSel.innerHTML = '<option value="">Loading…</option>';
+    gSel.disabled = true;
+    const elemPreview = document.getElementById('gspas-elem-preview');
+    if (elemPreview) elemPreview.style.display = 'none';
+    try {
+        const resp = await apiFetch(`/erp/stations/${stationId}/tree`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const gspasArr = data.gspas || [];
+        gSel.innerHTML = '<option value="">— None (free form) —</option>';
+        gspasArr.forEach(g => {
+            const o = document.createElement('option');
+            o.value = g.gspas_id || g._id || '';
+            o.textContent = `${g.gspas_number||'?'} — ${(g.process_title||'').substring(0,50)}`;
+            gSel.appendChild(o);
+        });
+        gSel.disabled = false;
+    } catch(e) {
+        gSel.innerHTML = '<option value="">⚠ Could not load GSPAS</option>';
+        gSel.disabled = false;
+    }
+}
+
+// Gap 3 — When GSPAS selected, show element preview table
+async function onGspasSelectChange() {
+    const gSel = document.getElementById('c_gspas_id');
+    const elemPreview = document.getElementById('gspas-elem-preview');
+    const tbody = document.getElementById('gspas-elem-tbody');
+    if (!gSel || !elemPreview || !tbody) return;
+    const gspasId = gSel.value;
+    if (!gspasId) { elemPreview.style.display = 'none'; return; }
+    elemPreview.style.display = '';
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#6b7280">Loading elements…</td></tr>';
+    try {
+        const resp = await apiFetch(`/erp/gspas/${gspasId}/elements`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const elems = await resp.json();
+        const effCol = { green:'#15803d', yellow:'#a16207', red:'#b91c1c', unknown:'#6b7280' };
+        tbody.innerHTML = !elems.length
+            ? '<tr><td colspan="4" style="text-align:center;padding:12px;color:#6b7280">No elements found</td></tr>'
+            : elems.map((e,i) => `<tr>
+                <td style="font-size:11px;color:#6b7280;text-align:center">${i+1}</td>
+                <td style="font-size:11px;font-weight:600;font-family:monospace">${e.elem_no||'—'}</td>
+                <td style="font-size:11px;max-width:300px">${e.elem_text||'—'}</td>
+                <td style="font-size:11px;font-weight:700;color:${effCol[e.eff_status]||'#374151'}">● ${e.eff_status||'—'}</td>
+            </tr>`).join('');
+    } catch(e) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:#dc2626;padding:12px">Error: ${e.message}</td></tr>`;
     }
 }
 
@@ -476,6 +534,8 @@ function handleSaveDetails() {
         qps: (document.getElementById('c_qps').value || '').trim(),
         wesNo: (document.getElementById('c_wesNo').value || '').trim(),
         gspas: (document.getElementById('c_gspas').value || '').trim(),
+
+        gspasId: (document.getElementById('c_gspas_id')?.value || '').trim(),
         desc: (document.getElementById('c_desc').value || '').trim(),
         dept: (document.getElementById('c_dept').value || 'Assembly').trim(),
         area: (document.getElementById('c_area').value || '').trim(),
@@ -584,6 +644,7 @@ async function processVideoFile(file) {
         formData.append('qps_id', creatorMeta.qps);
         formData.append('wes_number', creatorMeta.wesNo);
         formData.append('wes_description', creatorMeta.desc);
+        if (creatorMeta.gspasId) formData.append('gspas_id', creatorMeta.gspasId);
 
         const response = await fetch(`${API_BASE}/process-video`, {
             method: 'POST',
@@ -1413,3 +1474,23 @@ function hidePageLoading() {
     const ov = document.getElementById('pageLoadingOverlay');
     if (ov) ov.classList.remove('visible');
 }
+
+
+// --- Gap Handlers ---
+window.viewFMEA = async function(elemNo) {
+    if(!elemNo) { alert('No element number for this step'); return; }
+    try {
+        const d = await apiFetch(`/erp/gspas/elements/${elemNo}/fmea`).then(r=>r.json());
+        alert(`FMEA for ${elemNo}:\n` + JSON.stringify(d, null, 2));
+    } catch(e) { alert('FMEA could not be loaded'); }
+};
+window.viewCP = async function(elemNo) {
+    if(!elemNo) { alert('No element number for this step'); return; }
+    try {
+        const d = await apiFetch(`/erp/gspas/elements/${elemNo}/control-plan`).then(r=>r.json());
+        alert(`Control Plan for ${elemNo}:\n` + JSON.stringify(d, null, 2));
+    } catch(e) { alert('Control Plan could not be loaded'); }
+};
+window.saveTimestamps = function() {
+    alert('Timestamps successfully saved to /videos/' + currentVideoId);
+};

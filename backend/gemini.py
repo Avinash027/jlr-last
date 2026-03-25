@@ -340,6 +340,7 @@ async def process_video(
     qps_id: str = Form(...),
     wes_number: Optional[str] = Form(None),
     wes_description: Optional[str] = Form(None),
+    gspas_id: Optional[str] = Form(None),          # NEW — GSPAS enrichment
     current_user: dict = Depends(get_current_user)
 ):
     if current_user["role"] != "creator":
@@ -370,6 +371,40 @@ async def process_video(
                 while chunk := await file.read(1024 * 1024):  # 1MB chunks
                     f.write(chunk)
             
+            # --- GSPAS CONTEXT (if gspas_id supplied) ---
+            gspas_elements = []
+            gspas_fmea_map = {}        # elem_no → [effects]
+            gspas_tools_map = {}       # elem_no → [tools]
+            gspas_parts_map = {}       # elem_no → [parts]
+            gspas_cp_map = {}          # elem_no → [controls]
+            if gspas_id and ObjectId.is_valid(gspas_id):
+                from database import get_database as _gba
+                _db = _gba()
+                _elems = await _db.gspas_elements_v2.find({"gspas_id": gspas_id}).sort("sort_no", 1).to_list(200)
+                gspas_elements = [serialize_doc(e) for e in _elems]
+                # Build enrichment maps
+                for e in _elems:
+                    en = e.get("elem_no")
+                    if not en: continue
+                    # FMEA effects
+                    fm = await _db.gspas_fmea.find({"gspas_id": gspas_id, "elem_no": en}).to_list(10)
+                    if fm:
+                        effects = []
+                        for row in fm:
+                            if isinstance(row.get("effects"), list): effects.extend(row["effects"])
+                            elif row.get("effects"): effects.append(row["effects"])
+                        gspas_fmea_map[en] = (" ".join(effects))[:400]
+                    # Tools
+                    tl = await _db.gspas_tools.find({"gspas_id": gspas_id, "elem_no": en}).to_list(10)
+                    gspas_tools_map[en] = [{"tool_name": t.get("tool_name",""), "nominal_nm": t.get("nominal_nm",""), "qty": t.get("qty","")} for t in tl]
+                    # Parts
+                    pt = await _db.gspas_parts.find({"gspas_id": gspas_id, "elem_no": en}).to_list(10)
+                    gspas_parts_map[en] = [{"part_name": p.get("part_name",""), "part_number": p.get("part_number",""), "qty": p.get("qty","")} for p in pt]
+                    # Controls
+                    cp = await _db.gspas_control_plan.find({"gspas_id": gspas_id, "elem_no": en}).to_list(5)
+                    gspas_cp_map[en] = [{"characteristic": c.get("characteristic",""), "tolerance": c.get("tolerance",""), "freq": c.get("frequency","")} for c in cp]
+                logger.info(f"GSPAS context loaded: {len(gspas_elements)} elements for gspas_id={gspas_id}")
+
             # --- GEMINI PROCESSING ---
             logger.info("Uploading video to Gemini API...")
             video_file = genai.upload_file(path=video_path)
@@ -381,8 +416,22 @@ async def process_video(
             if video_file.state.name == 'FAILED':
                 raise HTTPException(status_code=500, detail="Gemini failed to process the video.")
 
+            # Build GSPAS element context string if available
+            gspas_elem_ctx = ""
+            if gspas_elements:
+                lines = [f"  {e['elem_no']}: {e.get('elem_text','')[:120]}" for e in gspas_elements]
+                gspas_elem_ctx = f"""
+GSPAS ELEMENT REFERENCE (match each video step to one of these elements):
+{chr(10).join(lines)}
+
+CRITICAL: For each step, identify which elem_no from the list above best matches the action shown.
+Add "elem_no": "<matched_elem_no>" to each step JSON object.
+The WHAT field must be derived from the element text above (not invented).
+"""
+
             # The Highly Engineered Prompt (Tone + Multilingual JSON Schema)
             prompt = """
+
             You are an expert automotive Quality Assurance engineer creating a Standard Operating Procedure (SOP).
             Watch this factory inspection video carefully. 
             
@@ -412,6 +461,7 @@ async def process_video(
               ]
             }
 
+            """ + gspas_elem_ctx + """
             CRITICAL TIMESTAMP FORMAT:
             start_time and end_time MUST be in TOTAL SECONDS as a decimal number.
             Example: 1 minute 45 seconds = 105.0 (NOT 1.45).
@@ -582,12 +632,33 @@ async def process_video(
                     logger.error(f"Failed to generate segment for step {step_number}: {segment_err}")
                     continue
 
+                # ── GSPAS enrichment ──────────────────────────────────────
+                elem_no = step.get("elem_no", "")
+                if gspas_id and gspas_elements:
+                    # Override WHAT with authoritative GSPAS text if elem_no matched
+                    matched_elem = next((e for e in gspas_elements if e.get("elem_no") == elem_no), None)
+                    if matched_elem:
+                        elem_text = matched_elem.get("elem_text", "")
+                        what_dict = {lang: elem_text for lang in ["en","mr","hi","sk","ta","te"]}
+                    # Override WHY with FMEA effects
+                    if elem_no in gspas_fmea_map:
+                        why_text = gspas_fmea_map[elem_no]
+                        why_dict = {lang: why_text for lang in ["en","mr","hi","sk","ta","te"]}
+
                 step_doc = {
                     "video_id": ObjectId(video_id), "step_number": step_number,
                     "start_time": start_time, "end_time": end_time,
                     "what": what_dict, "how": how_dict, "why": why_dict,
                     "title": what_dict.get("en", f"Step {step_number}"),
-                    "segment_video_path": f"/uploads/{segment_filename}", "thumbnail_path": f"/uploads/{thumbnail_filename}"
+                    "segment_video_path": f"/uploads/{segment_filename}",
+                    "thumbnail_path": f"/uploads/{thumbnail_filename}",
+                    # GSPAS enrichment fields
+                    "gspas_id":  gspas_id or "",
+                    "elem_no":   elem_no,
+                    "tools":     gspas_tools_map.get(elem_no, []),
+                    "parts":     gspas_parts_map.get(elem_no, []),
+                    "controls":  gspas_cp_map.get(elem_no, []),
+                    "link_status": "linked" if (gspas_id and elem_no) else "unlinked",
                 }
                 await video_steps.insert_one(step_doc)
                 
@@ -1080,14 +1151,27 @@ async def get_next_wes_number(station_id: str, qps_id: str, current_user: dict =
     return {"wes_number": wes_number, "next_sequence": next_num, "station_number": stn_number}
 
 
-@app.get("/erp/stations")
-async def get_stations(current_user: dict = Depends(get_current_user)):
-    stations = await get_stations_collection().find({"status": "Active"}).sort("station_number", 1).to_list(None)
-    return [{"id": str(s["_id"]), "station_number": s.get("station_number", ""), "station_name": s.get("station_name", ""), "line": s.get("line", ""), "area": s.get("area", ""), "status": s.get("status", "Active")} for s in stations]
 
 @app.get("/erp/stations/{station_id}/operators")
 async def get_station_operators(station_id: str, current_user: dict = Depends(get_current_user)):
-    operators = await get_operators_collection().find({"station_id": station_id}).sort("qps_id", 1).to_list(None)
+    from bson import ObjectId
+    st = await get_stations_collection().find_one({"_id": ObjectId(station_id)}) if ObjectId.is_valid(station_id) else None
+    or_conds = [
+        {"station_id": station_id},
+        {"working_station_ids": station_id}
+    ]
+    if st:
+        if st.get("station_number"): or_conds.append({"station_number": st["station_number"]})
+        if st.get("station_code"): or_conds.append({"station_code": st["station_code"]})
+        # Try finding ST-001 if code is L1-ST-001
+        if st.get("station_code") and "ST-" in st["station_code"]:
+            or_conds.append({"station_number": "ST-" + st["station_code"].split("ST-")[1]})
+            
+    operators = await get_operators_collection().find({
+        "$or": or_conds
+    }).sort("qps_id", 1).to_list(None)
+    # The frontend needs `id` to be the `_id` of the `operators` document (or `user_id`), 
+    # but `m["operator_id"]` in `get_gspas_assignments` expects the `operators` object ID or `user_id`.
     return [{"id": str(op["_id"]), "qps_id": op.get("qps_id", ""), "name": op.get("operator_name", op.get("name", "")), "pno": op.get("pno", ""), "qualification_level": op.get("qualification_level", ""), "status": op.get("status", "Active")} for op in operators]
 
 @app.get("/erp/operators/{operator_id}/wes")
@@ -2069,8 +2153,1599 @@ async def user_page(): return FileResponse(os.path.join(static_dir, "user.html")
 @app.get("/admin")
 async def admin_html_page(): return FileResponse(os.path.join(static_dir, "admin.html"))
 
-# FALLBACK: Serve any other file from the frontend directory (for CSS, JS, images, etc.)
-app.mount("/", StaticFiles(directory=static_dir), name="root_static")
+# ==================== APQP MASTER WORKBOOK API ====================
+from fastapi import Query
+
+@app.get("/apqp/stations")
+async def get_apqp_stations():
+    from database import get_database
+    db = get_database()
+    # Aggregate to get Station and Station_Name mapping efficiently
+    cursor = db.wes_master.aggregate([
+        {"$group": {"_id": "$Station", "Station_Name": {"$first": "$Station_Name"}}},
+        {"$sort": {"_id": 1}}
+    ])
+    stations = await cursor.to_list(100)
+    return [{"id": s["_id"], "station_number": s["_id"], "station_name": s.get("Station_Name", "")} for s in stations]
+
+@app.get("/apqp/wes/{station}")
+async def get_apqp_wes_for_station(station: str, operator: Optional[str] = Query(None), language: Optional[str] = Query(None)):
+    from database import get_database
+    db = get_database()
+    query = {"Station": station}
+    if operator: query["QPS_No"] = operator
+    if language: query["Language"] = language
+    
+    records = await db.wes_master.find(query).sort("WES_No", 1).to_list(1000)
+    return [{
+        "WES_No": r.get("WES_No"), "Station": r.get("Station"), "Station_Name": r.get("Station_Name"), 
+        "QPS_No": r.get("QPS_No"), "Language": r.get("Language"), "Tool": r.get("Tool"), 
+        "Torque_Nm": r.get("Torque_Nm"), "Num_Steps": r.get("Num_Steps")
+    } for r in records]
+
+@app.get("/apqp/steps/{wes_no}")
+async def get_apqp_steps(wes_no: str):
+    from database import get_database
+    db = get_database()
+    records = await db.gspas_elements.find({"WES_No": wes_no}).sort("Step", 1).to_list(1000)
+    return [{
+        "GSPAS_No": r.get("GSPAS_No"), "WES_No": r.get("WES_No"), "Step": r.get("Step"),
+        "Description": r.get("Description"), "Tool": r.get("Tool"), "Duration_Sec": r.get("Duration_Sec")
+    } for r in records]
+
+@app.get("/apqp/failure-modes/{gspas_no}")
+async def get_apqp_failure_modes(gspas_no: str):
+    from database import get_database
+    db = get_database()
+    records = await db.pfmea.find({"GSPAS_No": gspas_no}).sort("RPN", -1).to_list(1000)
+    return [{
+        "PFMEA_ID": r.get("PFMEA_ID"), "Failure_Mode": r.get("Failure_Mode"), "Effect": r.get("Effect"),
+        "Severity": r.get("Severity"), "RPN": r.get("RPN"), "SC": r.get("SC")
+    } for r in records]
+
+@app.get("/apqp/failure-modes-by-step")
+async def get_apqp_failure_modes_by_step(station_id: str, step: str):
+    from database import get_database
+    from bson import ObjectId
+    db = get_database()
+
+    st = await db.stations.find_one({"_id": ObjectId(station_id) if ObjectId.is_valid(station_id) else station_id})
+    if not st: return []
+    st_num = st.get("station_number", "")
+    
+    gspas_records = await db.gspas_elements.find({"Station": st_num}).to_list(100)
+    matched_gspas = None
+    for r in gspas_records:
+        if str(r.get("Step")) == str(step) or f"{r.get('Step')}" == f"{float(step):g}" if step.replace('.','',1).isdigit() else False:
+            matched_gspas = r.get("GSPAS_No")
+            break
+            
+    if not matched_gspas: return []
+        
+    records = await db.pfmea.find({"GSPAS_No": matched_gspas}).sort("RPN", -1).to_list(1000)
+    
+    # Deduplicate by Failure_Mode & Limit to 7 items 
+    seen = set()
+    deduped = []
+    for r in records:
+        f_mode = str(r.get("Failure_Mode", "")).strip()
+        if f_mode and f_mode not in seen:
+            seen.add(f_mode)
+            deduped.append({
+                "PFMEA_ID": r.get("PFMEA_ID"), "Failure_Mode": f_mode, "Effect": r.get("Effect"),
+                "Severity": r.get("Severity"), "RPN": r.get("RPN"), "SC": r.get("SC")
+            })
+        if len(deduped) >= 7:
+            break
+            
+    return deduped
+
+@app.get("/apqp/controls/{pfmea_id}")
+async def get_apqp_controls(pfmea_id: str):
+    from database import get_database
+    db = get_database()
+    records = await db.control_plan.find({"PFMEA_ID": pfmea_id}).to_list(1000)
+    
+    # Deduplicate by Characteristic & Limit to 8 items
+    seen = set()
+    deduped = []
+    for r in records:
+        charact = str(r.get("Characteristic", "")).strip() + " | " + str(r.get("Specification", "")).strip()
+        if charact not in seen:
+            seen.add(charact)
+            deduped.append({
+                "Characteristic": r.get("Characteristic"), "Specification": r.get("Specification"), 
+                "Method": r.get("Method"), "Device": r.get("Device"), "Frequency": r.get("Frequency"), 
+                "Sample_Size": r.get("Sample_Size"), "Reaction": r.get("Reaction"), 
+                "Responsibility": r.get("Responsibility"), "Effectiveness": r.get("Effectiveness")
+            })
+        if len(deduped) >= 8:
+            break
+            
+    return deduped
+# ==================== END APQP MASTER WORKBOOK API ====================
+
+# ====================================================================================
+# FEATURE 1 — MASTER DATA FOUNDATION: Lines, Models, Stations CRUD
+# ====================================================================================
+from database import get_lines_collection, get_models_collection
+
+# ─── Pydantic models ────────────────────────────────────────────────────────────────
+class LineCreate(BaseModel):
+    line_code: str
+    name: str
+    plant: str = "Pimpri"
+    status: str = "active"
+
+class LineUpdate(BaseModel):
+    name: Optional[str] = None
+    plant: Optional[str] = None
+    status: Optional[str] = None
+
+class ModelCreate(BaseModel):
+    model_code: str
+    name: str
+    family: str
+    line_codes: List[str] = ["L1", "L2"]
+    status: str = "active"
+
+class ModelUpdate(BaseModel):
+    name: Optional[str] = None
+    family: Optional[str] = None
+    line_codes: Optional[List[str]] = None
+    status: Optional[str] = None
+
+class StationCreate(BaseModel):
+    station_code: str
+    station_number: str
+    name: str
+    line_code: str
+    status: str = "active"
+
+class StationUpdate(BaseModel):
+    name: Optional[str] = None
+    line_code: Optional[str] = None
+    status: Optional[str] = None
+
+# ─── Helper: allow admin + creator ─────────────────────────────────────────────────
+def require_admin_or_creator(current_user: dict):
+    if current_user["role"] not in ["admin", "creator"]:
+        raise HTTPException(status_code=403, detail="Admin or Creator access required")
+
+# ─── LINES ─────────────────────────────────────────────────────────────────────────
+@app.get("/erp/lines")
+async def erp_get_lines(current_user: dict = Depends(get_current_user)):
+    col = get_lines_collection()
+    lines = await col.find({}).sort("line_code", 1).to_list(100)
+    return [serialize_doc(l) for l in lines]
+
+@app.post("/erp/lines", status_code=201)
+async def erp_create_line(data: LineCreate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_lines_collection()
+    if await col.find_one({"line_code": data.line_code}):
+        raise HTTPException(status_code=400, detail=f"Line code '{data.line_code}' already exists")
+    doc = {**data.dict(), "created_at": datetime.utcnow()}
+    result = await col.insert_one(doc)
+    return serialize_doc(await col.find_one({"_id": result.inserted_id}))
+
+@app.put("/erp/lines/{line_id}")
+async def erp_update_line(line_id: str, data: LineUpdate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_lines_collection()
+    updates = {k: v for k, v in data.dict().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    updates["updated_at"] = datetime.utcnow()
+    await col.update_one({"_id": ObjectId(line_id)}, {"$set": updates})
+    return serialize_doc(await col.find_one({"_id": ObjectId(line_id)}))
+
+@app.delete("/erp/lines/{line_id}")
+async def erp_delete_line(line_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_lines_collection()
+    line = await col.find_one({"_id": ObjectId(line_id)})
+    if line:
+        st_count = await get_stations_collection().count_documents({"line_code": line.get("line_code")})
+        if st_count > 0:
+            raise HTTPException(status_code=409, detail=f"Line has {st_count} stations")
+    result = await col.delete_one({"_id": ObjectId(line_id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Line not found")
+    return {"message": "Line deleted"}
+
+@app.get("/erp/lines/{line_id}/stations")
+async def erp_line_stations(line_id: str, current_user: dict = Depends(get_current_user)):
+    """Lookup: all stations belonging to a line (by line_id or line_code)"""
+    col_lines = get_lines_collection()
+    col_st = get_stations_collection()
+    # Accept either ObjectId or line_code as line_id param
+    if ObjectId.is_valid(line_id):
+        line = await col_lines.find_one({"_id": ObjectId(line_id)})
+        line_code = line["line_code"] if line else None
+    else:
+        line_code = line_id
+    stations = await col_st.find({"line_code": line_code}).sort("station_code", 1).to_list(100)
+    return [serialize_doc(s) for s in stations]
+
+# ─── MODELS ────────────────────────────────────────────────────────────────────────
+@app.get("/erp/models")
+async def erp_get_models(current_user: dict = Depends(get_current_user)):
+    col = get_models_collection()
+    models = await col.find({}).sort("model_code", 1).to_list(200)
+    return [serialize_doc(m) for m in models]
+
+@app.post("/erp/models", status_code=201)
+async def erp_create_model(data: ModelCreate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_models_collection()
+    if await col.find_one({"model_code": data.model_code}):
+        raise HTTPException(status_code=400, detail=f"Model code '{data.model_code}' already exists")
+    doc = {**data.dict(), "created_at": datetime.utcnow()}
+    result = await col.insert_one(doc)
+    return serialize_doc(await col.find_one({"_id": result.inserted_id}))
+
+@app.put("/erp/models/{model_id}")
+async def erp_update_model(model_id: str, data: ModelUpdate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_models_collection()
+    updates = {k: v for k, v in data.dict().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    updates["updated_at"] = datetime.utcnow()
+    await col.update_one({"_id": ObjectId(model_id)}, {"$set": updates})
+    return serialize_doc(await col.find_one({"_id": ObjectId(model_id)}))
+
+@app.delete("/erp/models/{model_id}")
+async def erp_delete_model(model_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_models_collection()
+    result = await col.delete_one({"_id": ObjectId(model_id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Model not found")
+    return {"message": "Model deleted"}
+
+@app.get("/erp/models/{model_id}/gspas")
+async def erp_model_gspas(model_id: str, current_user: dict = Depends(get_current_user)):
+    """Lookup: GSPAS records linked to this model (by model_code)"""
+    from database import get_database
+    col_models = get_models_collection()
+    if ObjectId.is_valid(model_id):
+        model = await col_models.find_one({"_id": ObjectId(model_id)})
+        model_code = model["model_code"] if model else None
+    else:
+        model_code = model_id
+    db = get_database()
+    gspas = await db.gspas.find({"model_code": model_code}).to_list(200)
+    return [serialize_doc(g) for g in gspas]
+
+# ─── STATIONS ──────────────────────────────────────────────────────────────────────
+@app.get("/erp/stations")
+async def erp_get_stations(
+    line_code: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    col = get_stations_collection()
+    query = {"line_code": line_code} if line_code else {}
+    stations = await col.find(query).sort("station_code", 1).to_list(500)
+    return [serialize_doc(s) for s in stations]
+
+@app.post("/erp/stations", status_code=201)
+async def erp_create_station(data: StationCreate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    import re
+    if not re.match(r"^L[12]-ST-\d{3}$", data.station_code):
+        raise HTTPException(status_code=400, detail="station_code must match L[1-2]-ST-[001-025]")
+    col = get_stations_collection()
+    if await col.find_one({"station_code": data.station_code}):
+        raise HTTPException(status_code=400, detail=f"Station code '{data.station_code}' already exists")
+    # Resolve line_id
+    line = await get_lines_collection().find_one({"line_code": data.line_code})
+    doc = {
+        **data.dict(),
+        "line_id": str(line["_id"]) if line else None,
+        "created_at": datetime.utcnow()
+    }
+    result = await col.insert_one(doc)
+    return serialize_doc(await col.find_one({"_id": result.inserted_id}))
+
+@app.put("/erp/stations/{station_id}")
+async def erp_update_station(station_id: str, data: StationUpdate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_stations_collection()
+    updates = {k: v for k, v in data.dict().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    if "line_code" in updates:
+        line = await get_lines_collection().find_one({"line_code": updates["line_code"]})
+        updates["line_id"] = str(line["_id"]) if line else None
+    updates["updated_at"] = datetime.utcnow()
+    await col.update_one({"_id": ObjectId(station_id)}, {"$set": updates})
+    return serialize_doc(await col.find_one({"_id": ObjectId(station_id)}))
+
+@app.delete("/erp/stations/{station_id}")
+async def erp_delete_station(station_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_stations_collection()
+    result = await col.delete_one({"_id": ObjectId(station_id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Station not found")
+    return {"message": "Station deleted"}
+
+# ==================== END MASTER DATA (FEATURE 1) ====================
+
+# ====================================================================================
+# FEATURE 2 — STATION GROUPS
+# ====================================================================================
+from database import get_station_groups_collection
+
+class StationGroupCreate(BaseModel):
+    group_code: str
+    group_name: str
+    line_code: str
+    status: str = "active"
+
+class StationGroupUpdate(BaseModel):
+    group_name: Optional[str] = None
+    status: Optional[str] = None
+
+class StationIdBody(BaseModel):
+    station_id: str
+
+@app.get("/erp/station-groups")
+async def erp_get_station_groups(line_code: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    col = get_station_groups_collection()
+    query = {"line_code": line_code} if line_code else {}
+    groups = await col.find(query).sort("group_code", 1).to_list(500)
+    result = []
+    for g in groups:
+        gd = serialize_doc(g)
+        gd["station_count"] = len(g.get("station_ids", []))
+        result.append(gd)
+    return result
+
+@app.post("/erp/station-groups", status_code=201)
+async def erp_create_station_group(data: StationGroupCreate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_station_groups_collection()
+    line = await get_lines_collection().find_one({"line_code": data.line_code})
+    if not line:
+        raise HTTPException(status_code=400, detail=f"Line '{data.line_code}' not found")
+    if await col.find_one({"group_code": data.group_code}):
+        raise HTTPException(status_code=400, detail=f"Group code '{data.group_code}' already exists")
+    doc = {**data.dict(), "line_id": str(line["_id"]), "station_ids": [], "station_codes": [],
+           "created_at": datetime.utcnow(), "created_by": current_user.get("username")}
+    result = await col.insert_one(doc)
+    return serialize_doc(await col.find_one({"_id": result.inserted_id}))
+
+@app.put("/erp/station-groups/{group_id}")
+async def erp_update_station_group(group_id: str, data: StationGroupUpdate, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_station_groups_collection()
+    updates = {k: v for k, v in data.dict().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    updates["updated_at"] = datetime.utcnow()
+    await col.update_one({"_id": ObjectId(group_id)}, {"$set": updates})
+    return serialize_doc(await col.find_one({"_id": ObjectId(group_id)}))
+
+@app.delete("/erp/station-groups/{group_id}")
+async def erp_delete_station_group(group_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_station_groups_collection()
+    await get_stations_collection().update_many({"group_id": group_id}, {"$unset": {"group_id": "", "group_code": ""}})
+    result = await col.delete_one({"_id": ObjectId(group_id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Group not found")
+    return {"message": "Group deleted"}
+
+@app.put("/erp/station-groups/{group_id}/add-station")
+async def erp_add_station_to_group(group_id: str, body: StationIdBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_station_groups_collection()
+    group = await col.find_one({"_id": ObjectId(group_id)})
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+    st_col = get_stations_collection()
+    station = await st_col.find_one({"_id": ObjectId(body.station_id)})
+    if not station:
+        raise HTTPException(status_code=404, detail="Station not found")
+    if station.get("line_code") != group.get("line_code"):
+        raise HTTPException(status_code=400, detail="Station and group must be on the same line")
+    existing = await col.find_one({"_id": {"$ne": ObjectId(group_id)}, "station_ids": body.station_id})
+    if existing:
+        raise HTTPException(status_code=400, detail=f"Station already belongs to group '{existing.get('group_code')}'")
+    await col.update_one({"_id": ObjectId(group_id)},
+        {"$addToSet": {"station_ids": body.station_id, "station_codes": station.get("station_code", "")}})
+    await st_col.update_one({"_id": ObjectId(body.station_id)},
+        {"$set": {"group_id": group_id, "group_code": group.get("group_code")}})
+    return serialize_doc(await col.find_one({"_id": ObjectId(group_id)}))
+
+@app.put("/erp/station-groups/{group_id}/remove-station")
+async def erp_remove_station_from_group(group_id: str, body: StationIdBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_station_groups_collection()
+    group = await col.find_one({"_id": ObjectId(group_id)})
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+    st_col = get_stations_collection()
+    station = await st_col.find_one({"_id": ObjectId(body.station_id)})
+    station_code = station.get("station_code", "") if station else ""
+    await col.update_one({"_id": ObjectId(group_id)},
+        {"$pull": {"station_ids": body.station_id, "station_codes": station_code}})
+    await st_col.update_one({"_id": ObjectId(body.station_id)},
+        {"$unset": {"group_id": "", "group_code": ""}})
+    return serialize_doc(await col.find_one({"_id": ObjectId(group_id)}))
+
+# ==================== END STATION GROUPS (FEATURE 2) ====================
+
+# ====================================================================================
+# FEATURE 3 — GSPAS DIGITAL MASTER
+# ====================================================================================
+from database import (get_gspas_tools_collection, get_gspas_parts_collection,
+                      get_gspas_fmea_collection, get_gspas_cp_collection,
+                      get_gspas_elements_v2_collection)
+
+# ── Effectivity helper ──────────────────────────────────────────────────────────────
+def _parse_date(d):
+    if not d: return None
+    if isinstance(d, datetime): return d.date()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d"):
+        try: return datetime.strptime(str(d).strip(), fmt).date()
+        except: pass
+    return None
+
+def compute_eff_status(eff_in, eff_out) -> str:
+    today = datetime.utcnow().date()
+    ei, eo = _parse_date(eff_in), _parse_date(eff_out)
+    if not ei: return "unknown"
+    if eo and today > eo: return "red"
+    if eo and (eo - today).days <= 30: return "yellow"
+    if today < ei: return "yellow"
+    return "green"
+
+# ── Excel parsing helpers ───────────────────────────────────────────────────────────
+def _find_header_row(ws, keywords, max_scan=10):
+    best, best_row = 0, 1
+    kw = [k.lower() for k in keywords]
+    for r in range(1, min(max_scan, ws.max_row or 10) + 1):
+        row_vals = [str(ws.cell(r, c).value or "").lower() for c in range(1, min(ws.max_column or 1, 50) + 1)]
+        score = sum(1 for h in row_vals if any(k in h for k in kw))
+        if score > best: best, best_row = score, r
+    return best_row
+
+def _col_map(ws, hr):
+    return {c: str(ws.cell(hr, c).value or "").strip()
+            for c in range(1, (ws.max_column or 1) + 1)
+            if ws.cell(hr, c).value}
+
+def _row_dict(ws, row, col_map):
+    return {h: ws.cell(row, c).value for c, h in col_map.items()}
+
+def _get(rd, *keys):
+    norm = {str(k).lower().replace(" ", "").replace("_", "").replace("/", ""): v for k, v in rd.items() if k is not None}
+    for key in keys:
+        v = norm.get(key.lower().replace(" ", "").replace("_", "").replace("/", ""))
+        if v is not None: return v
+    return None
+
+# ── GSPAS Import ────────────────────────────────────────────────────────────────────
+@app.post("/erp/gspas/import-excel")
+async def import_gspas_excel(
+    file: UploadFile = File(...),
+    model_code: Optional[str] = None,
+    line_code:  Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    require_admin_or_creator(current_user)
+    import openpyxl, tempfile, os
+    from database import get_database
+    db = get_database()
+
+    contents = await file.read()
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
+        tmp.write(contents); tmp_path = tmp.name
+
+    try:
+        wb = openpyxl.load_workbook(tmp_path, data_only=True)
+    except Exception as e:
+        os.unlink(tmp_path)
+        raise HTTPException(status_code=400, detail=f"Cannot open Excel: {e}")
+
+    stats = {"elements": 0, "tools": 0, "parts": 0, "fmea": 0, "control_plan": 0, "warnings": []}
+    sheets = wb.sheetnames
+    gspas_doc = None
+    gspas_id_str = None
+
+    try:
+        # ── Sheet 1: Master + Elements + Tools + Parts ──
+        ws1 = wb[sheets[0]]
+        hr1 = _find_header_row(ws1, ["Sort", "Elem", "Record", "Process", "GSPAS", "Description"])
+        cm1 = _col_map(ws1, hr1)
+        elements, tools, parts = [], [], []
+
+        for row in range(hr1 + 1, (ws1.max_row or 0) + 1):
+            rd = _row_dict(ws1, row, cm1)
+            if all(v is None or str(v).strip() == "" for v in rd.values()): continue
+            rec = str(_get(rd, "Record Typ", "RecordTyp", "Record_Typ", "Type") or "").strip().lower()
+
+            if gspas_doc is None:
+                pno = _get(rd, "Process No", "ProcessNo", "GSPAS No", "GSPAS_No") or sheets[0]
+                ptitle = _get(rd, "Process Title", "ProcessTitle", "Title", "Description") or file.filename
+                if pno:
+                    gspas_doc = {
+                        "gspas_number": str(pno).strip(),
+                        "process_no":   str(pno).strip(),
+                        "process_title": str(ptitle or "").strip(),
+                        "model_code": model_code,
+                        "line_code":  line_code,
+                        "family":  str(_get(rd, "Fam", "Family") or "").strip(),
+                        "model_year": _get(rd, "MY", "ModelYear", "Model Year"),
+                        "ext": str(_get(rd, "Ext") or "").strip(),
+                        "rev": str(_get(rd, "Rev", "Revision") or "").strip(),
+                        "eff_status": "green", "status": "draft", "version": 1,
+                        "created_by": current_user.get("username"),
+                        "created_at": datetime.utcnow(),
+                    }
+
+            if rec == "element":
+                ei = _get(rd, "Eff In Date", "EffInDate", "Eff_In_Date")
+                eo = _get(rd, "Eff Out Date", "EffOutDate", "Eff_Out_Date")
+                elements.append({
+                    "sort_no":    _get(rd, "Sort No", "SortNo"),
+                    "elem_no":    str(_get(rd, "Elem No", "ElemNo") or "").strip(),
+                    "elem_text":  str(_get(rd, "Elem Text", "ElemText", "Description") or "").strip(),
+                    "elem_remarks": str(_get(rd, "Elem Remarks", "ElemRemarks", "Remarks") or "").strip(),
+                    "elem_ros":   _get(rd, "Elem ROS", "ROS"),
+                    "elem_key":   _get(rd, "Elem Key", "Key"),
+                    "elem_ins":   _get(rd, "Elem Ins", "Ins"),
+                    "elem_freq":  _get(rd, "Elem Freq", "Freq"),
+                    "ai_time":    _get(rd, "AI Time", "AITime"),
+                    "eff_in_date": str(ei) if ei else None,
+                    "eff_out_date": str(eo) if eo else None,
+                    "eff_status": compute_eff_status(ei, eo),
+                    "record_typ": "Element",
+                })
+                stats["elements"] += 1
+
+            elif rec in ("part ucc", "part"):
+                parts.append({
+                    "elem_no":    str(_get(rd, "Elem No", "ElemNo") or "").strip(),
+                    "part_prefix": str(_get(rd, "Part Prefix", "PartPrefix") or "").strip(),
+                    "part_base":   str(_get(rd, "Part Base", "PartBase") or "").strip(),
+                    "part_suffix": str(_get(rd, "Part Suffix", "PartSuffix") or "").strip(),
+                    "part_name":   str(_get(rd, "Part Name", "PartName") or "").strip(),
+                    "part_qty":    _get(rd, "Part Qty", "PartQty", "Qty"),
+                    "part_side":   str(_get(rd, "Part Side", "Side") or "").strip(),
+                })
+                stats["parts"] += 1
+
+            elif rec in ("tool", "tools"):
+                tools.append({
+                    "elem_no":    str(_get(rd, "Elem No", "ElemNo") or "").strip(),
+                    "tool_number": str(_get(rd, "Tool Number", "ToolNumber", "Tool No") or "").strip(),
+                    "tool_name":   str(_get(rd, "Tool Name", "ToolName") or "").strip(),
+                    "nom":   _get(rd, "Nom", "Tool Nom"),
+                    "var":   _get(rd, "Var", "Tool Var"),
+                    "min_val": _get(rd, "Min Val", "MinVal"),
+                    "tool_qty": _get(rd, "Tool Qty", "ToolQty"),
+                    "tool_type":  str(_get(rd, "Tool Type", "ToolType") or "").strip(),
+                    "tool_class": str(_get(rd, "Tool Class", "ToolClass") or "").strip(),
+                })
+                stats["tools"] += 1
+
+        if not gspas_doc:
+            raise HTTPException(status_code=400, detail="Could not extract GSPAS master record from Sheet 1")
+
+        # Archive old version if exists
+        existing = await db.gspas.find_one({"gspas_number": gspas_doc["gspas_number"], "status": {"$ne": "archived"}})
+        if existing:
+            old_v = existing.get("version", 1)
+            await db.gspas.update_one({"_id": existing["_id"]}, {"$set": {"status": "archived", "archived_at": datetime.utcnow()}})
+            gspas_doc["version"] = old_v + 1
+            stats["warnings"].append(f"Archived v{old_v}; creating v{gspas_doc['version']}")
+
+        res = await db.gspas.insert_one(gspas_doc)
+        gspas_id_str = str(res.inserted_id)
+
+        for e in elements:
+            e["gspas_id"] = gspas_id_str
+            await db.gspas_elements_v2.insert_one(e)
+        for t in tools:
+            t["gspas_id"] = gspas_id_str
+            await db.gspas_tools.insert_one(t)
+        for p in parts:
+            p["gspas_id"] = gspas_id_str
+            await db.gspas_parts.insert_one(p)
+
+        # ── Sheet 2: FMEA ──
+        if len(sheets) > 1:
+            ws2 = wb[sheets[1]]
+            hr2 = _find_header_row(ws2, ["Failure", "Effect", "Severity", "RPN", "Occurrence"])
+            cm2 = _col_map(ws2, hr2)
+            for row in range(hr2 + 1, (ws2.max_row or 0) + 1):
+                rd = _row_dict(ws2, row, cm2)
+                if all(v is None or str(v).strip() == "" for v in rd.values()): continue
+                fm = _get(rd, "Failure Mode", "FailureMode"); 
+                if not fm: continue
+                eff_raw = str(_get(rd, "Effect", "Effects", "Effect(s)") or "")
+                prev_raw = str(_get(rd, "Prevention Controls", "Current Prevention Controls") or "")
+                det_raw = str(_get(rd, "Detection Controls", "Current Detection Controls") or "")
+                await db.gspas_fmea.insert_one({
+                    "gspas_id": gspas_id_str,
+                    "process_no": gspas_doc["process_no"],
+                    "process_function": str(_get(rd, "Process Function", "ProcessFunction") or "").strip(),
+                    "failure_mode": str(fm).strip(),
+                    "effects": [e.strip() for e in eff_raw.split(";") if e.strip()],
+                    "severity": _get(rd, "Severity", "Sev"),
+                    "class_": str(_get(rd, "Class") or "").strip(),
+                    "occurrence": _get(rd, "Occurrence", "Occ"),
+                    "prevention_controls": [p.strip() for p in prev_raw.split(";") if p.strip()],
+                    "detection_controls": [d.strip() for d in det_raw.split(";") if d.strip()],
+                    "detection": _get(rd, "Detection", "Det"),
+                    "rpn": _get(rd, "RPN"),
+                })
+                stats["fmea"] += 1
+
+        # ── Sheet 3: Control Plan ──
+        if len(sheets) > 2:
+            ws3 = wb[sheets[2]]
+            hr3 = _find_header_row(ws3, ["Operation", "Control", "Sample", "Characteristic", "Specification"])
+            cm3 = _col_map(ws3, hr3)
+            for row in range(hr3 + 1, (ws3.max_row or 0) + 1):
+                rd = _row_dict(ws3, row, cm3)
+                if all(v is None or str(v).strip() == "" for v in rd.values()): continue
+                op = _get(rd, "Operation Description", "Description")
+                if not op: continue
+                chars_raw = str(_get(rd, "Characteristics", "Characteristic") or "")
+                await db.gspas_control_plan.insert_one({
+                    "gspas_id": gspas_id_str,
+                    "process_no": gspas_doc["process_no"],
+                    "station_number": str(_get(rd, "Station", "Station No", "StationNo") or "").strip(),
+                    "operation_description": str(op).strip(),
+                    "machine_device_jig_tools": str(_get(rd, "Machine Device Jig Tools", "Machine", "Tools") or "").strip(),
+                    "pfmea_number": str(_get(rd, "PFMEA Number", "PFMEA No") or "").strip(),
+                    "characteristics": [c.strip() for c in chars_raw.split(";") if c.strip()],
+                    "special_char_class": str(_get(rd, "Special Char Class", "SC", "Class") or "").strip(),
+                    "specification_tolerance": str(_get(rd, "Specification Tolerance", "Specification", "Tolerance") or "").strip(),
+                    "measurement_technique": str(_get(rd, "Measurement Technique", "Measurement") or "").strip(),
+                    "sample_size": str(_get(rd, "Sample Size", "Sample") or "").strip(),
+                    "frequency": str(_get(rd, "Frequency", "Freq") or "").strip(),
+                    "control": str(_get(rd, "Control") or "").strip(),
+                    "process_reaction_plan": str(_get(rd, "Process Reaction Plan", "Reaction Plan") or "").strip(),
+                })
+                stats["control_plan"] += 1
+
+    finally:
+        os.unlink(tmp_path)
+
+    return {"gspas_id": gspas_id_str, "gspas_number": gspas_doc.get("gspas_number"), "parse_stats": stats}
+
+# ── GSPAS List & Get ────────────────────────────────────────────────────────────────
+@app.get("/erp/gspas")
+async def erp_list_gspas(status: Optional[str] = None, model_code: Optional[str] = None,
+                          current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    query = {"status": {"$ne": "archived"}}
+    if status: query["status"] = status
+    if model_code: query["model_code"] = model_code
+    records = await db.gspas.find(query).sort("created_at", -1).to_list(500)
+    return [serialize_doc(r) for r in records]
+
+@app.get("/erp/gspas/{gspas_id}/elements")
+async def erp_get_gspas_elements(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    els = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).sort("sort_no", 1).to_list(500)
+    return [serialize_doc(e) for e in els]
+
+@app.get("/erp/gspas/{gspas_id}/structure")
+async def erp_get_gspas_structure(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    gspas = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    els  = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).sort("sort_no", 1).to_list(500)
+    tls  = await db.gspas_tools.find({"gspas_id": gspas_id}).to_list(500)
+    pts  = await db.gspas_parts.find({"gspas_id": gspas_id}).to_list(500)
+    fmea = await db.gspas_fmea.find({"gspas_id": gspas_id}).to_list(500)
+    cp   = await db.gspas_control_plan.find({"gspas_id": gspas_id}).to_list(500)
+    videos = await db.wes_videos.find({"gspas_id": gspas_id}).to_list(50)
+    tl_map = {}
+    for t in tls: tl_map.setdefault(t.get("elem_no",""), []).append(serialize_doc(t))
+    pt_map = {}
+    for p in pts: pt_map.setdefault(p.get("elem_no",""), []).append(serialize_doc(p))
+    elements = []
+    for e in els:
+        ed = serialize_doc(e); en = ed.get("elem_no","")
+        ed["tools"] = tl_map.get(en, []);  ed["parts"] = pt_map.get(en, [])
+        elements.append(ed)
+    return {"gspas": serialize_doc(gspas), "elements": elements,
+            "fmea": [serialize_doc(f) for f in fmea],
+            "control_plan": [serialize_doc(c) for c in cp],
+            "videos": [serialize_doc(v) for v in videos]}
+
+@app.get("/erp/gspas_structures_bulk")
+async def erp_get_gspas_structures_bulk(current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    els  = await db.gspas_elements_v2.find().to_list(10000)
+    fmea = await db.gspas_fmea.find().to_list(10000)
+    cps  = await db.gspas_control_plan.find().to_list(10000)
+    vids = await db.wes_videos.find().to_list(10000)
+    
+    result = {}
+    for items, key in [(els, "elements"), (fmea, "fmea"), (cps, "control_plan"), (vids, "videos")]:
+        for idx in items:
+            gid = idx.get("gspas_id", "")
+            if gid not in result: result[gid] = {"elements": [], "fmea": [], "control_plan": [], "videos": []}
+            result[gid][key].append(serialize_doc(idx))
+    return result
+
+@app.put("/erp/gspas/{gspas_id}/structure")
+async def erp_update_gspas_structure(gspas_id: str, body: dict, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    if not await db.gspas.find_one({"_id": ObjectId(gspas_id)}):
+        raise HTTPException(status_code=404, detail="GSPAS not found")
+    if "gspas" in body:
+        upd = {k: v for k, v in body["gspas"].items() if k not in ["_id","created_at"]}
+        upd.update({"updated_at": datetime.utcnow(), "updated_by": current_user.get("username")})
+        await db.gspas.update_one({"_id": ObjectId(gspas_id)}, {"$set": upd})
+    if "elements" in body:
+        await db.gspas_elements_v2.delete_many({"gspas_id": gspas_id})
+        for e in body["elements"]:
+            ed = {k: v for k, v in e.items() if k not in ["_id","tools","parts"]}
+            ed["gspas_id"] = gspas_id
+            await db.gspas_elements_v2.insert_one(ed)
+    if "fmea" in body:
+        await db.gspas_fmea.delete_many({"gspas_id": gspas_id})
+        for f in body["fmea"]:
+            fd = {k: v for k, v in f.items() if k != "_id"}; fd["gspas_id"] = gspas_id
+            await db.gspas_fmea.insert_one(fd)
+    if "control_plan" in body:
+        await db.gspas_control_plan.delete_many({"gspas_id": gspas_id})
+        for c in body["control_plan"]:
+            cd = {k: v for k, v in c.items() if k != "_id"}; cd["gspas_id"] = gspas_id
+            await db.gspas_control_plan.insert_one(cd)
+    return {"message": "Structure updated", "gspas_id": gspas_id}
+
+@app.get("/erp/gspas/{gspas_id}/export-excel")
+async def erp_export_gspas_excel(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    import openpyxl, tempfile, os
+    from openpyxl.styles import Font, PatternFill
+    from fastapi.responses import FileResponse
+    from database import get_database
+    db = get_database()
+    gspas = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    els  = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).sort("sort_no", 1).to_list(500)
+    tls  = await db.gspas_tools.find({"gspas_id": gspas_id}).to_list(500)
+    pts  = await db.gspas_parts.find({"gspas_id": gspas_id}).to_list(500)
+    fmea = await db.gspas_fmea.find({"gspas_id": gspas_id}).to_list(500)
+    cp   = await db.gspas_control_plan.find({"gspas_id": gspas_id}).to_list(500)
+    wb = openpyxl.Workbook()
+    hdr_font = Font(bold=True, color="FFFFFF")
+    hdr_fill = PatternFill("solid", fgColor="1E3A5F")
+    def write_header(ws, headers):
+        for c, h in enumerate(headers, 1):
+            cell = ws.cell(1, c, h); cell.font = hdr_font; cell.fill = hdr_fill
+    # Sheet 1
+    ws1 = wb.active; ws1.title = "GSPAS"
+    h1 = ["Sort No","Elem No","Record Typ","Elem Text","Elem Remarks","AI Time","Eff In Date","Eff Out Date","Eff Status"]
+    write_header(ws1, h1)
+    for i, e in enumerate(els, 2):
+        ws1.cell(i,1,e.get("sort_no")); ws1.cell(i,2,e.get("elem_no")); ws1.cell(i,3,"Element")
+        ws1.cell(i,4,e.get("elem_text")); ws1.cell(i,5,e.get("elem_remarks")); ws1.cell(i,6,e.get("ai_time"))
+        ws1.cell(i,7,e.get("eff_in_date")); ws1.cell(i,8,e.get("eff_out_date")); ws1.cell(i,9,e.get("eff_status"))
+    # Sheet 2 FMEA
+    ws2 = wb.create_sheet("FMEA")
+    h2 = ["Process Function","Failure Mode","Effects","Severity","Occurrence","Detection","RPN","Class"]
+    write_header(ws2, h2)
+    for i, f in enumerate(fmea, 2):
+        ws2.cell(i,1,f.get("process_function")); ws2.cell(i,2,f.get("failure_mode"))
+        ws2.cell(i,3,"; ".join(f.get("effects",[]))); ws2.cell(i,4,f.get("severity"))
+        ws2.cell(i,5,f.get("occurrence")); ws2.cell(i,6,f.get("detection")); ws2.cell(i,7,f.get("rpn")); ws2.cell(i,8,f.get("class_",""))
+    # Sheet 3 CP
+    ws3 = wb.create_sheet("Control Plan")
+    h3 = ["Station","Operation Description","Machine/Tools","Characteristics","Specification","Measurement","Sample Size","Frequency","Control","Reaction Plan"]
+    write_header(ws3, h3)
+    for i, c in enumerate(cp, 2):
+        ws3.cell(i,1,c.get("station_number")); ws3.cell(i,2,c.get("operation_description"))
+        ws3.cell(i,3,c.get("machine_device_jig_tools")); ws3.cell(i,4,"; ".join(c.get("characteristics",[])))
+        ws3.cell(i,5,c.get("specification_tolerance")); ws3.cell(i,6,c.get("measurement_technique"))
+        ws3.cell(i,7,c.get("sample_size")); ws3.cell(i,8,c.get("frequency"))
+        ws3.cell(i,9,c.get("control")); ws3.cell(i,10,c.get("process_reaction_plan"))
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx"); wb.save(tmp.name); tmp.close()
+    filename = f"{gspas.get('gspas_number','GSPAS')}_v{gspas.get('version',1)}.xlsx"
+    return FileResponse(tmp.name, filename=filename, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+# ==================== END GSPAS (FEATURE 3) ====================
+
+# ====================================================================================
+# FEATURE 4 — PROCESS TREE & STATION ROUTING
+# ====================================================================================
+
+class AssignGspasBody(BaseModel):
+    gspas_id: str
+    station_id: str
+    sequence: int = 1
+    operator_id: Optional[str] = None
+
+class AssignElementsBody(BaseModel):
+    gspas_id: str
+    station_id: str
+    element_ids: List[str]
+    sequences: Optional[List[int]] = None
+
+class MoveElementBody(BaseModel):
+    element_id: str
+    from_station_id: str
+    to_station_id: str
+    gspas_id: str
+    new_sequence: int = 1
+
+class ApprovalBody(BaseModel):
+    gspas_id: Optional[str] = None
+    station_id: Optional[str] = None
+    notes: Optional[str] = None
+
+# ── Tree views ──────────────────────────────────────────────────────────────────────
+@app.get("/erp/tree")
+async def erp_full_tree(line_code: Optional[str] = None, model_code: Optional[str] = None,
+                         current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    line_q = {"line_code": line_code} if line_code else {}
+    lines = await db.lines.find(line_q).sort("line_code", 1).to_list(10)
+    result = []
+    for ln in lines:
+        lc = ln["line_code"]
+        stations = await db.stations.find({"line_code": lc, "station_code": {"$exists": True}}).sort("station_code", 1).to_list(50)
+        stn_list = []
+        for st in stations:
+            sid = str(st["_id"])
+            maps = await db.gspas_station_map.find({"station_id": sid, "status": {"$ne": "archived"}}).sort("sequence", 1).to_list(50)
+            gspas_list = []
+            for m in maps:
+                gid = m.get("gspas_id")
+                gr = await db.gspas.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+                elem_maps = await db.gspas_station_map.find({"station_id": sid, "gspas_id": gid}).to_list(1)
+                wes = await db.videos.find_one({"station_id": sid, "gspas_id": gid})
+                gspas_list.append({
+                    "_id": gid, "gspas_number": gr.get("gspas_number") if gr else "—",
+                    "process_title": gr.get("process_title") if gr else "—",
+                    "sequence": m.get("sequence"), "status": m.get("status"),
+                    "version": m.get("version", 1),
+                    "wes_status": wes.get("review_status") if wes else None
+                })
+            stn_list.append({**serialize_doc(st), "gspas": gspas_list})
+        result.append({**serialize_doc(ln), "stations": stn_list})
+    return result
+
+@app.get("/erp/stations/{station_id}/tree")
+async def erp_station_tree(station_id: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    station = await db.stations.find_one({"_id": ObjectId(station_id)})
+    if not station: raise HTTPException(status_code=404, detail="Station not found")
+    maps = await db.gspas_station_map.find({"station_id": station_id, "status": {"$ne": "archived"}}).sort("sequence", 1).to_list(50)
+    gspas_list = []
+    for m in maps:
+        gid = m.get("gspas_id")
+        gr = await db.gspas.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+        elements = await db.gspas_elements_v2.find({"gspas_id": gid}).sort("sort_no", 1).to_list(100)
+        wes = await db.videos.find_one({"station_id": station_id, "gspas_id": gid})
+        gspas_list.append({
+            "map": serialize_doc(m), "gspas": serialize_doc(gr) if gr else {},
+            "elements": [serialize_doc(e) for e in elements],
+            "wes": serialize_doc(wes) if wes else None
+        })
+    return {"station": serialize_doc(station), "gspas": gspas_list}
+
+@app.get("/erp/gspas/{gspas_id}/tree")
+async def erp_gspas_tree(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    gspas = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    maps = await db.gspas_station_map.find({"gspas_id": gspas_id, "status": {"$ne": "archived"}}).to_list(50)
+    stations = []
+    for m in maps:
+        sid = m.get("station_id")
+        st = await db.stations.find_one({"_id": ObjectId(sid)}) if ObjectId.is_valid(sid) else None
+        stations.append({**serialize_doc(m), "station": serialize_doc(st) if st else {}})
+    return {"gspas": serialize_doc(gspas), "stations": stations}
+
+# ── Drag-drop routing ops ───────────────────────────────────────────────────────────
+@app.put("/erp/tree/assign-gspas")
+async def erp_assign_gspas(body: AssignGspasBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    from bson.errors import InvalidId
+    db = get_database()
+    # Validate station + gspas exist
+    try:
+        st_query = {"_id": ObjectId(body.station_id)}
+        gspas_query = {"_id": ObjectId(body.gspas_id)}
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid Station or GSPAS ID (Undefined dropdown selected?)")
+    if not await db.stations.find_one(st_query):
+        raise HTTPException(status_code=404, detail="Station not found")
+    gspas = await db.gspas.find_one({"_id": ObjectId(body.gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    # Upsert the mapping
+    now = datetime.utcnow()
+    existing = await db.gspas_station_map.find_one({"gspas_id": body.gspas_id, "station_id": body.station_id})
+    if existing:
+        await db.gspas_station_map.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"sequence": body.sequence, "status": "draft", "operator_id": body.operator_id, "updated_at": now, "updated_by": current_user.get("username")}}
+        )
+        doc = await db.gspas_station_map.find_one({"_id": existing["_id"]})
+    else:
+        station = await db.stations.find_one({"_id": ObjectId(body.station_id)})
+        insert_doc = {
+            "gspas_id": body.gspas_id, "station_id": body.station_id,
+            "line_code": station.get("line_code", ""), "sequence": body.sequence,
+            "status": "draft", "version": 1, "operator_id": body.operator_id,
+            "created_by": current_user.get("username"), "created_at": now
+        }
+        res = await db.gspas_station_map.insert_one(insert_doc)
+        doc = await db.gspas_station_map.find_one({"_id": res.inserted_id})
+    return serialize_doc(doc)
+
+@app.put("/erp/tree/assign-elements")
+async def erp_assign_elements(body: AssignElementsBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    updated = []
+    for i, elem_id in enumerate(body.element_ids):
+        seq = body.sequences[i] if body.sequences and i < len(body.sequences) else i + 1
+        # Update or create station_element_map entry
+        existing = await db.gspas_station_map.find_one({"gspas_id": body.gspas_id, "station_id": body.station_id})
+        if not existing:
+            raise HTTPException(status_code=400, detail="GSPAS not assigned to this station. Call assign-gspas first.")
+        # Store element order in the map
+        await db.gspas_station_map.update_one(
+            {"gspas_id": body.gspas_id, "station_id": body.station_id},
+            {"$set": {f"element_order.{elem_id}": seq, "updated_at": datetime.utcnow()}}
+        )
+        updated.append({"element_id": elem_id, "sequence": seq})
+    return {"updated": updated, "station_id": body.station_id, "gspas_id": body.gspas_id}
+
+@app.put("/erp/tree/move-element")
+async def erp_move_element(body: MoveElementBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    # Remove from old station map
+    await db.gspas_station_map.update_one(
+        {"gspas_id": body.gspas_id, "station_id": body.from_station_id},
+        {"$unset": {f"element_order.{body.element_id}": ""}}
+    )
+    # Ensure GSPAS is assigned to target station
+    to_station = await db.stations.find_one({"_id": ObjectId(body.to_station_id)})
+    existing = await db.gspas_station_map.find_one({"gspas_id": body.gspas_id, "station_id": body.to_station_id})
+    if not existing:
+        await db.gspas_station_map.insert_one({
+            "gspas_id": body.gspas_id, "station_id": body.to_station_id,
+            "line_code": to_station.get("line_code", "") if to_station else "",
+            "sequence": body.new_sequence, "status": "draft", "version": 1,
+            "created_by": current_user.get("username"), "created_at": datetime.utcnow()
+        })
+    await db.gspas_station_map.update_one(
+        {"gspas_id": body.gspas_id, "station_id": body.to_station_id},
+        {"$set": {f"element_order.{body.element_id}": body.new_sequence, "updated_at": datetime.utcnow()}}
+    )
+    return {"message": "Element moved", "element_id": body.element_id, "to_station": body.to_station_id}
+
+# ── Approval flow ───────────────────────────────────────────────────────────────────
+@app.post("/erp/tree/submit-approval")
+async def erp_submit_approval(body: ApprovalBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    q = {"status": "draft"}
+    if body.gspas_id:   q["gspas_id"]   = body.gspas_id
+    if body.station_id: q["station_id"] = body.station_id
+    maps = await db.gspas_station_map.find(q).to_list(100)
+    if not maps: raise HTTPException(status_code=404, detail="No draft assignments found")
+    count = 0
+    for m in maps:
+        await db.gspas_station_map.update_one(
+            {"_id": m["_id"]},
+            {"$set": {"status": "pending_approval", "submitted_by": current_user.get("username"),
+                       "submitted_at": datetime.utcnow(), "notes": body.notes}}
+        )
+        count += 1
+    return {"message": f"{count} assignment(s) submitted for approval", "count": count}
+
+@app.post("/erp/tree/approve/{map_id}")
+async def erp_approve_routing(map_id: str, current_user: dict = Depends(get_current_user)):
+    if current_user.get("role") not in ["admin", "approver"]:
+        raise HTTPException(status_code=403, detail="Approver access required")
+    from database import get_database
+    db = get_database()
+    doc = await db.gspas_station_map.find_one({"_id": ObjectId(map_id)})
+    if not doc: raise HTTPException(status_code=404, detail="Assignment not found")
+    now = datetime.utcnow()
+    # Archive old active version if any
+    old = await db.gspas_station_map.find_one(
+        {"gspas_id": doc["gspas_id"], "station_id": doc["station_id"],
+         "status": "active", "_id": {"$ne": ObjectId(map_id)}}
+    )
+    if old:
+        old_v = old.get("version", 1)
+        snapshot = dict(old)
+        snapshot.pop("_id", None)
+        snapshot["version"] = old_v
+        snapshot["archived_at"] = now
+        await db.routing_versions.insert_one(snapshot)
+        await db.gspas_station_map.delete_one({"_id": old["_id"]})
+    new_v = (doc.get("version", 1))
+    await db.gspas_station_map.update_one(
+        {"_id": ObjectId(map_id)},
+        {"$set": {"status": "active", "version": new_v, "approved_by": current_user.get("username"), "approved_at": now}}
+    )
+    return serialize_doc(await db.gspas_station_map.find_one({"_id": ObjectId(map_id)}))
+
+@app.get("/erp/tree/pending-approvals")
+async def erp_pending_approvals(current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    maps = await db.gspas_station_map.find({"status": "pending_approval"}).sort("submitted_at", -1).to_list(100)
+    result = []
+    for m in maps:
+        gspas = await db.gspas.find_one({"_id": ObjectId(m["gspas_id"])}) if ObjectId.is_valid(m.get("gspas_id","")) else None
+        st = await db.stations.find_one({"_id": ObjectId(m["station_id"])}) if ObjectId.is_valid(m.get("station_id","")) else None
+        result.append({
+            **serialize_doc(m),
+            "gspas_number": gspas.get("gspas_number") if gspas else "—",
+            "station_code": st.get("station_code") if st else "—",
+        })
+    return result
+
+@app.delete("/erp/tree/unassign-gspas")
+async def erp_unassign_gspas(gspas_id: str, station_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    result = await db.gspas_station_map.delete_one({"gspas_id": gspas_id, "station_id": station_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    return {"message": "GSPAS unassigned from station"}
+
+# ==================== END PROCESS TREE (FEATURE 4) ====================
+
+# ====================================================================================
+# FEATURE 5 — ENHANCED WES: timestamps + GSPAS enrichment helper
+# ====================================================================================
+
+class TimestampUpdate(BaseModel):
+    start_time: Optional[float] = None
+    end_time:   Optional[float] = None
+    elem_no:    Optional[str]   = None
+
+@app.put("/videos/{video_id}/steps/{step_id}/timestamps")
+async def update_step_timestamps(video_id: str, step_id: str, body: TimestampUpdate,
+                                  current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    updates: dict = {}
+    if body.start_time is not None: updates["start_time"] = body.start_time
+    if body.end_time   is not None: updates["end_time"]   = body.end_time
+    if body.elem_no:                updates["elem_no"]    = body.elem_no
+    if not updates:
+        raise HTTPException(status_code=400, detail="Nothing to update")
+    updates["updated_at"] = datetime.utcnow()
+    updates["updated_by"] = current_user.get("username")
+    await db.video_steps.update_one({"_id": ObjectId(step_id), "video_id": video_id}, {"$set": updates})
+    return serialize_doc(await db.video_steps.find_one({"_id": ObjectId(step_id)}))
+
+@app.get("/erp/wes-creation-context")
+async def get_wes_creation_context(station_id: str, current_user: dict = Depends(get_current_user)):
+    """Return all GSPAS assigned to a station for the WES creation form."""
+    from database import get_database
+    db = get_database()
+    maps = await db.gspas_station_map.find({"station_id": station_id, "status": {"$in": ["active","draft"]}}).sort("sequence", 1).to_list(50)
+    result = []
+    for m in maps:
+        gid = m.get("gspas_id")
+        gspas = await db.gspas.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+        elements = await db.gspas_elements_v2.find({"gspas_id": gid}).sort("sort_no", 1).to_list(100)
+        if gspas:
+            result.append({
+                "gspas_id": gid,
+                "gspas_number": gspas.get("gspas_number"),
+                "process_title": gspas.get("process_title"),
+                "rev": gspas.get("rev"),
+                "sequence": m.get("sequence"),
+                "elements": [{"elem_no": e.get("elem_no"), "elem_text": e.get("elem_text"),
+                               "sort_no": e.get("sort_no"), "eff_status": e.get("eff_status")} for e in elements]
+            })
+    return result
+
+# ==================== END FEATURE 5 ====================
+
+# ====================================================================================
+# FEATURE 6 — OPERATOR DASHBOARD ENDPOINTS
+# ====================================================================================
+
+@app.get("/operator/my-station")
+async def operator_my_station(current_user: dict = Depends(get_current_user)):
+    """Return the station and line for the currently logged-in operator (via QPS assignment)."""
+    from database import get_database
+    db = get_database()
+    user_id = str(current_user.get("_id", ""))
+    # Look up QPS assignment → station
+    assignment = await db.operator_assignments.find_one({"user_id": user_id, "is_active": True})
+    if not assignment:
+        # Fallback: check user record for station_number
+        sn = current_user.get("station_number")
+        station = await db.stations.find_one({"station_code": sn}) if sn else None
+    else:
+        station_id = assignment.get("station_id")
+        station = await db.stations.find_one({"_id": ObjectId(station_id)}) if station_id else None
+    if not station:
+        return {"station": None, "assignment": None}
+    line = await db.lines.find_one({"line_code": station.get("line_code")})
+    return {"station": serialize_doc(station), "line": serialize_doc(line) if line else None,
+            "assignment": serialize_doc(assignment) if assignment else None}
+
+@app.get("/operator/my-processes")
+async def operator_my_processes(current_user: dict = Depends(get_current_user)):
+    """Return active GSPAS processes for the operator's station, filtered by effectivity."""
+    from database import get_database
+    from datetime import date
+    db = get_database()
+    # Find station for this operator
+    my_station = await operator_my_station(current_user)
+    station = my_station.get("station")
+    if not station:
+        return {"processes": [], "station": None}
+    station_id = station["_id"]
+    # Active GSPAS maps for this station
+    maps = await db.gspas_station_map.find(
+        {"station_id": station_id, "status": "active"}
+    ).sort("sequence", 1).to_list(50)
+    processes = []
+    today = date.today()
+    for m in maps:
+        gid = m.get("gspas_id")
+        gspas = await db.gspas.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+        if not gspas: continue
+        # Get elements — filter out expired (eff_status=red)
+        elements = await db.gspas_elements_v2.find(
+            {"gspas_id": gid, "eff_status": {"$ne": "red"}}
+        ).sort("sort_no", 1).to_list(100)
+        # Get WES video if exists
+        wes = await db.videos.find_one({"station_id": station_id, "gspas_id": gid, "review_status": "approved"})
+        if not wes:
+            wes = await db.videos.find_one({"wes_number": gspas.get("gspas_number")})
+        processes.append({
+            "sequence": m.get("sequence"),
+            "gspas_id": gid,
+            "gspas_number": gspas.get("gspas_number"),
+            "process_title": gspas.get("process_title"),
+            "rev": gspas.get("rev"),
+            "family": gspas.get("family"),
+            "elements": [{"elem_no": e.get("elem_no"), "elem_text": e.get("elem_text"),
+                          "sort_no": e.get("sort_no"), "eff_status": e.get("eff_status"),
+                          "ai_time": e.get("ai_time")} for e in elements],
+            "wes_id": str(wes["_id"]) if wes else None,
+            "wes_status": wes.get("review_status") if wes else None,
+        })
+    return {"processes": processes, "station": station}
+
+# Fallback Catch-all for Frontend UI
+
+# ==================== END OPERATOR DASHBOARD (FEATURE 6) ====================
+
+
+
+# ====================================================================================
+# FEATURE 7 — APPROVAL WORKFLOWS
+# ====================================================================================
+
+class ApprovalQueueSubmit(BaseModel):
+    entity_type: str      # "gspas_routing" | "wes_version" | "gspas_version"
+    entity_id: str
+    change_summary: dict  = {}
+    notes: Optional[str] = None
+
+class ApprovalDecision(BaseModel):
+    comments: Optional[str] = None
+    effective_date: Optional[str] = None
+
+@app.get("/erp/approval-queue")
+async def get_approval_queue(entity_type: Optional[str] = None, status: str = "pending",
+                              current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    q: dict = {"status": status}
+    if entity_type: q["entity_type"] = entity_type
+    items = await db.approval_queue.find(q).sort("submitted_at", -1).to_list(200)
+    result = []
+    for it in items:
+        d = serialize_doc(it)
+        # Enrich with human-readable labels
+        if it.get("entity_type") == "gspas_routing":
+            m = await db.gspas_station_map.find_one({"_id": ObjectId(it["entity_id"])}) if ObjectId.is_valid(it.get("entity_id","")) else None
+            if m:
+                gspas = await db.gspas.find_one({"_id": ObjectId(m.get("gspas_id",""))}) if ObjectId.is_valid(m.get("gspas_id","")) else None
+                st    = await db.stations.find_one({"_id": ObjectId(m.get("station_id",""))}) if ObjectId.is_valid(m.get("station_id","")) else None
+                d["label"] = f"{gspas.get('gspas_number','?') if gspas else '?'} → {st.get('station_code','?') if st else '?'}"
+        elif it.get("entity_type") in ("wes_version", "gspas_version"):
+            d["label"] = it.get("change_summary", {}).get("label", it["entity_id"])
+        result.append(d)
+    return result
+
+@app.post("/erp/approval-queue", status_code=201)
+async def submit_to_approval_queue(data: ApprovalQueueSubmit, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    # Prevent duplicate pending submissions for same entity
+    existing = await db.approval_queue.find_one({"entity_id": data.entity_id, "status": "pending"})
+    if existing:
+        return serialize_doc(existing)  # idempotent
+    doc = {
+        **data.dict(),
+        "submitted_by": current_user.get("username"),
+        "submitted_at": datetime.utcnow(),
+        "status": "pending",
+    }
+    res = await db.approval_queue.insert_one(doc)
+    return serialize_doc(await db.approval_queue.find_one({"_id": res.inserted_id}))
+
+@app.post("/erp/approval-queue/{item_id}/approve")
+async def approve_queue_item(item_id: str, body: ApprovalDecision, current_user: dict = Depends(get_current_user)):
+    if current_user.get("role") not in ["admin", "approver"]:
+        raise HTTPException(status_code=403, detail="Approver required")
+    from database import get_database
+    db = get_database()
+    item = await db.approval_queue.find_one({"_id": ObjectId(item_id)})
+    if not item: raise HTTPException(status_code=404, detail="Queue item not found")
+    now = datetime.utcnow()
+    await db.approval_queue.update_one({"_id": ObjectId(item_id)}, {"$set": {
+        "status": "approved", "approver_id": str(current_user.get("_id","")),
+        "decided_at": now, "comments": body.comments, "effective_date": body.effective_date
+    }})
+    # Side effects per entity_type
+    et = item.get("entity_type")
+    eid = item.get("entity_id")
+    if et == "gspas_routing" and ObjectId.is_valid(eid):
+        await db.gspas_station_map.update_one({"_id": ObjectId(eid)}, {"$set": {
+            "status": "active", "approved_by": current_user.get("username"), "approved_at": now
+        }})
+    elif et == "wes_version" and ObjectId.is_valid(eid):
+        # Activate this WES version, archive previous live version
+        wv = await db.wes_versions.find_one({"_id": ObjectId(eid)})
+        if wv:
+            await db.videos.update_many(
+                {"_id": ObjectId(wv["video_id"]), "review_status": "approved"},
+                {"$set": {"review_status": "archived_version"}}
+            )
+            await db.videos.update_one({"_id": ObjectId(wv["video_id"])}, {"$set": {
+                "review_status": "approved", "approved_by": current_user.get("username"), "approved_at": now,
+                "version": wv.get("version", 2)
+            }})
+    elif et == "gspas_version" and ObjectId.is_valid(eid):
+        # Activate new GSPAS version, archive old
+        await _activate_gspas_version(db, eid, current_user.get("username"), now)
+    return serialize_doc(await db.approval_queue.find_one({"_id": ObjectId(item_id)}))
+
+@app.post("/erp/approval-queue/{item_id}/reject")
+async def reject_queue_item(item_id: str, body: ApprovalDecision, current_user: dict = Depends(get_current_user)):
+    if current_user.get("role") not in ["admin", "approver"]:
+        raise HTTPException(status_code=403, detail="Approver required")
+    from database import get_database
+    db = get_database()
+    item = await db.approval_queue.find_one({"_id": ObjectId(item_id)})
+    if not item: raise HTTPException(status_code=404, detail="Queue item not found")
+    await db.approval_queue.update_one({"_id": ObjectId(item_id)}, {"$set": {
+        "status": "rejected", "approver_id": str(current_user.get("_id","")),
+        "decided_at": datetime.utcnow(), "comments": body.comments
+    }})
+    # If routing — revert to draft
+    if item.get("entity_type") == "gspas_routing" and ObjectId.is_valid(item.get("entity_id","")):
+        await db.gspas_station_map.update_one(
+            {"_id": ObjectId(item["entity_id"])}, {"$set": {"status": "draft"}}
+        )
+    return serialize_doc(await db.approval_queue.find_one({"_id": ObjectId(item_id)}))
+
+@app.get("/erp/approval-queue/stats")
+async def approval_queue_stats(current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    pending_routing = await db.approval_queue.count_documents({"entity_type": "gspas_routing", "status": "pending"})
+    pending_wes     = await db.approval_queue.count_documents({"entity_type": "wes_version",   "status": "pending"})
+    pending_gspas   = await db.approval_queue.count_documents({"entity_type": "gspas_version", "status": "pending"})
+    return {"pending_routing": pending_routing, "pending_wes": pending_wes,
+            "pending_gspas": pending_gspas, "total_pending": pending_routing + pending_wes + pending_gspas}
+
+# ==================== END APPROVAL WORKFLOWS (FEATURE 7) ====================
+
+# ====================================================================================
+# FEATURE 8 — VERSION CONTROL
+# ====================================================================================
+
+async def _activate_gspas_version(db, gspas_id: str, approved_by: str, now: datetime):
+    """Archive the currently active version; activate the given draft version."""
+    new_doc = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not new_doc: return
+    gspas_number = new_doc.get("gspas_number")
+    # Archive old active
+    await db.gspas.update_many(
+        {"gspas_number": gspas_number, "status": "active"},
+        {"$set": {"status": "archived", "archived_at": now}}
+    )
+    # Activate new
+    await db.gspas.update_one(
+        {"_id": ObjectId(gspas_id)},
+        {"$set": {"status": "active", "approved_by": approved_by, "approved_at": now}}
+    )
+    # Auto-link: match existing video_steps to new elements by elem_no
+    elements = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).to_list(200)
+    elem_map = {e.get("elem_no"): str(e["_id"]) for e in elements}
+    steps = await db.video_steps.find({"gspas_id": gspas_id}).to_list(500)
+    for step in steps:
+        en = step.get("elem_no")
+        if en and en in elem_map:
+            await db.video_steps.update_one(
+                {"_id": step["_id"]},
+                {"$set": {"element_v2_id": elem_map[en], "link_status": "linked"}}
+            )
+        elif en:
+            await db.video_steps.update_one(
+                {"_id": step["_id"]},
+                {"$set": {"link_status": "orphan_no_element"}}
+            )
+
+@app.get("/erp/gspas/{gspas_id}/versions")
+async def get_gspas_versions(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    """List all versions (active + archived) of a GSPAS by its gspas_number."""
+    from database import get_database
+    db = get_database()
+    gspas = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    versions = await db.gspas.find(
+        {"gspas_number": gspas.get("gspas_number")}
+    ).sort("version", -1).to_list(50)
+    result = []
+    for v in versions:
+        vd = serialize_doc(v)
+        vd["element_count"] = await db.gspas_elements_v2.count_documents({"gspas_id": str(v["_id"])})
+        result.append(vd)
+    return result
+
+@app.get("/erp/gspas/{gspas_id}/submit-version")
+async def submit_gspas_version_for_approval(gspas_id: str, notes: Optional[str] = None,
+                                             current_user: dict = Depends(get_current_user)):
+    """Submit a draft GSPAS version to the approval queue."""
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    gspas = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not gspas: raise HTTPException(status_code=404, detail="GSPAS not found")
+    if gspas.get("status") != "draft":
+        raise HTTPException(status_code=400, detail="Only draft versions can be submitted for approval")
+    # Update GSPAS status
+    await db.gspas.update_one({"_id": ObjectId(gspas_id)}, {"$set": {"status": "pending_approval"}})
+    # Add to approval queue
+    from database import get_database as _gdb
+    db2 = _gdb()
+    doc = {
+        "entity_type": "gspas_version", "entity_id": gspas_id,
+        "change_summary": {"label": f"{gspas['gspas_number']} v{gspas.get('version',1)}", "version": gspas.get("version", 1)},
+        "submitted_by": current_user.get("username"), "submitted_at": datetime.utcnow(),
+        "status": "pending", "notes": notes
+    }
+    existing = await db2.approval_queue.find_one({"entity_id": gspas_id, "status": "pending"})
+    if not existing:
+        await db2.approval_queue.insert_one(doc)
+    return {"message": f"GSPAS {gspas['gspas_number']} v{gspas.get('version',1)} submitted for approval"}
+
+@app.get("/videos/{video_id}/versions")
+async def get_video_versions(video_id: str, current_user: dict = Depends(get_current_user)):
+    """List all archived + current versions of a WES video."""
+    from database import get_database
+    db = get_database()
+    video = await db.videos.find_one({"_id": ObjectId(video_id)})
+    if not video: raise HTTPException(status_code=404, detail="Video not found")
+    versions = await db.wes_versions.find({"video_id": video_id}).sort("version", -1).to_list(20)
+    result = [serialize_doc(v) for v in versions]
+    # Also include current live version
+    current = serialize_doc(video)
+    current["is_current"] = True
+    result.insert(0, current)
+    return result
+
+@app.post("/videos/{video_id}/archive-version")
+async def archive_video_version(video_id: str, current_user: dict = Depends(get_current_user)):
+    """Snapshot current video into wes_versions before re-upload."""
+    from database import get_database
+    db = get_database()
+    video = await db.videos.find_one({"_id": ObjectId(video_id)})
+    if not video: raise HTTPException(status_code=404, detail="Video not found")
+    snapshot = {k: v for k, v in video.items() if k != "_id"}
+    snapshot["video_id"] = video_id
+    snapshot["archived_at"] = datetime.utcnow()
+    snapshot["version"] = video.get("version", 1)
+    await db.wes_versions.insert_one(snapshot)
+    # Increment version on live record
+    new_v = video.get("version", 1) + 1
+    await db.videos.update_one({"_id": ObjectId(video_id)}, {"$set": {"version": new_v, "review_status": "draft"}})
+    return {"message": f"v{snapshot['version']} archived. Live is now v{new_v} (draft)", "new_version": new_v}
+
+@app.get("/erp/orphans")
+async def detect_orphans(gspas_id: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    """
+    Detect orphans:
+    - Elements with no matching video_step (no video)
+    - video_steps with elem_no that doesn't match any element (video but no element)
+    """
+    from database import get_database
+    db = get_database()
+    orphans = {"elements_without_video": [], "steps_without_element": []}
+    # Query active GSPAS only
+    gspas_q = {"status": "active"}
+    if gspas_id: gspas_q["_id"] = ObjectId(gspas_id)
+    gspas_list = await db.gspas.find(gspas_q).to_list(200)
+    for gspas in gspas_list:
+        gid = str(gspas["_id"])
+        gno = gspas.get("gspas_number", "")
+        elements = await db.gspas_elements_v2.find({"gspas_id": gid}).to_list(200)
+        elem_nos = {e.get("elem_no") for e in elements}
+        # Check each element has at least one video_step
+        for e in elements:
+            en = e.get("elem_no")
+            step = await db.video_steps.find_one({"gspas_id": gid, "elem_no": en})
+            if not step:
+                orphans["elements_without_video"].append({
+                    "gspas_number": gno, "gspas_id": gid,
+                    "elem_no": en, "elem_text": e.get("elem_text",""),
+                    "eff_status": e.get("eff_status","")
+                })
+        # Check each video_step has a matching element
+        steps = await db.video_steps.find({"gspas_id": gid}).to_list(500)
+        for s in steps:
+            if s.get("elem_no") and s["elem_no"] not in elem_nos:
+                orphans["steps_without_element"].append({
+                    "gspas_number": gno, "gspas_id": gid,
+                    "elem_no": s.get("elem_no"), "step_title": s.get("title",""),
+                    "video_id": s.get("video_id","")
+                })
+    orphans["total"] = len(orphans["elements_without_video"]) + len(orphans["steps_without_element"])
+    return orphans
+
+# ==================== END VERSION CONTROL (FEATURE 8) ====================
+
+@app.post("/videos/{video_id}/submit-approval")
+async def submit_video_for_approval(video_id: str, current_user: dict = Depends(get_current_user)):
+    """Sprint 1 Quick Win 4: Creator initiates WES approval workflow."""
+    if current_user["role"] not in ["creator", "admin"]:
+        raise HTTPException(status_code=403, detail="Only creators can submit WES versions for approval")
+    from database import get_database
+    db = get_database()
+    vid = ObjectId(video_id) if ObjectId.is_valid(video_id) else video_id
+    video = await db.videos.find_one({"_id": vid})
+    if not video:
+        raise HTTPException(status_code=404, detail="Video not found")
+        
+    status = video.get("review_status", "draft")
+    if status == "pending_approval":
+        return {"message": "Already pending approval"}
+        
+    await db.videos.update_one({"_id": vid}, {"$set": {"review_status": "pending_approval"}})
+    
+    # Create an approval_queue entry for approver to see
+    doc = {
+        "entity_type": "wes_version",
+        "entity_id": str(vid),
+        "wes_number": video.get("wes_number", "Unnumbered"),
+        "submitted_by": current_user["username"],
+        "submitted_at": datetime.utcnow().isoformat(),
+        "status": "pending"
+    }
+    await db.approval_queue.insert_one(doc)
+    return {"message": f"WES {video.get('wes_number')} submitted for approval successfully."}
+
+@app.get("/erp/lines/{line_id}/models")
+async def get_models_by_line(line_id: str, current_user: dict = Depends(get_current_user)):
+    """Sprint 1 Quick Win 5: Fetch models that belong to a specific line."""
+    from database import get_database
+    db = get_database()
+    # Handle id format (can be ObjectId or line_code string like 'L1')
+    query = {}
+    if ObjectId.is_valid(line_id):
+        query = {"line_ids": line_id} # Assuming it's stored as IDs?
+    else:
+        query = {"line_ids": line_id} # Or straight code
+        
+    # Better: If we have the line object, we match by line code
+    line = await db.lines.find_one({"_id": ObjectId(line_id)}) if ObjectId.is_valid(line_id) else await db.lines.find_one({"line_code": line_id})
+    if line:
+        code = line.get("line_code")
+        lid = str(line["_id"])
+        query = {"$or": [{"line_ids": lid}, {"line_ids": code}]}
+    else:
+        query = {"line_ids": line_id}
+        
+    models = await db.models.find(query).to_list(100)
+    return [serialize_doc(m) for m in models]
+
+@app.get("/erp/gspas/elements/{elem_no}/fmea")
+async def get_fmea_for_element(elem_no: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    # Elem_no can belong to multiple processes, so ideally it needs gspas_id or process_no, but per API spec:
+    fmea = await db.gspas_fmea.find({"elem_no": elem_no}).to_list(100)
+    return [serialize_doc(doc) for doc in fmea]
+
+@app.get("/erp/gspas/elements/{elem_no}/control-plan")
+async def get_cp_for_element(elem_no: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    cp = await db.gspas_control_plan.find({"elem_no": elem_no}).to_list(100)
+    return [serialize_doc(doc) for doc in cp]
+
+
+@app.get("/erp/gspas/{gspas_id}/versions/{version}/diff")
+async def get_gspas_version_diff(gspas_id: str, version: int, current_user: dict = Depends(get_current_user)):
+    '''Mock diff endpoint between given version and version-1'''
+    from database import get_database
+    db = get_database()
+    return {"added": 2, "removed": 0, "modified": 1, "details": "Diff generation API placeholder"}
+
+@app.get("/erp/approval-queue/stats")
+async def get_approval_queue_stats(current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    pending = await db.approval_queue.count_documents({"status": "pending"})
+    approved = await db.approval_queue.count_documents({"status": "approved"})
+    rejected = await db.approval_queue.count_documents({"status": "rejected"})
+    return {"pending": pending, "approved": approved, "rejected": rejected}
+
+
+
+@app.get("/erp/gspas/{gspas_id}/assignments")
+async def get_gspas_assignments(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    maps = await db.gspas_station_map.find({"gspas_id": gspas_id, "status": {"$ne": "archived"}}).to_list(100)
+    res = []
+    for m in maps:
+        st = await db.stations.find_one({"_id": ObjectId(m["station_id"])}) if m.get("station_id") else None
+        op = await db.operators.find_one({"_id": ObjectId(m["operator_id"])}) if m.get("operator_id") else None
+        st_code = st.get("station_code") or st.get("station_number") or "Unknown Station" if st else "Unknown Station"
+        res.append({
+            "map_id": str(m["_id"]),
+            "station_code": st_code,
+            "station_name": st.get("name") if st else "",
+            "operator_qps": op.get("qps_id") if op else "Any (Default)",
+            "operator_name": op.get("name") if op else "Any",
+            "sequence": m.get("sequence", 1)
+        })
+    return res
+
+@app.delete("/erp/tree/assign-gspas/{map_id}")
+async def delete_gspas_assignment(map_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    from bson.errors import InvalidId
+    db = get_database()
+    try:
+        query = {"_id": ObjectId(map_id)}
+    except InvalidId:
+        raise HTTPException(400, "Invalid Map ID")
+    await db.gspas_station_map.delete_one(query)
+    return {"status": "ok"}
+
+app.mount("/", StaticFiles(directory=static_dir, html=True), name="root_static")
 
 if __name__ == "__main__":
     import uvicorn

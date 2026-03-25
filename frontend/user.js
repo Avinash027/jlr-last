@@ -1,4 +1,4 @@
-﻿/* ═══════════════════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════════
    user.js — WES Training & Viewing System
    Connects to real backend via Station → QPS → WES cascade
    Preserves ALL original functionality:
@@ -88,8 +88,88 @@ async function loadMyAssignments() {
         _operatorAssignments = data.assignments || [];
         _operatorDeadline = data.deadline || null;
         if (_isOperator && _operatorDeadline) { _showDeadlineBanner(_operatorDeadline); }
+        
+        // Gap 4: Setup UI based on role
+        if (_isOperator) {
+            const menu = document.getElementById('stationCascadeMenu');
+            if (menu) menu.style.display = 'none'; // Hide generic dropdowns
+            
+            const dash = document.getElementById('operatorDashboard');
+            if (dash) dash.style.display = 'block'; // Show operator grid
+            
+            await loadMyProcesses(); // New API call
+        }
     } catch (e) { console.warn('Could not load assignments:', e); }
 }
+
+// Gap 4: Fetch /operator/my-processes and render expandable process cards
+async function loadMyProcesses() {
+    const grid = document.getElementById('opProcessGrid');
+    const stEl = document.getElementById('opStationCode');
+    const cntEl = document.getElementById('opProcessCount');
+    if (!grid) return;
+    try {
+        const resp = await apiFetch('/operator/my-processes');
+        if (!resp.ok) throw new Error('Failed to load processes');
+        const data = await resp.json();
+        if (stEl && data.station) stEl.textContent = `${data.station.station_code||'—'} — ${data.station.name||''}`;
+        const procs = data.processes || [];
+        if (cntEl) cntEl.textContent = `${procs.length} process(es)`;
+        
+        if (!procs.length) {
+            grid.innerHTML = '<div style="grid-column:1/-1;background:#f8fafc;padding:32px;text-align:center;border-radius:12px;border:1px dashed #cbd5e1;color:#64748b">No active processes assigned to your station.</div>';
+            return;
+        }
+        
+        grid.innerHTML = procs.map((p,i) => {
+            const hasVideo = !!p.wes_id;
+            const bd = hasVideo ? `border:1px solid #10b981;box-shadow:0 4px 12px rgba(16,185,129,0.1)` : `border:1px dashed #cbd5e1;opacity:0.8`;
+            const badge = hasVideo ? `<span style="font-size:9px;background:#d1fae5;color:#059669;padding:2px 6px;border-radius:4px;font-weight:700">WES READY</span>` : `<span style="font-size:9px;background:#f1f5f9;color:#64748b;padding:2px 6px;border-radius:4px;font-weight:700">WES MISSING</span>`;
+            const videoBtn = hasVideo ? `<button onclick="operatorPlayWES('${p.wes_id}', '${p.gspas_number}')" style="background:#0284c7;color:white;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;flex:1"><i class="fa-solid fa-play"></i> START WES</button>` : `<button disabled style="background:#e2e8f0;color:#94a3b8;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:not-allowed;flex:1">NO WES</button>`;
+            
+            return `<div style="background:#fff;border-radius:12px;padding:16px;${bd};display:flex;flex-direction:column;transition:transform 0.2s">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+                    <span style="font-size:11px;font-family:monospace;color:#64748b;font-weight:700">${p.gspas_number||'—'}</span>
+                    ${badge}
+                </div>
+                <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:12px;line-height:1.3;flex:1">${p.process_title||'Unknown Process'}</div>
+                <div style="display:flex;gap:8px">
+                    ${videoBtn}
+                    <button onclick="operatorToggleElements('${p.gspas_id}')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer" title="Process Steps">📋 v${p.rev||1}</button>
+                </div>
+                <div id="op-elems-${p.gspas_id}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #f1f5f9">
+                    ${(p.elements||[]).map(e=>`<div style="display:flex;gap:8px;margin-bottom:6px">
+                        <span style="font-size:10px;font-family:monospace;color:#94a3b8;flex-shrink:0">${e.elem_no}</span>
+                        <span style="font-size:11px;color:#475569">${e.elem_text||''}</span>
+                    </div>`).join('')}
+                </div>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        grid.innerHTML = `<div style="grid-column:1/-1;color:#dc2626;padding:20px;text-align:center">Error loading processes: ${e.message}</div>`;
+    }
+}
+
+// Gap 4 helper: expands the GSPAS element list inline
+function operatorToggleElements(gspasId) {
+    const el = document.getElementById(`op-elems-${gspasId}`);
+    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+// Gap 4 helper: triggers WES load and hides the grid
+async function operatorPlayWES(wesId, gspasNo) {
+    document.getElementById('wesTemplate').style.display = 'none';
+    clearVideoSection();
+    showLoading();
+    setText('gspasNo', gspasNo || '—');
+    setText('wesNo', 'Loading...');
+    try {
+        await loadVideoSteps(wesId);
+        // Scroll down to the WES template
+        document.getElementById('wesTemplate').scrollIntoView({behavior:'smooth', block:'start'});
+    } catch(e) { console.error(e); } finally { hideLoading(); }
+}
+
 
 function _showDeadlineBanner(deadline) {
     let bar = document.getElementById('trainingDeadlineBanner');
@@ -636,9 +716,15 @@ function renderWESTableToContainer(containerId) {
                 </div>
             </div>
             <div class="content-section">
-                <div class="what-section">
-                    <strong>WHAT</strong>
-                    <p>${escHtml(step.what)}</p>
+                <div class="what-section" style="display: flex; justify-content: space-between; align-items: flex-start; padding-right: 12px;">
+                    <div style="flex: 1; padding-right: 16px;">
+                        <strong>WHAT</strong>
+                        <p style="margin: 0;">${escHtml(step.what)}</p>
+                    </div>
+                    <button onclick="openAPQPFailuresForStep('${escHtml(step.stepnumber)}')" class="cp-btn" style="flex-shrink: 0; width: 56px; height: 56px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-size: 10px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); line-height: 1.2; transition: all 0.2s; margin-top: 2px;" onmouseover="this.style.background='#0b6291'; this.style.transform='scale(1.03)'" onmouseout="this.style.background='#0284c7'; this.style.transform='scale(1)'">
+                        <i class="fa-solid fa-shield-halved" style="font-size: 11px;"></i>
+                        <span>Control<br>Plan</span>
+                    </button>
                 </div>
                 <div class="how-why-grid">
                     <div class="how-section">
@@ -1476,4 +1562,160 @@ function showPageLoading(text = 'Loading WES data…') {
 function hidePageLoading() {
     const ov = document.getElementById('pageLoadingOverlay');
     if (ov) ov.classList.remove('visible');
+}
+
+/* ═══════════════════════════════════════════════
+   APQP CONTROL PLAN INTEGRATION (MODAL GRID)
+═══════════════════════════════════════════════ */
+window._currentStepFailures = []; // cache for backtracking
+
+window.openAPQPFailuresForStep = async function(stepNum) {
+    if(!selectedStationId) { 
+        alert("Please select a Station layout configuration first."); 
+        return; 
+    }
+    
+    const modal = document.getElementById('apqpModal');
+    const title = document.getElementById('apqpModalTitle');
+    const sub = document.getElementById('apqpModalSub');
+    const body = document.getElementById('apqpModalBody');
+
+    if(modal) modal.style.display = 'block';
+    if(title) title.innerHTML = '⚠️ Failure Modes (PFMEA)';
+    if(sub) sub.textContent = `Station Profile | Step ${stepNum}`;
+    if(body) body.innerHTML = '<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-circle-notch fa-spin text-2xl mr-2"></i> Loading failure database...</div>';
+
+    try {
+        const failResp = await fetch(`/apqp/failure-modes-by-step?station_id=${selectedStationId}&step=${stepNum}`);
+        const failures = await failResp.json();
+        window._currentStepFailures = failures; // cache
+
+        if (!failures || failures.length === 0) {
+            if(body) body.innerHTML = `<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No matching PFMEA/Failure metrics found for Step ${stepNum} in Workbook.</div>`;
+            return;
+        }
+
+        renderFailureModesTable();
+    } catch (err) {
+        if(body) body.innerHTML = `<div style="color:#b91c1c;text-align:center;padding:32px;">Failed connecting to workbook data source.</div>`;
+    }
+}
+
+function renderFailureModesTable() {
+    const body = document.getElementById('apqpModalBody');
+    const title = document.getElementById('apqpModalTitle');
+    if(title) title.innerHTML = '⚠️ Failure Modes (PFMEA)';
+    
+    const failures = window._currentStepFailures;
+
+    let html = `
+        <table style="width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; font-size:13px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+            <thead style="background:#f1f5f9; color:#475569;">
+                <tr>
+                    <th style="padding:14px 16px; text-align:left; font-weight:600; font-size:12px; letter-spacing:0.03em; border-bottom:1px solid #e2e8f0; width:40%;">Failure Mode</th>
+                    <th style="padding:14px 16px; text-align:left; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:40%;">Effect</th>
+                    <th style="padding:14px; text-align:center; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:10%;">Severity</th>
+                    <th style="padding:14px; text-align:center; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:10%;">SC</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    html += failures.map(f => {
+        return `
+            <tr onclick="toggleAPQPControls('${f.PFMEA_ID}')" style="cursor:pointer; border-bottom:1px solid #f1f5f9; transition:background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+                <td style="padding:14px 16px; font-weight:700; color:#0284c7; display:flex; align-items:center; gap:8px;">
+                    <i id="caret-${f.PFMEA_ID}" class="fa-solid fa-chevron-right" style="transition:transform 0.2s; font-size:11px; color:#64748b;"></i>
+                    <span>${f.Failure_Mode}</span>
+                </td>
+                <td style="padding:14px 16px; color:#475569;">${f.Effect}</td>
+                <td style="padding:14px; text-align:center; font-weight:600; color:#334155;">${f.Severity}</td>
+                <td style="padding:14px; text-align:center; font-weight:700; color:${f.SC==='YES'?'#b91c1c':'#64748b'}">${f.SC || 'No'}</td>
+            </tr>
+            <!-- Accordion Drawer Row -->
+            <tr id="drawer-${f.PFMEA_ID}" style="display:none; background:#f8fafc;">
+                <td colspan="5" style="padding:16px; border-bottom:1px solid #e2e8f0;">
+                    <div id="controls-list-${f.PFMEA_ID}">
+                        <!-- Control Plan tables get rendered inline -->
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    html += `</tbody></table>`;
+    if(body) body.innerHTML = html;
+}
+
+window.toggleAPQPControls = async function(pfmeaId) {
+    const drawer = document.getElementById(`drawer-${pfmeaId}`);
+    const caret = document.getElementById(`caret-${pfmeaId}`);
+    const list = document.getElementById(`controls-list-${pfmeaId}`);
+
+    if(!drawer || !caret || !list) return;
+
+    if (drawer.style.display === 'none') {
+        drawer.style.display = 'table-row';
+        caret.style.transform = 'rotate(90deg)';
+        
+        if (list.innerHTML.trim() === '' || list.innerHTML.includes('<!-- Control Plan tables')) {
+            list.innerHTML = '<div style="color:#059669; font-size:12px; padding:12px;"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Loading Control Plans Grid...</div>';
+            
+            try {
+                const resp = await fetch(`/apqp/controls/${pfmeaId}`);
+                const controls = await resp.json();
+
+                if (controls.length === 0) {
+                    list.innerHTML = `<div style="color:#64748b; font-size:12px; padding:12px;"><i class="fa-solid fa-circle-info mr-1"></i> No mitigation procedures defined for this problem row.</div>`;
+                    return;
+                }
+
+                let html = `
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; box-shadow:0 2px 4px rgba(0,0,0,0.04);">
+                        <table style="width:100%; border-collapse:collapse; font-size:12px; min-width:850px;">
+                            <thead style="background:#ecfdf5; color:#065f46;">
+                                <tr>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:left; font-weight:700;">Characteristic</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:left; font-weight:700;">Specification</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:left; font-weight:700;">Device / Tool</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:left; font-weight:700;">Method</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; font-weight:700;">Freq</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; font-weight:700;">Sample</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:left; font-weight:700;">Reaction Plan</th>
+                                    <th style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; font-weight:700;">Owner</th>
+                                    <th style="padding:10px; text-align:center; font-weight:700;">Efficacy</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                html += controls.map(c => `
+                    <tr style="border-top:1px solid #e2e8f0;">
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; font-weight:600; color:#1e293b; background:#f9fbfa;">${c.Characteristic}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; font-family:monospace; color:#065f46;">${c.Specification}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; color:#475569;">${c.Device || 'Visual'}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; color:#475569;">${c.Method}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; color:#334155;">${c.Frequency}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; color:#334155;">${c.Sample_Size}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; color:#9f1239; font-weight:500; background:#fff1f2;">${c.Reaction || 'No explicit reaction'}</td>
+                        <td style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; color:#475569;">${c.Responsibility || 'Operator'}</td>
+                        <td style="padding:10px; text-align:center; font-weight:700; color:#059669;">${c.Effectiveness || '—'}</td>
+                    </tr>
+                `).join('');
+
+                html += `</tbody></table></div>`;
+                list.innerHTML = html;
+            } catch (err) {
+                list.innerHTML = `<div style="color:#ef4444; font-size:12px; padding:12px;">Failed connecting to Control Plan source.</div>`;
+            }
+        }
+    } else {
+        drawer.style.display = 'none';
+        caret.style.transform = 'rotate(0deg)';
+    }
+}
+
+window.closeAPQPModal = function() {
+    const modal = document.getElementById('apqpModal');
+    if(modal) modal.style.display = 'none';
 }

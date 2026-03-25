@@ -1,0 +1,15 @@
+
+--- WES Master ---
+['WES_No', 'Station', 'Station_Name', 'Department', 'QPS_No', 'Operator', 'Language', 'Tool', 'Torque_Nm', 'Num_Steps', 'Time_Min', 'Rev', 'Status', 'Date']
+
+--- GSPAS Elements ---
+['GSPAS_No', 'WES_No', 'Station', 'Department', 'Element_No', 'Step', 'Description', 'Tool', 'Tool_Spec', 'Duration_Sec', 'Safety_Level', 'Quality_Check', 'Date']
+
+--- PFMEA ---
+['PFMEA_ID', 'Station', 'Department', 'GSPAS_No', 'Element_No', 'Failure_Mode', 'Effect', 'Severity', 'Cause', 'Occurrence', 'Detection', 'RPN', 'SC', 'Action', 'Owner', 'Target_Date', 'Status', 'Date']
+
+--- Control Plan ---
+['CP_ID', 'Station', 'Department', 'PFMEA_ID', 'Characteristic', 'Specification', 'Method', 'Device', 'Frequency', 'Sample_Size', 'Reaction', 'Responsibility', 'Calibration_Days', 'Next_Due', 'Effectiveness', 'Status', 'Date']
+
+--- Summary ---
+['Metric', 'Value']

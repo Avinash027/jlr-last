@@ -1443,7 +1443,29 @@
                     </div>
                     <div class="creator-field">
                         <label>GSPAS Number</label>
-                        <input type="text" id="c_gspas" placeholder="e.g. 699013835ef3d...">
+                        <input type="text" id="c_gspas" placeholder="GSPAS No (leave blank if in tree)">
+                    </div>
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label>GSPAS Process (from Station Tree) <span style="color:#6b7280;font-size:11px">— auto-populates after station select</span></label>
+                        <select id="c_gspas_id" onchange="onGspasSelectChange()" disabled style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;background:#f9fafb;cursor:pointer">
+                            <option value="">— Select Station first —</option>
+                        </select>
+                    </div>
+                    <!-- Element Preview Table (Gap 3) -->
+                    <div id="gspas-elem-preview" style="display:none;grid-column:1/-1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px">
+                        <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📋 GSPAS Elements — Video will cover these steps</div>
+                        <div style="overflow-x:auto">
+                        <table style="width:100%;border-collapse:collapse;font-size:11px">
+                            <thead><tr style="background:#dcfce7">
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">#</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Elem No</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Element Text (WHAT)</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Eff</th>
+                            </tr></thead>
+                            <tbody id="gspas-elem-tbody"></tbody>
+                        </table>
+                        </div>
+                    </div>
                     </div>
                     <div class="creator-field">
                         <label>Element Description <span style="color:red">*</span></label>
@@ -1794,8 +1816,10 @@
         </div>
     </div>
 
-    <script src="auth.js"></script>
-    <script src="creator.js"></script>
+    <script src="/static/auth.js"></script>
+<script></script>
+<script></script>
+    <script src="/static/creator.js"></script>
 </body>
 
 </html>

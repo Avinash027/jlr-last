@@ -3,6 +3,9 @@
 __pycache__/
 *.pyc
 
+# Node JS
+node_modules/
+
 # Local Database / Logs
 *.log
 mongo_data/
