@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -2058,6 +2058,8 @@
                     <button id="tabCorrected" onclick="showPendingType('corrected')"
                         style="background:none; border:none; color:#6b7280; font-size:14px; font-weight:700; cursor:pointer; padding: 8px 12px;">CORRECTED
                         WES</button>
+                    <button id="tabAllotments" onclick="showPendingType('allotments')"
+                        style="background:none; border:none; color:#6b7280; font-size:14px; font-weight:700; cursor:pointer; padding: 8px 12px;">ALLOTMENTS</button>
                 </div>
                 <button onclick="loadPendingApprovals()"
                     style="background:none; border:none; color:#6366f1; font-size:12px; font-weight:600; cursor:pointer; display: flex; align-items:center; gap:4px;">
@@ -2107,10 +2109,17 @@
 
                 <div style="display:flex;align-items:center;gap:16px;padding:10px 0;width:100%;">
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">
+                        <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">LINE</label>
+                        <select class="minimal-dropdown" id="lineSelect" onchange="onLineChange(event)"
+                            style="flex:1;width:100%;">
+                            <option value="">Loading lines...</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex:1;">
                         <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">STATION</label>
                         <select class="minimal-dropdown" id="stationSelect" onchange="onStationChange(event)" disabled
                             style="flex:1;width:100%;">
-                            <option value="">Loading stations...</option>
+                            <option value="">Select line first...</option>
                         </select>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">

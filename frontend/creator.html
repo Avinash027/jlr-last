@@ -1377,9 +1377,15 @@
             <!-- FETCH PANEL (hidden by default) -->
             <div class="fetch-panel" id="fetchPanel">
                 <div class="fetch-select">
+                    <label>Line</label>
+                    <select id="f_line" onchange="onFetchLineChange()">
+                        <option value="">Loading lines...</option>
+                    </select>
+                </div>
+                <div class="fetch-select">
                     <label>Station</label>
-                    <select id="f_station" onchange="onFetchStationChange()">
-                        <option value="">Loading stations…</option>
+                    <select id="f_station" onchange="onFetchStationChange()" disabled>
+                        <option value="">Select line first</option>
                     </select>
                 </div>
                 <div class="fetch-select">
@@ -1418,20 +1424,22 @@
                 <!-- Row 1: Core identifiers -->
                 <div class="creator-fields" style="margin-bottom:14px;">
                     <div class="creator-field">
-                        <label>Station <span style="color:red">*</span></label>
-                        <select id="c_station" class="wide" onchange="onStationSelectChange()">
-                            <option value="">Loading stations...</option>
+                        <label>Line <span style="color:red">*</span></label>
+                        <select id="c_line" class="wide" onchange="onLineSelectChange()">
+                            <option value="">Loading lines...</option>
                         </select>
                     </div>
                     <div class="creator-field">
-                        <label>Station Name</label>
-                        <input type="text" id="c_stationName" placeholder="e.g. Door Panel Trim" readonly
-                            style="background:#f3f4f6;">
+                        <label>Station <span style="color:red">*</span></label>
+                        <select id="c_station" class="wide" onchange="onStationSelectChange()" disabled>
+                            <option value="">Select line first</option>
+                        </select>
                     </div>
                     <div class="creator-field">
-                        <label>QPS Number <span style="color:red">*</span></label>
-                        <input type="text" id="c_qps" placeholder="e.g. QPS-01-02" class="wide"
-                            onblur="onQPSInputBlur()">
+                        <label>Operator / QPS <span style="color:red">*</span></label>
+                        <select id="c_qps" class="wide" onchange="onQPSSelectChange()" disabled>
+                            <option value="">Select station first</option>
+                        </select>
                     </div>
                 </div>
 
@@ -1441,35 +1449,36 @@
                         <label>WES Number <span style="font-weight:400;color:#9ca3af;">(auto-generated)</span></label>
                         <input type="text" id="c_wesNo" placeholder="WES-01-01" class="wide">
                     </div>
-                    <div class="creator-field">
-                        <label>GSPAS Number</label>
-                        <input type="text" id="c_gspas" placeholder="GSPAS No (leave blank if in tree)">
+                    <div class="creator-field" style="grid-column: span 2;">
+                        <label>GSPAS Selection <span style="color:red">*</span></label>
+                        <div style="display:flex;gap:8px">
+                            <select id="c_gspas_select" onchange="onGspasSelectChange()" disabled style="flex:1;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;background:#fff;cursor:pointer">
+                                <option value="">— Select QPS first —</option>
+                            </select>
+                            <button type="button" id="btn-upload-gspas" style="display:none;padding:0 12px;background:#6366f1;color:white;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer" onclick="document.getElementById('c_gspas_file').click()">+ UPLOAD EXCEL</button>
+                            <input type="file" id="c_gspas_file" accept=".xlsx,.xls" style="display:none" onchange="handleGspasUpload(this)">
+                        </div>
                     </div>
-                    <div class="form-group" style="grid-column:1/-1">
-                        <label>GSPAS Process (from Station Tree) <span style="color:#6b7280;font-size:11px">— auto-populates after station select</span></label>
-                        <select id="c_gspas_id" onchange="onGspasSelectChange()" disabled style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;background:#f9fafb;cursor:pointer">
-                            <option value="">— Select Station first —</option>
-                        </select>
+                    
+                    <div class="creator-field" style="grid-column: 1/-1">
+                        <label>Process Heading / Description <span style="color:#6b7280;font-size:11px">— If blank, Gemini will auto-fill</span></label>
+                        <input type="text" id="c_desc" placeholder="e.g. Door Panel Trim — Torque Tightening">
                     </div>
-                    <!-- Element Preview Table (Gap 3) -->
-                    <div id="gspas-elem-preview" style="display:none;grid-column:1/-1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px">
-                        <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📋 GSPAS Elements — Video will cover these steps</div>
+                    
+                    <!-- Element Preview Table -->
+                    <div id="gspas-elem-preview" style="display:none;grid-column:1/-1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;margin-top:10px">
+                        <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📋 GSPAS Elements — Detected from Excel</div>
                         <div style="overflow-x:auto">
                         <table style="width:100%;border-collapse:collapse;font-size:11px">
                             <thead><tr style="background:#dcfce7">
                                 <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">#</th>
                                 <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Elem No</th>
                                 <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Element Text (WHAT)</th>
-                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Eff</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Tools / Parts</th>
                             </tr></thead>
                             <tbody id="gspas-elem-tbody"></tbody>
                         </table>
                         </div>
-                    </div>
-                    </div>
-                    <div class="creator-field">
-                        <label>Element Description <span style="color:red">*</span></label>
-                        <input type="text" id="c_desc" placeholder="e.g. Door Panel Trim — Torque Tightening">
                     </div>
                 </div>
 
@@ -1811,6 +1820,31 @@
                 <button id="btnSubmitAddStep" onclick="submitNewStep()"
                     style="padding:12px;background:#6366f1;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;">
                     Upload &amp; Generate Step
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ APQP RISK DATA MODAL ══ -->
+    <div id="apqpModal" class="video-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
+        <div class="video-modal-content" style="max-width:1300px; background:#f8fafc; border-radius:16px; overflow:hidden; padding:0; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
+            <div style="background:linear-gradient(135deg, #1e293b, #0f172a); padding:24px 32px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
+                <div>
+                    <h2 id="apqpModalTitle" style="margin:0; color:#fff; font-size:24px; font-weight:800; letter-spacing:-0.025em; display:flex; align-items:center; gap:12px;">
+                        ⚠️ Process Safety & Risk Data (PFMEA)
+                    </h2>
+                    <p id="apqpModalSub" style="margin:4px 0 0; color:#94a3b8; font-size:14px; font-weight:500;"></p>
+                </div>
+                <button onclick="document.getElementById('apqpModal').style.display='none'" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; width:36px; height:36px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s;">
+                    &times;
+                </button>
+            </div>
+            <div id="apqpModalBody" style="padding:32px; max-height:calc(85vh - 100px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#cbd5e1 transparent;">
+                <!-- Content injected via JS -->
+            </div>
+            <div style="background:#fff; padding:16px 32px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:12px;">
+                <button onclick="document.getElementById('apqpModal').style.display='none'" style="padding:10px 24px; background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; transition:all 0.2s;">
+                    Close
                 </button>
             </div>
         </div>

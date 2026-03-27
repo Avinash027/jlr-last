@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -2016,10 +2016,17 @@
 
                 <div style="display:flex;align-items:center;gap:16px;padding:10px 0;width:100%;">
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">
+                        <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">LINE</label>
+                        <select class="minimal-dropdown" id="lineSelect" onchange="onLineChange(event)"
+                            style="flex:1;width:100%;">
+                            <option value="">Loading lines...</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex:1;">
                         <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">STATION</label>
                         <select class="minimal-dropdown" id="stationSelect" onchange="onStationChange(event)" disabled
                             style="flex:1;width:100%;">
-                            <option value="">Loading stations...</option>
+                            <option value="">Select line first...</option>
                         </select>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">

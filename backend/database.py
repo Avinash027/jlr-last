@@ -111,15 +111,16 @@ def get_wes_versions_collection():
 def serialize_doc(doc):
     if doc is None:
         return None
+    from datetime import date, time
+    if isinstance(doc, (ObjectId, datetime, date, time)):
+        return str(doc) if isinstance(doc, ObjectId) else doc.isoformat()
     if isinstance(doc, list):
         return [serialize_doc(d) for d in doc]
-    if "_id" in doc:
-        doc["_id"] = str(doc["_id"])
-    for key, value in doc.items():
-        if isinstance(value, ObjectId):
-            doc[key] = str(value)
-        elif isinstance(value, datetime):
-            doc[key] = value.isoformat()
+    if isinstance(doc, dict):
+        new_doc = {}
+        for key, value in doc.items():
+            new_doc[key] = serialize_doc(value)
+        return new_doc
     return doc
 
 # =============== DATABASE INITIALIZATION ===============
@@ -191,7 +192,9 @@ async def init_db():
         await db.gspas_station_map.create_index("station_id")
         await db.routing_versions.create_index([("gspas_id", 1), ("station_id", 1), ("version", -1)])
         # ERP indexes
-        await db.gspas.create_index("gspas_number", unique=True)
+        try: await db.gspas.drop_index("gspas_number_1")
+        except: pass
+        await db.gspas.create_index([("gspas_number", 1), ("version", 1)], unique=True)
         await db.elements.create_index("wes_number", unique=True, sparse=True)
         await db.elements.create_index([("gspas_id", 1), ("element_number", 1)])
         await db.station_element_map.create_index([("station_id", 1), ("element_id", 1)])

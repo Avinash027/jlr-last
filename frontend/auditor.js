@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof requireAuth === 'function' && !requireAuth('auditor')) return;
 
     loadUserInfo();
-    loadStations();
+    loadLines(); // Load lines first
     initCollapsibles();
     initWESNumberRetrieval();
     initModalClose();
@@ -184,79 +184,71 @@ function initCollapsibles() {
 /* ═══════════════════════════════════════════════
    STATIONS → QPS → WES CASCADE
 ═══════════════════════════════════════════════ */
-async function loadStations() {
-    const sel = document.getElementById('stationSelect');
+async function loadLines() {
+    const sel = document.getElementById('lineSelect');
     if (!sel) return;
 
     try {
-        const resp = await apiFetch('/erp/stations');
+        const resp = await apiFetch('/erp/lines');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const lines = await resp.json();
+
+        sel.innerHTML = '<option value="">Select Line...</option>';
+        (Array.isArray(lines) ? lines : []).forEach(function (l) {
+            const opt = document.createElement('option');
+            opt.value = l.line_code || l.line_id;
+            opt.textContent = (l.line_code || '') + ' — ' + (l.line_name || '');
+            sel.appendChild(opt);
+        });
+        if (lines.length === 1) {
+            sel.value = lines[0].line_code || lines[0].line_id;
+            onLineChange({ target: sel });
+        }
+    } catch (e) {
+        sel.innerHTML = '<option value="">⚠ Error lines</option>';
+        console.error('loadLines error:', e);
+    }
+}
+
+async function onLineChange(e) {
+    const lineCode = e.target.value;
+    resetDropdown('stationSelect', 'Select Station...');
+    resetDropdown('qpsSelect', 'Select station first...');
+    resetDropdown('wesSelect', 'Select operator first...');
+    hideWESTemplate();
+
+    if (!lineCode) return;
+
+    loadStations(lineCode);
+}
+
+async function loadStations(lineCode) {
+    const sel = document.getElementById('stationSelect');
+    if (!sel) return;
+
+    sel.innerHTML = '<option value="">Loading stations...</option>';
+
+    try {
+        const url = '/erp/stations' + (lineCode ? '?line_code=' + lineCode : '');
+        const resp = await apiFetch(url);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const stations = await resp.json();
 
-        sel.innerHTML = '<option value="">Select a station...</option>';
+        sel.innerHTML = '<option value="">Select Station...</option>';
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
             opt.value = s.id;
             opt.textContent = s.station_number + ' — ' + s.station_name;
             opt.dataset.num = s.station_number;
             opt.dataset.name = s.station_name;
-            opt.dataset.line = s.line || '';
             sel.appendChild(opt);
         });
-        // sel.disabled = false; // MOVED TO handleProceed()
-        setText('stationDesc', stations.length + ' stations available. Please enter Ticket & VIN to proceed.');
-
+        setText('stationDesc', stations.length + ' stations available. Enter Ticket & VIN to proceed.');
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Could not load stations</option>';
-        setText('stationDesc', 'Error: ' + e.message);
+        sel.innerHTML = '<option value="">⚠ Error stations</option>';
         console.error('loadStations error:', e);
     }
 }
-
-function handleProceed() {
-    const ticket = document.getElementById('ticketNumberInput').value.trim();
-    const vin = document.getElementById('vinNumberInput').value.trim();
-
-    if (!ticket || !vin) {
-        jlrAlert('❌ Error: Both Ticket Number and VIN Number are compulsory to start the audit.');
-        if (!ticket) document.getElementById('ticketNumberInput').style.borderColor = '#ef4444';
-        if (!vin) document.getElementById('vinNumberInput').style.borderColor = '#ef4444';
-        return;
-    }
-
-    // Success
-    currentTicketNumber = ticket;
-    currentVINNumber = vin;
-
-    // Reset styles
-    document.getElementById('ticketNumberInput').style.borderColor = '#cbd5e1';
-    document.getElementById('vinNumberInput').style.borderColor = '#cbd5e1';
-
-    // Unlock the first dropdown
-    const stationSel = document.getElementById('stationSelect');
-    if (stationSel) {
-        stationSel.disabled = false;
-        stationSel.style.borderColor = '#6366f1';
-        stationSel.style.backgroundColor = '#f5f3ff';
-    }
-
-    // Visual feedback on button
-    const btn = document.getElementById('proceedBtn');
-    if (btn) {
-        btn.textContent = '✅ UNLOCKED';
-        btn.style.background = '#10b981';
-        btn.disabled = true;
-    }
-
-    // Disable inputs to "lock" them in
-    document.getElementById('ticketNumberInput').disabled = true;
-    document.getElementById('vinNumberInput').disabled = true;
-
-    jlrAlert('✅ Identification verified. You can now select a station to begin the audit.');
-}
-
-// Ensure it's globally available
-window.handleProceed = handleProceed;
 
 async function onStationChange(e) {
     const stationId = e.target.value;
@@ -265,9 +257,7 @@ async function onStationChange(e) {
 
     // Reset downstream
     resetDropdown('qpsSelect', 'Select QPS...');
-    resetDropdown('wesSelect', 'Select QPS first...');
-    setText('qpsDesc', 'Loading operators...');
-    setText('wesDesc', 'Select an operator first');
+    resetDropdown('wesSelect', 'Select operator first...');
     hideWESTemplate();
 
     if (!stationId) {
@@ -304,6 +294,51 @@ async function onStationChange(e) {
         console.error('onStationChange error:', e);
     }
 }
+
+function handleProceed() {
+    const ticket = document.getElementById('ticketNumberInput').value.trim();
+    const vin = document.getElementById('vinNumberInput').value.trim();
+
+    if (!ticket || !vin) {
+        jlrAlert('❌ Error: Both Ticket Number and VIN Number are compulsory to start the audit.');
+        if (!ticket) document.getElementById('ticketNumberInput').style.borderColor = '#ef4444';
+        if (!vin) document.getElementById('vinNumberInput').style.borderColor = '#ef4444';
+        return;
+    }
+
+    // Success
+    currentTicketNumber = ticket;
+    currentVINNumber = vin;
+
+    // Reset styles
+    document.getElementById('ticketNumberInput').style.borderColor = '#cbd5e1';
+    document.getElementById('vinNumberInput').style.borderColor = '#cbd5e1';
+
+    // Unlock the first hierarchy dropdown (LINE)
+    const lineSel = document.getElementById('lineSelect');
+    if (lineSel) {
+        lineSel.disabled = false;
+        lineSel.style.borderColor = '#6366f1';
+        lineSel.style.backgroundColor = '#f5f3ff';
+    }
+
+    // Visual feedback on button
+    const btn = document.getElementById('proceedBtn');
+    if (btn) {
+        btn.textContent = '✅ UNLOCKED';
+        btn.style.background = '#10b981';
+        btn.disabled = true;
+    }
+
+    // Disable inputs to "lock" them in
+    document.getElementById('ticketNumberInput').disabled = true;
+    document.getElementById('vinNumberInput').disabled = true;
+
+    jlrAlert('✅ Identification verified. You can now select a station to begin the audit.');
+}
+
+// Global handleProceed export
+window.handleProceed = handleProceed;
 
 async function onQPSChange(e) {
     const operatorId = e.target.value;

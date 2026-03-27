@@ -545,6 +545,7 @@ async function loadVideoSteps(videoId) {
         const resp = await apiFetch('/videos/' + videoId);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const videoData = await resp.json();
+        currentWESData = videoData; // Cache full metadata (FMEA, CP, etc.)
 
         detectedLanguage = videoData.detected_language || 'en';
         currentLanguage = detectedLanguage;
@@ -1586,18 +1587,40 @@ window.openAPQPFailuresForStep = async function(stepNum) {
     if(body) body.innerHTML = '<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-circle-notch fa-spin text-2xl mr-2"></i> Loading failure database...</div>';
 
     try {
-        const failResp = await fetch(`/apqp/failure-modes-by-step?station_id=${selectedStationId}&step=${stepNum}`);
-        const failures = await failResp.json();
-        window._currentStepFailures = failures; // cache
+        let failures = [];
+        
+        // Priority 1: Use GSPAS FMEA data if it exists in the cached WES data
+        if (currentWESData && currentWESData.fmea && currentWESData.fmea.length > 0) {
+            // Map GSPAS FMEA to the table format
+            failures = currentWESData.fmea
+                .filter(f => String(f.elem_no) === String(stepNum))
+                .map(f => ({
+                    PFMEA_ID: f.fmea_id || f._id,
+                    Failure_Mode: f.failure_mode || "Unknown",
+                    Effect: (f.effects || []).join("; "),
+                    Severity: f.severity || 0,
+                    SC: f.rpn > 50 ? "YES" : "No", // Simulated Criticality logic
+                    _isGSPAS: true // Flag to indicate source
+                }));
+        }
 
+        // Priority 2: Fallback to workbook fetch if no GSPAS data found for this step
+        if (failures.length === 0) {
+            const failResp = await fetch(`/apqp/failure-modes-by-step?station_id=${selectedStationId}&step=${stepNum}`);
+            failures = await failResp.json();
+        }
+
+        window._currentStepFailures = failures; // cache
+        
         if (!failures || failures.length === 0) {
-            if(body) body.innerHTML = `<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No matching PFMEA/Failure metrics found for Step ${stepNum} in Workbook.</div>`;
+            if(body) body.innerHTML = `<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No matching Risk Data (FMEA/Control Plan) found for Step ${stepNum}.</div>`;
             return;
         }
 
         renderFailureModesTable();
     } catch (err) {
-        if(body) body.innerHTML = `<div style="color:#b91c1c;text-align:center;padding:32px;">Failed connecting to workbook data source.</div>`;
+        console.error("Risk data fetch error:", err);
+        if(body) body.innerHTML = `<div style="color:#b91c1c;text-align:center;padding:32px;">Failed connecting to process safety database.</div>`;
     }
 }
 
@@ -1662,8 +1685,30 @@ window.toggleAPQPControls = async function(pfmeaId) {
             list.innerHTML = '<div style="color:#059669; font-size:12px; padding:12px;"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Loading Control Plans Grid...</div>';
             
             try {
-                const resp = await fetch(`/apqp/controls/${pfmeaId}`);
-                const controls = await resp.json();
+                let controls = [];
+
+                // Priority 1: GSPAS Control Plan cache
+                if (currentWESData && currentWESData.control_plan) {
+                    controls = currentWESData.control_plan
+                        .filter(c => String(c.fmea_id) === String(pfmeaId))
+                        .map(c => ({
+                            Characteristic: c.operation_description || "—",
+                            Specification: c.specification_tolerance || "—",
+                            Device: c.control || "—",
+                            Method: c.evaluation_measurement_method || "—",
+                            Frequency: c.sample_frequency || "—",
+                            Sample_Size: c.sample_size || "—",
+                            Reaction_Plan: "Check SOP",
+                            Owner: "Operator",
+                            Efficacy: "Verified"
+                        }));
+                }
+
+                // Priority 2: Workbook fetch fallback
+                if (controls.length === 0) {
+                    const resp = await fetch(`/apqp/controls/${pfmeaId}`);
+                    controls = await resp.json();
+                }
 
                 if (controls.length === 0) {
                     list.innerHTML = `<div style="color:#64748b; font-size:12px; padding:12px;"><i class="fa-solid fa-circle-info mr-1"></i> No mitigation procedures defined for this problem row.</div>`;

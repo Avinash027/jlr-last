@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof requireAuth === 'function' && !requireAuth('approver')) return;
 
     loadUserInfo();
-    loadStations();
+    loadLines(); // Load lines first
     initCollapsibles();
     initWESNumberRetrieval();
     initModalClose();
@@ -176,35 +176,71 @@ function initCollapsibles() {
         });
     }
 }
-
-/* ═══════════════════════════════════════════════
-   STATIONS → QPS → WES CASCADE
-═══════════════════════════════════════════════ */
-async function loadStations() {
-    const sel = document.getElementById('stationSelect');
+async function loadLines() {
+    const sel = document.getElementById('lineSelect');
     if (!sel) return;
 
     try {
-        const resp = await apiFetch('/erp/stations');
+        const resp = await apiFetch('/erp/lines');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const lines = await resp.json();
+
+        sel.innerHTML = '<option value="">Select Line...</option>';
+        (Array.isArray(lines) ? lines : []).forEach(function (l) {
+            const opt = document.createElement('option');
+            opt.value = l.line_code || l.line_id;
+            opt.textContent = (l.line_code || '') + ' — ' + (l.line_name || '');
+            sel.appendChild(opt);
+        });
+        sel.disabled = false;
+        if (lines.length === 1) {
+            sel.value = lines[0].line_code || lines[0].line_id;
+            onLineChange({ target: sel });
+        }
+    } catch (e) {
+        sel.innerHTML = '<option value="">⚠ Error lines</option>';
+        console.error('loadLines error:', e);
+    }
+}
+
+async function onLineChange(e) {
+    const lineCode = e.target.value;
+    resetDropdown('stationSelect', 'Select Station...');
+    resetDropdown('qpsSelect', 'Select station first...');
+    resetDropdown('wesSelect', 'Select operator first...');
+    hideWESTemplate();
+
+    if (!lineCode) return;
+
+    loadStations(lineCode);
+}
+
+async function loadStations(lineCode) {
+    const sel = document.getElementById('stationSelect');
+    if (!sel) return;
+
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">Loading stations...</option>';
+
+    try {
+        const url = '/erp/stations' + (lineCode ? '?line_code=' + lineCode : '');
+        const resp = await apiFetch(url);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const stations = await resp.json();
 
-        sel.innerHTML = '<option value="">Select a station...</option>';
+        sel.innerHTML = '<option value="">Select Station...</option>';
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
             opt.value = s.id;
             opt.textContent = s.station_number + ' — ' + s.station_name;
             opt.dataset.num = s.station_number;
             opt.dataset.name = s.station_name;
-            opt.dataset.line = s.line || '';
             sel.appendChild(opt);
         });
         sel.disabled = false;
         setText('stationDesc', stations.length + ' stations available');
-
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Could not load stations</option>';
-        setText('stationDesc', 'Error: ' + e.message);
+        sel.innerHTML = '<option value="">⚠ Error stations</option>';
         console.error('loadStations error:', e);
     }
 }
@@ -216,9 +252,7 @@ async function onStationChange(e) {
 
     // Reset downstream
     resetDropdown('qpsSelect', 'Select QPS...');
-    resetDropdown('wesSelect', 'Select QPS first...');
-    setText('qpsDesc', 'Loading operators...');
-    setText('wesDesc', 'Select an operator first');
+    resetDropdown('wesSelect', 'Select operator first...');
     hideWESTemplate();
 
     if (!stationId) {
@@ -1463,7 +1497,7 @@ async function submitComment(stepId) {
 /* ═══════════════════════════════════════════════════════════════
    PENDING APPROVALS & HISTORY
 ═══════════════════════════════════════════════════════════════ */
-let pendingData = { new: [], corrected: [] };
+let pendingData = { new: [], corrected: [], allotments: [] };
 let currentPendingType = 'new';
 
 function togglePendingPanel() {
@@ -1481,24 +1515,35 @@ async function loadPendingApprovals() {
         const listContainer = document.getElementById('pendingList');
         listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#6b7280; font-size:13px; font-weight:600;">⏳ Loading pending queue...</div>';
 
-        const resp = await apiFetch('/videos/pending');
-        if (resp.ok) {
-            pendingData = await resp.json();
-            renderPendingList();
-        } else {
-            listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#ef4444; font-size:13px; font-weight:600;">❌ Failed to load pending approvals.</div>';
+        const [vResp, aResp] = await Promise.all([
+            apiFetch('/videos/pending'),
+            apiFetch('/erp/approval-queue?entity_type=gspas_routing&status=pending')
+        ]);
+
+        if (vResp.ok) {
+            const vData = await vResp.json();
+            pendingData.new = vData.new || [];
+            pendingData.corrected = vData.corrected || [];
         }
+        if (aResp.ok) {
+            pendingData.allotments = await aResp.json();
+        }
+        renderPendingList();
     } catch (err) {
         console.error('Error loading pending:', err);
+        listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#ef4444; font-size:13px; font-weight:600;">❌ Error loading queue.</div>';
     }
 }
 
 function showPendingType(type) {
     currentPendingType = type;
-    document.getElementById('tabNew').style.borderBottom = type === 'new' ? '3px solid #6366f1' : 'none';
-    document.getElementById('tabNew').style.color = type === 'new' ? '#111827' : '#6b7280';
-    document.getElementById('tabCorrected').style.borderBottom = type === 'corrected' ? '3px solid #6366f1' : 'none';
-    document.getElementById('tabCorrected').style.color = type === 'corrected' ? '#111827' : '#6b7280';
+    const tabs = ['New', 'Corrected', 'Allotments'];
+    tabs.forEach(t => {
+        const el = document.getElementById('tab' + t);
+        if (!el) return;
+        el.style.borderBottom = (t.toLowerCase() === type) ? '3px solid #6366f1' : 'none';
+        el.style.color = (t.toLowerCase() === type) ? '#111827' : '#6b7280';
+    });
     renderPendingList();
 }
 
@@ -1507,7 +1552,26 @@ function renderPendingList() {
     const items = pendingData[currentPendingType] || [];
 
     if (items.length === 0) {
-        listContainer.innerHTML = `<div style="padding:40px; text-align:center; color:#9ca3af; font-size:13px; font-weight:500;">No ${currentPendingType} WES pending approval.</div>`;
+        listContainer.innerHTML = `<div style="padding:40px; text-align:center; color:#9ca3af; font-size:13px; font-weight:500;">No ${currentPendingType} items pending approval.</div>`;
+        return;
+    }
+
+    if (currentPendingType === 'allotments') {
+        listContainer.innerHTML = items.map(item => `
+            <div class="correction-item">
+                <div class="correction-info">
+                    <div class="correction-wes">
+                        <span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:4px; font-size:10px;">ALLOTMENT</span>
+                        ${item.label || 'Assignment'}
+                    </div>
+                    <div class="correction-desc">${item.notes || 'No notes provided'}</div>
+                    <div class="correction-date">Submitted By: ${item.submitted_by} • ${new Date(item.submitted_at).toLocaleString()}</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button class="btn-view-correction" style="background:#10b981;" onclick="approveAllotment('${item._id}', '${item.label}')">Quick Approve</button>
+                </div>
+            </div>
+        `).join('');
         return;
     }
 
@@ -1527,6 +1591,25 @@ function renderPendingList() {
             </div>
         </div>
     `).join('');
+}
+
+async function approveAllotment(queueItemId, label) {
+    const confirmed = await jlrConfirm(`Approve assignment: ${label}?`, 'Approve Allotment');
+    if (!confirmed) return;
+    try {
+        const resp = await apiFetch(`/erp/approval-queue/${queueItemId}/approve`, {
+            method: 'POST',
+            body: JSON.stringify({ comments: 'Approved via Approver Dashboard' })
+        });
+        if (resp.ok) {
+            jlrAlert('Allotment approved successfully!', 'success');
+            loadPendingApprovals();
+        } else {
+            jlrAlert('Failed to approve allotment.', 'error');
+        }
+    } catch (err) {
+        console.error('Allotment approval error:', err);
+    }
 }
 
 async function viewPending(id, wesNumber) {

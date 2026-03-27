@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
         rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* ============================================================
            ADMIN DASHBOARD — PREMIUM DARK THEME
@@ -139,6 +140,30 @@
             color: #a5b4fc;
             letter-spacing: 1.5px;
             text-transform: uppercase;
+        }
+
+        .ge-item-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 4px;
+            padding: 2px 6px;
+            margin: 2px;
+            font-size: 10px;
+            color: #a5b4fc;
+            white-space: nowrap;
+        }
+        .ge-item-chip span {
+            cursor: pointer;
+            color: #fca5a5;
+            font-weight: bold;
+            font-size: 12px;
+            line-height: 1;
+        }
+        .ge-item-chip span:hover {
+            color: #ef4444;
         }
 
         .admin-badge::before {
@@ -2705,29 +2730,59 @@
         }
         .md-add-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99,102,241,0.5); }
 
-        .md-select {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid var(--border);
+        .md-select, 
+        .md-form-group select, 
+        .md-form-group input,
+        .md-form-group textarea {
+            background: #121d2d;
+            border: 1px solid rgba(255,255,255,0.12);
             border-radius: 8px;
-            padding: 7px 12px;
-            color: #e2e8f0;
-            font-size: 13px;
+            padding: 11px 16px;
+            color: #fff;
+            font-size: 14px;
             font-family: inherit;
             cursor: pointer;
+            width: 100%;
+            display: block;
+            transition: all 0.2s;
         }
-        .md-select:focus { outline: none; border-color: rgba(99,102,241,0.5); }
 
-        .md-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+        .md-select, 
+        .md-form-group select:not([multiple]) {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            background-size: 14px;
+            padding-right: 40px;
+        }
+
+        .md-select:focus, 
+        .md-form-group select:focus, 
+        .md-form-group input:focus {
+            outline: none;
+            border-color: #6366f1;
+            background: #1c2b41;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+
+        .md-select option, 
+        .md-form-group select option {
+            background: #1c2b41;
+            color: #fff;
+            padding: 12px;
+        }
         .md-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: 15px;
         }
         .md-table thead tr { background: rgba(99,102,241,0.08); }
         .md-table th {
-            padding: 11px 16px;
+            padding: 14px 18px;
             text-align: left;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 700;
             color: #64748b;
             text-transform: uppercase;
@@ -2746,10 +2801,10 @@
         .md-status-badge {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            padding: 3px 10px;
+            gap: 6px;
+            padding: 4px 12px;
             border-radius: 20px;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
         }
@@ -2760,8 +2815,8 @@
             background: none;
             border: 1px solid var(--border);
             border-radius: 6px;
-            padding: 4px 10px;
-            font-size: 11px;
+            padding: 6px 12px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             font-family: inherit;
@@ -2797,6 +2852,21 @@
             from { opacity:0; transform:scale(0.92) translateY(20px); }
             to   { opacity:1; transform:scale(1) translateY(0); }
         }
+        .md-tab {
+            padding: 16px 4px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #64748b;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .md-tab:hover { color: #fff; }
+        .md-tab.active { color: #6366f1; border-color: #6366f1; }
+        .md-status-badge {
+            padding: 4px 10px; border-radius: 6px; font-size: 11px;
+            font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+        }
         .md-modal-title {
             font-size: 16px;
             font-weight: 700;
@@ -2812,28 +2882,52 @@
             border-radius: 6px; transition: all 0.15s;
         }
         .md-modal-title button:hover { color: #ef4444; background: rgba(239,68,68,0.1); }
+        .md-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+        
+        /* Capsule Tree Hierarchy (Station Master) */
+        .hierarchy-canvas { padding: 40px; }
+        .h-node { position: relative; margin-left: 48px; margin-top: 12px; margin-bottom: 4px; }
+        .h-node::before {
+            content: ""; position: absolute; left: -24px; top: -16px;
+            width: 1px; height: calc(100% + 16px); background: rgba(99,102,241,0.25);
+        }
+        .h-node:last-child::before { height: 32px; }
+        .h-content { 
+            position: relative; display: flex; align-items: center; gap: 8px;
+            padding: 8px 16px; background: rgba(15,23,42,0.4); 
+            border: 1px solid rgba(99,102,241,0.25); border-radius: 20px;
+            width: fit-content; min-width: 140px; cursor: pointer; transition: all 0.2s;
+        }
+        .h-content::before {
+            content: ""; position: absolute; left: -24px; top: 16px;
+            width: 24px; height: 1px; background: rgba(99,102,241,0.25);
+        }
+        .h-content:hover { background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.6); box-shadow: 0 0 15px rgba(99,102,241,0.2); }
+        .h-toggle { width: 16px; height: 16px; border-radius: 50%; background: #6366f1; color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; user-select: none; }
+        .h-children { display: block; }
+        .h-children.collapsed { display: none; }
+        .h-scrollable-children {
+            max-height: 280px; 
+            overflow-y: auto; 
+            padding: 8px 4px 8px 16px; 
+            margin-left: 12px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99,102,241,0.2) transparent;
+        }
+        .h-scrollable-children::-webkit-scrollbar { width: 4px; }
+        .h-scrollable-children::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.25); border-radius: 4px; }
+        
+        .h-pill { font-size: 12px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .h-pill-line { color: #6ee7b7; border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.05); }
+        .h-pill-stn { color: #67e8f9; border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.05); }
+        .h-pill-op { color: #fcd34d; border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.05); }
+        .h-pill-gspas { color: #e2e8f0; border-color: #475569; font-size: 11px; }
+        .h-icon { font-size: 14px; margin-right: 4px; }
         .md-form-group { margin-bottom: 16px; }
         .md-form-group label {
             display: block; font-size: 11px; font-weight: 700;
             color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;
         }
-        .md-form-group input, .md-form-group select {
-            width: 100%;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 8px;
-            padding: 10px 14px;
-            color: #e2e8f0;
-            font-size: 13px;
-            font-family: inherit;
-            transition: all 0.2s;
-        }
-        .md-form-group input:focus, .md-form-group select:focus {
-            outline: none;
-            border-color: rgba(99,102,241,0.5);
-            background: rgba(99,102,241,0.08);
-        }
-        .md-form-group select option { background: #0f1c35; }
         .md-modal-actions {
             display: flex;
             gap: 10px;
@@ -2849,15 +2943,15 @@
         }
         .md-modal-save:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.4); }
         .md-modal-cancel {
-            padding: 11px 20px;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid var(--border);
+            padding: 11px 24px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
             border-radius: 8px;
-            color: #64748b; font-size: 13px; font-weight: 600;
+            color: #94a3b8; font-size: 13px; font-weight: 600;
             cursor: pointer; font-family: inherit;
             transition: all 0.2s;
         }
-        .md-modal-cancel:hover { color: #94a3b8; background: rgba(255,255,255,0.08); }
+        .md-modal-cancel:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
     </style>
 </head>
 
@@ -2869,7 +2963,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
             <div class="brand-logo">
-                <div class="brand-icon">⚙️</div>
+                <div class="brand-icon"><i class="fa-solid fa-shield-halved" style="color:#fff"></i></div>
                 <div class="brand-text">
                     <div class="brand-name">JLR WES</div>
                     <div class="brand-sub">Command Center</div>
@@ -2882,38 +2976,38 @@
             <div class="nav-section-label">Overview</div>
 
             <div class="nav-item active" id="nav-overview" onclick="showPanel('overview')">
-                <span class="nav-icon">🏠</span>
+                <span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span>
                 <span class="nav-label">Dashboard</span>
             </div>
 
             <div class="nav-section-label">User Roles</div>
 
             <div class="nav-item" id="nav-creator" onclick="showPanel('creator')">
-                <span class="nav-icon">🎬</span>
+                <span class="nav-icon"><i class="fa-solid fa-user-pen"></i></span>
                 <span class="nav-label">Creators</span>
                 <span class="nav-count" id="cnt-creator">—</span>
             </div>
 
             <div class="nav-item" id="nav-approver" onclick="showPanel('approver')">
-                <span class="nav-icon">✅</span>
+                <span class="nav-icon"><i class="fa-solid fa-user-check"></i></span>
                 <span class="nav-label">Approvers</span>
                 <span class="nav-count cyan" id="cnt-approver">—</span>
             </div>
 
             <div class="nav-item" id="nav-auditor" onclick="showPanel('auditor')">
-                <span class="nav-icon">🔍</span>
+                <span class="nav-icon"><i class="fa-solid fa-user-shield"></i></span>
                 <span class="nav-label">Auditors</span>
                 <span class="nav-count amber" id="cnt-auditor">—</span>
             </div>
 
             <div class="nav-item" id="nav-operators" onclick="showPanel('operators')">
-                <span class="nav-icon">👷</span>
+                <span class="nav-icon"><i class="fa-solid fa-users-gear"></i></span>
                 <span class="nav-label">Operators</span>
                 <span class="nav-count green" id="cnt-operators">—</span>
             </div>
 
             <div class="nav-item" id="nav-workers" onclick="showPanel('workers')">
-                <span class="nav-icon">👤</span>
+                <span class="nav-icon"><i class="fa-solid fa-user-group"></i></span>
                 <span class="nav-label">Workers</span>
                 <span class="nav-count" id="cnt-workers">—</span>
             </div>
@@ -2921,7 +3015,7 @@
             <div class="nav-section-label">Operations</div>
 
             <div class="nav-item" id="nav-stations" onclick="showPanel('stations')">
-                <span class="nav-icon">🏭</span>
+                <span class="nav-icon"><i class="fa-solid fa-microchip"></i></span>
                 <span class="nav-label">Stations Intel</span>
                 <span class="nav-count amber" id="cnt-stations">25</span>
             </div>
@@ -2929,13 +3023,13 @@
             <div class="nav-section-label">System</div>
 
             <div class="nav-item" id="nav-logs" onclick="showPanel('logs')">
-                <span class="nav-icon">📋</span>
+                <span class="nav-icon"><i class="fa-solid fa-terminal"></i></span>
                 <span class="nav-label">Activity Logs</span>
                 <span class="nav-count red" id="cnt-logs">—</span>
             </div>
 
             <div class="nav-item" id="nav-videos" onclick="showPanel('videos')">
-                <span class="nav-icon">🎥</span>
+                <span class="nav-icon"><i class="fa-solid fa-clapperboard"></i></span>
                 <span class="nav-label">All WES Videos</span>
                 <span class="nav-count" id="cnt-videos">—</span>
             </div>
@@ -2943,37 +3037,37 @@
             <div class="nav-section-label">Master Data</div>
 
             <div class="nav-item" id="nav-masterdata" onclick="showPanel('masterdata')">
-                <span class="nav-icon">🗂️</span>
+                <span class="nav-icon"><i class="fa-solid fa-database"></i></span>
                 <span class="nav-label">Lines / Models</span>
                 <span class="nav-count cyan" id="cnt-masterdata">—</span>
             </div>
 
             <div class="nav-item" id="nav-masterstations" onclick="showPanel('masterstations')">
-                <span class="nav-icon">📍</span>
+                <span class="nav-icon"><i class="fa-solid fa-sitemap"></i></span>
                 <span class="nav-label">Stations Master</span>
                 <span class="nav-count amber" id="cnt-masterstations">—</span>
             </div>
 
             <div class="nav-item" id="nav-gspas" onclick="showPanel('gspas')">
-                <span class="nav-icon">📄</span>
+                <span class="nav-icon"><i class="fa-solid fa-file-lines"></i></span>
                 <span class="nav-label">GSPAS Master</span>
                 <span class="nav-count cyan" id="cnt-gspas">—</span>
             </div>
 
             <div class="nav-item" id="nav-tree" onclick="showPanel('tree')">
-                <span class="nav-icon">🌳</span>
+                <span class="nav-icon"><i class="fa-solid fa-diagram-project"></i></span>
                 <span class="nav-label">Process Tree</span>
                 <span class="nav-count purple" id="cnt-tree">—</span>
             </div>
 
             <div class="nav-item" id="nav-approvals" onclick="showPanel('approvals')">
-                <span class="nav-icon">✅</span>
+                <span class="nav-icon"><i class="fa-solid fa-hourglass-half"></i></span>
                 <span class="nav-label">Approval Queue</span>
                 <span class="nav-count red" id="cnt-approvals">—</span>
             </div>
 
             <div class="nav-item" id="nav-orphans" onclick="showPanel('orphans')">
-                <span class="nav-icon">⚠️</span>
+                <span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
                 <span class="nav-label">Orphan Report</span>
                 <span class="nav-count amber" id="cnt-orphans">—</span>
             </div>
@@ -2986,7 +3080,7 @@
                     <div class="admin-name-mini">ADMIN</div>
                     <div class="admin-role-mini">Super Administrator</div>
                 </div>
-                <button class="logout-btn-mini" onclick="adminLogout()" title="Logout">⏻</button>
+                <button class="logout-btn-mini" onclick="adminLogout()" title="Logout"><i class="fa-solid fa-power-off"></i></button>
             </div>
         </div>
     </aside>
@@ -3006,7 +3100,7 @@
             </div>
             <div class="top-bar-actions">
                 <span class="time-display" id="clockDisplay"></span>
-                <div class="top-badge">🛡️ GOD MODE ACTIVE</div>
+                <div class="top-badge"><i class="fa-solid fa-shield-halved" style="margin-right:5px"></i> GOD MODE ACTIVE</div>
             </div>
         </div>
 
@@ -3024,37 +3118,37 @@
             <!-- Stat Grid -->
             <div class="stat-grid" id="overviewStatGrid">
                 <div class="stat-card c-purple">
-                    <span class="stat-icon">👥</span>
+                    <span class="stat-icon"><i class="fa-solid fa-users"></i></span>
                     <div class="stat-value" id="ov-total-users">—</div>
                     <div class="stat-label">Total Users</div>
                     <span class="stat-change change-num" id="ov-users-change">Loading…</span>
                 </div>
                 <div class="stat-card c-cyan">
-                    <span class="stat-icon">🎥</span>
+                    <span class="stat-icon"><i class="fa-solid fa-circle-play"></i></span>
                     <div class="stat-value" id="ov-total-videos">—</div>
                     <div class="stat-label">WES Videos</div>
                     <span class="stat-change change-num" id="ov-videos-change">Loading…</span>
                 </div>
                 <div class="stat-card c-green">
-                    <span class="stat-icon">✏️</span>
+                    <span class="stat-icon"><i class="fa-solid fa-pen-nib"></i></span>
                     <div class="stat-value" id="ov-total-edits">—</div>
                     <div class="stat-label">Total Edits</div>
                     <span class="stat-change change-up">All Time</span>
                 </div>
                 <div class="stat-card c-amber">
-                    <span class="stat-icon">💬</span>
+                    <span class="stat-icon"><i class="fa-solid fa-comments"></i></span>
                     <div class="stat-value" id="ov-total-comments">—</div>
                     <div class="stat-label">Comments</div>
                     <span class="stat-change change-up">All Time</span>
                 </div>
                 <div class="stat-card c-red">
-                    <span class="stat-icon">🚩</span>
+                    <span class="stat-icon"><i class="fa-solid fa-flag"></i></span>
                     <div class="stat-value" id="ov-flagged">—</div>
                     <div class="stat-label">Flagged Issues</div>
                 </div>
                 <div class="stat-card c-blue" onclick="showPanel('stations')" style="cursor:pointer;"
                     title="Click to open Station Intelligence">
-                    <span class="stat-icon">🏭</span>
+                    <span class="stat-icon"><i class="fa-solid fa-server"></i></span>
                     <div class="stat-value" id="ov-stations">—</div>
                     <div class="stat-label">Stations</div>
                     <span class="stat-change change-num" style="font-size:9px">Click to explore →</span>
@@ -3064,39 +3158,39 @@
             <!-- Quick Access -->
             <div>
                 <div class="section-header-row" style="margin-bottom: 14px;">
-                    <div class="section-title">⚡ Quick Access</div>
+                    <div class="section-title"> Quick Access</div>
                 </div>
                 <div class="quick-actions">
                     <div class="quick-card" onclick="showPanel('creator')">
-                        <div class="quick-icon" style="background:rgba(99,102,241,0.2)">🎬</div>
+                        <div class="quick-icon" style="background:rgba(99,102,241,0.2)"></div>
                         <div class="quick-info">
                             <div class="quick-title">Creators</div>
                             <div class="quick-desc">View all WES creators</div>
                         </div>
                     </div>
                     <div class="quick-card" onclick="showPanel('approver')">
-                        <div class="quick-icon" style="background:rgba(6,182,212,0.2)">✅</div>
+                        <div class="quick-icon" style="background:rgba(6,182,212,0.2)"></div>
                         <div class="quick-info">
                             <div class="quick-title">Approvers</div>
                             <div class="quick-desc">Review approver activity</div>
                         </div>
                     </div>
                     <div class="quick-card" onclick="showPanel('auditor')">
-                        <div class="quick-icon" style="background:rgba(245,158,11,0.2)">🔍</div>
+                        <div class="quick-icon" style="background:rgba(245,158,11,0.2)"></div>
                         <div class="quick-info">
                             <div class="quick-title">Auditors</div>
                             <div class="quick-desc">Check audit records</div>
                         </div>
                     </div>
                     <div class="quick-card" onclick="showPanel('user')">
-                        <div class="quick-icon" style="background:rgba(16,185,129,0.2)">👷</div>
+                        <div class="quick-icon" style="background:rgba(16,185,129,0.2)"></div>
                         <div class="quick-info">
                             <div class="quick-title">Operators</div>
                             <div class="quick-desc">Monitor operator usage</div>
                         </div>
                     </div>
                     <div class="quick-card" onclick="showPanel('stations')">
-                        <div class="quick-icon" style="background:rgba(245,158,11,0.2)">🏭</div>
+                        <div class="quick-icon" style="background:rgba(245,158,11,0.2)"></div>
                         <div class="quick-info">
                             <div class="quick-title">Station Intel</div>
                             <div class="quick-desc">25 stations live view</div>
@@ -3108,7 +3202,7 @@
             <!-- Recent System Logs Preview -->
             <div>
                 <div class="section-header-row" style="margin-bottom: 14px;">
-                    <div class="section-title">🕰️ Recent Activity
+                    <div class="section-title"> Recent Activity
                         <span class="section-count" id="recent-log-count">—</span>
                     </div>
                     <button class="view-detail-btn" style="width:auto;padding: 8px 16px;"
@@ -3127,7 +3221,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-creator">
             <div class="section-header-row">
-                <div class="section-title">🎬 Creators <span class="section-count" id="title-count-creator">—</span>
+                <div class="section-title"> Creators <span class="section-count" id="title-count-creator">—</span>
                 </div>
                 <div class="search-bar">
                     <input class="search-input" placeholder="Search creators…"
@@ -3143,7 +3237,7 @@
 
         <div class="content-panel" id="panel-approver">
             <div class="section-header-row">
-                <div class="section-title">✅ Approvers <span class="section-count" id="title-count-approver">—</span>
+                <div class="section-title"> Approvers <span class="section-count" id="title-count-approver">—</span>
                 </div>
                 <div class="search-bar">
                     <input class="search-input" placeholder="Search approvers…"
@@ -3159,7 +3253,7 @@
 
         <div class="content-panel" id="panel-auditor">
             <div class="section-header-row">
-                <div class="section-title">🔍 Auditors <span class="section-count" id="title-count-auditor">—</span>
+                <div class="section-title"> Auditors <span class="section-count" id="title-count-auditor">—</span>
                 </div>
                 <div class="search-bar">
                     <input class="search-input" placeholder="Search auditors…"
@@ -3178,7 +3272,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-operators">
             <div class="section-header-row">
-                <div class="section-title">👷 Operators <span class="section-count" id="title-count-operators">—</span>
+                <div class="section-title"> Operators <span class="section-count" id="title-count-operators">—</span>
                 </div>
                 <div class="search-bar">
                     <input class="search-input" placeholder="Search operators…"
@@ -3197,7 +3291,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-workers">
             <div class="section-header-row">
-                <div class="section-title">👤 Workers <span class="section-count" id="title-count-workers">—</span>
+                <div class="section-title"> Workers <span class="section-count" id="title-count-workers">—</span>
                 </div>
                 <div class="search-bar">
                     <input class="search-input" placeholder="Search workers…"
@@ -3216,7 +3310,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-stations">
             <div class="section-header-row" style="margin-bottom:16px">
-                <div class="section-title">🏭 Station Intelligence <span class="section-count"
+                <div class="section-title"> Station Intelligence <span class="section-count"
                         id="title-count-stations">25</span></div>
                 <div style="display:flex;gap:10px;align-items:center">
                     <span style="font-size:11px;color:#475569">Click a station to drill down</span>
@@ -3241,7 +3335,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-logs">
             <div class="section-header-row">
-                <div class="section-title">📋 System Activity Logs <span class="section-count"
+                <div class="section-title"> System Activity Logs <span class="section-count"
                         id="title-count-logs">—</span></div>
                 <input class="search-input" placeholder="Filter logs…" oninput="filterLogs(this.value)"
                     id="search-logs">
@@ -3258,7 +3352,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-videos">
             <div class="section-header-row">
-                <div class="section-title">🎥 All WES Videos <span class="section-count"
+                <div class="section-title"> All WES Videos <span class="section-count"
                         id="title-count-videos">—</span></div>
                 <input class="search-input" placeholder="Search videos…" oninput="filterVideos(this.value)"
                     id="search-videos">
@@ -3276,15 +3370,15 @@
         <div class="content-panel" id="panel-masterdata">
             <!-- Tab bar -->
             <div class="md-tabs">
-                <button class="md-tab active" id="mdtab-lines" onclick="switchMdTab('lines')">🔀 Lines</button>
-                <button class="md-tab" id="mdtab-models" onclick="switchMdTab('models')">🚗 Models</button>
-                <button class="md-tab" id="mdtab-groups" onclick="switchMdTab('groups')">📌 Groups</button>
+                <button class="md-tab active" id="mdtab-lines" onclick="switchMdTab('lines')"> Lines</button>
+                <button class="md-tab" id="mdtab-models" onclick="switchMdTab('models')"> Models</button>
+                <button class="md-tab" id="mdtab-groups" onclick="switchMdTab('groups')"> Groups</button>
             </div>
 
             <!-- Lines sub-panel -->
             <div id="mdpanel-lines">
                 <div class="md-header">
-                    <div class="section-title">🔀 Production Lines <span class="section-count" id="md-cnt-lines">—</span></div>
+                    <div class="section-title"> Production Lines <span class="section-count" id="md-cnt-lines">—</span></div>
                     <button class="md-add-btn" onclick="openMdModal('line')">+ Add Line</button>
                 </div>
                 <div class="md-table-wrap">
@@ -3300,7 +3394,7 @@
             <!-- Models sub-panel -->
             <div id="mdpanel-models" style="display:none">
                 <div class="md-header">
-                    <div class="section-title">🚗 Vehicle Models <span class="section-count" id="md-cnt-models">—</span></div>
+                    <div class="section-title"> Vehicle Models <span class="section-count" id="md-cnt-models">—</span></div>
                     <div style="display:flex;gap:10px">
                         <input type="text" id="md-model-search" placeholder="Search models..." onkeyup="filterMdModels()" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:white;font-size:12px;width:150px">
                         <button class="md-add-btn" onclick="openMdModal('model')">+ Add Model</button>
@@ -3320,7 +3414,7 @@
             <!-- Station Groups sub-panel -->
             <div id="mdpanel-groups" style="display:none">
                 <div class="md-header">
-                    <div class="section-title">📌 Station Groups <span class="section-count" id="md-cnt-groups">—</span></div>
+                    <div class="section-title"> Station Groups <span class="section-count" id="md-cnt-groups">—</span></div>
                     <button class="md-add-btn" onclick="openMdModal('group')">+ Add Group</button>
                 </div>
                 <div class="md-table-wrap">
@@ -3335,54 +3429,27 @@
         <!-- ====================================================
          MASTER DATA — STATIONS PANEL
     ==================================================== -->
-        <div class="content-panel" id="panel-masterstations">
-            <!-- React Micro-frontend Inject Point -->
-            <div id="react-station-master-root"></div>
-            <script>
-              (async function() {
-                const devUrl = 'http://localhost:5173';
-                let isDev = false;
-                try {
-                  const res = await fetch(devUrl + '/', { mode: 'no-cors' });
-                  isDev = true; 
-                } catch(e) {}
+        <div class="content-panel" id="panel-masterstations" style="padding:0;overflow:hidden">
+            <div style="display:flex; height:calc(100vh - 62px); overflow:hidden">
+                <!-- LEFT: Sidebar Hierarchy Selection -->
+                <div id="hierarchy-sidebar" style="flex:0 0 450px; display:flex; flex-direction:column; border-right:1px solid var(--border); transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1); background:rgba(0,0,0,0.1)">
+                    <div class="md-header" style="padding:20px; border-bottom:1px solid var(--border); margin:0">
+                        <div class="section-title" style="font-size:16px"><i class="fa-solid fa-sitemap" style="margin-right:8px; opacity:0.6"></i> Station Hierarchy</div>
+                        <button class="md-action-btn" title="Reload Hierarchy" onclick="state.loaded.stations_tree=false;loadStationMasterHierarchy()"> <i class="fa-solid fa-rotate-right"></i></button>
+                    </div>
+                    <div id="station-hierarchy-canvas" class="hierarchy-canvas" style="flex:1; overflow-y:auto; padding:16px; background:rgba(0,0,0,0.15)">
+                        <div style="padding:40px;text-align:center;color:#64748b"><div class="spinner"></div></div>
+                    </div>
+                </div>
 
-                if (isDev) {
-                  console.log("🚀 React Station Master: Running in Development Mode (HMR)");
-                  const s = document.createElement('script');
-                  s.type = 'module';
-                  s.innerHTML = `
-                    import RefreshRuntime from "${devUrl}/@react-refresh"
-                    RefreshRuntime.injectIntoGlobalHook(window)
-                    window.$RefreshReg$ = () => {}
-                    window.$RefreshSig$ = () => (type) => type
-                    window.__vite_plugin_react_preamble_installed__ = true
-                  `;
-                  document.head.appendChild(s);
-                  
-                  const sClient = document.createElement('script');
-                  sClient.type = 'module';
-                  sClient.src = devUrl + '/@vite/client';
-                  document.head.appendChild(sClient);
-                  
-                  const sMain = document.createElement('script');
-                  sMain.type = 'module';
-                  sMain.src = devUrl + '/src/main.jsx';
-                  document.head.appendChild(sMain);
-                } else {
-                  console.log("📦 React Station Master: Running in Production Mode (Pre-built)");
-                  const link = document.createElement('link');
-                  link.rel = 'stylesheet';
-                  link.href = '/static/react-dist/assets/index.css';
-                  document.head.appendChild(link);
-                  
-                  const script = document.createElement('script');
-                  script.type = 'module';
-                  script.src = '/static/react-dist/assets/index.js';
-                  document.head.appendChild(script);
-                }
-              })();
-            </script>
+                <!-- RIGHT: Workspace (Detail/Editor/Viewer) -->
+                <div id="hierarchy-gspas-detail" style="display:none; flex:1; flex-direction:column; background:var(--admin-bg); overflow:hidden; border-left: 1px solid var(--border); animation: paneIn 0.3s ease-out">
+                    <!-- Dynamic content loads here -->
+                </div>
+            </div>
+            <style>
+                @keyframes paneIn { from { transform: translateX(40px); opacity:0; } to { transform: translateX(0); opacity:1; } }
+            </style>
         </div>
 
         <!-- ====================================================
@@ -3390,7 +3457,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-gspas">
             <div class="md-header">
-                <div class="section-title">📄 GSPAS Master <span class="section-count" id="md-cnt-gspas">—</span></div>
+                <div class="section-title"> GSPAS Master <span class="section-count" id="md-cnt-gspas">—</span></div>
                 <div style="display:flex;gap:10px;align-items:center">
                     <select id="gspas-status-filter" class="md-select" onchange="loadGspasList()">
                         <option value="">All Status</option>
@@ -3398,7 +3465,7 @@
                         <option value="pending_approval">Pending</option>
                         <option value="active">Active</option>
                     </select>
-                    <button class="md-add-btn" onclick="toggleGspasImport()">⬆️ Import Excel</button>
+                    <button class="md-add-btn" onclick="toggleGspasImport()">⬆ Import Excel</button>
                 </div>
             </div>
             <div id="gspas-import-area" style="display:none;margin-bottom:16px">
@@ -3407,7 +3474,7 @@
                     ondragleave="this.classList.remove('dz-hover')"
                     ondrop="handleGspasFileDrop(event)"
                     onclick="document.getElementById('gspasFileInput').click()">
-                    <div style="font-size:32px">📅</div>
+                    <div style="font-size:32px"></div>
                     <div style="font-size:13px;color:#94a3b8;margin-top:8px">Drop GSPAS Excel (.xlsx) here or click to browse</div>
                     <div style="font-size:11px;color:#475569;margin-top:4px">Sheet 1: GSPAS &amp; Elements &nbsp;|&nbsp; Sheet 2: FMEA &nbsp;|&nbsp; Sheet 3: Control Plan</div>
                 </div>
@@ -3434,7 +3501,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-tree">
             <div class="md-header">
-                <div class="section-title">🌳 Process Tree</div>
+                <div class="section-title"> Process Tree</div>
                 <div style="display:flex;gap:10px;align-items:center">
                     <select id="tree-line-filter" class="md-select" onchange="loadTree()">
                         <option value="">All Lines</option>
@@ -3465,7 +3532,7 @@
             <div style="display:grid;grid-template-columns:280px 1fr;gap:16px;height:calc(100vh - 220px)">
                 <!-- Left: GSPAS palette -->
                 <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:16px;overflow-y:auto">
-                    <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">📦 GSPAS Library</div>
+                    <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px"> GSPAS Library</div>
                     <input id="tree-gspas-search" class="md-select" placeholder="Search GSPAS..." oninput="filterGspasLibrary(this.value)" style="width:100%;margin-bottom:10px">
                     <div id="tree-gspas-library"><div style="color:#475569;font-size:12px">Loading...</div></div>
                 </div>
@@ -3483,7 +3550,7 @@
     ==================================================== -->
         <div class="content-panel" id="panel-approvals">
             <div class="md-header">
-                <div class="section-title">✅ Approval Queue <span class="section-count" id="aq-total-badge">—</span></div>
+                <div class="section-title"> Approval Queue <span class="section-count" id="aq-total-badge">—</span></div>
                 <div style="display:flex;gap:10px;align-items:center">
                     <select id="aq-status-filter" class="md-select" onchange="loadApprovalQueue()">
                         <option value="pending">Pending</option>
@@ -3494,32 +3561,17 @@
                 </div>
             </div>
             <!-- Tabs -->
+            <!-- Tabs -->
             <div class="md-tabs" style="margin-bottom:16px">
-                <button class="md-tab active" id="aqtab-routing"  onclick="switchAqTab('routing')">🌳 Routing</button>
-                <button class="md-tab"         id="aqtab-gspas"   onclick="switchAqTab('gspas')">📄 GSPAS Versions</button>
-                <button class="md-tab"         id="aqtab-wes"     onclick="switchAqTab('wes')">🎬 WES Videos</button>
+                <button class="md-tab active" id="aqtab-gspas"> GSPAS Versions for Approval</button>
+                <div style="flex:1"></div>
             </div>
-            <div id="aq-panel-routing">
-                <div class="md-table-wrap">
-                    <table class="md-table">
-                        <thead><tr><th>Change</th><th>Submitted By</th><th>At</th><th>Notes</th><th>Status</th><th>Decision By</th><th>Comments</th><th>Actions</th></tr></thead>
-                        <tbody id="aq-tbody-routing"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="aq-panel-gspas" style="display:none">
+            <!-- Panels -->
+            <div id="aq-panel-gspas">
                 <div class="md-table-wrap">
                     <table class="md-table">
                         <thead><tr><th>GSPAS Version</th><th>Submitted By</th><th>At</th><th>Notes</th><th>Status</th><th>Decision By</th><th>Comments</th><th>Actions</th></tr></thead>
                         <tbody id="aq-tbody-gspas"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="aq-panel-wes" style="display:none">
-                <div class="md-table-wrap">
-                    <table class="md-table">
-                        <thead><tr><th>WES Version</th><th>Submitted By</th><th>At</th><th>Notes</th><th>Status</th><th>Decision By</th><th>Comments</th><th>Actions</th></tr></thead>
-                        <tbody id="aq-tbody-wes"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -3530,13 +3582,13 @@
     ==================================================== -->
         <div class="content-panel" id="panel-orphans">
             <div class="md-header">
-                <div class="section-title">⚠️ Orphan Report <span class="section-count" id="orphan-total">—</span></div>
+                <div class="section-title"> Orphan Report <span class="section-count" id="orphan-total">—</span></div>
                 <button class="md-add-btn" onclick="loadOrphans()">&#8635; Scan Now</button>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
                 <!-- Elements without video -->
                 <div>
-                    <div style="font-size:12px;font-weight:700;color:#fcd34d;margin-bottom:10px">📋 Elements Without Video <span id="orphan-cnt-elems" style="color:#64748b"></span></div>
+                    <div style="font-size:12px;font-weight:700;color:#fcd34d;margin-bottom:10px"> Elements Without Video <span id="orphan-cnt-elems" style="color:#64748b"></span></div>
                     <div class="md-table-wrap">
                         <table class="md-table">
                             <thead><tr><th>GSPAS No</th><th>Elem No</th><th>Description</th><th>Eff</th></tr></thead>
@@ -3546,7 +3598,7 @@
                 </div>
                 <!-- Steps without element -->
                 <div>
-                    <div style="font-size:12px;font-weight:700;color:#fca5a5;margin-bottom:10px">🎬 Video Steps Without Element <span id="orphan-cnt-steps" style="color:#64748b"></span></div>
+                    <div style="font-size:12px;font-weight:700;color:#fca5a5;margin-bottom:10px"> Video Steps Without Element <span id="orphan-cnt-steps" style="color:#64748b"></span></div>
                     <div class="md-table-wrap">
                         <table class="md-table">
                             <thead><tr><th>GSPAS No</th><th>Elem No</th><th>Step Title</th><th>Video</th></tr></thead>
@@ -3576,7 +3628,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="detail-close" onclick="document.getElementById('detailOverlay').classList.remove('open')">✕
+                <div class="detail-close" onclick="document.getElementById('detailOverlay').classList.remove('open')">
                 </div>
             </div>
             <div class="detail-body">
@@ -3598,7 +3650,7 @@
                         <span class="detail-stat-lbl">Progress Records</span>
                     </div>
                 </div>
-                <div class="activity-section-title">📜 Activity Timeline</div>
+                <div class="activity-section-title"> Activity Timeline</div>
                 <div class="activity-list" id="detailActivityList">
                     <div class="loading-state">
                         <div class="spinner"></div>
@@ -3614,8 +3666,8 @@
     <div class="wes-viewer-overlay" id="wesViewerOverlay" onclick="closeWESViewer(event)">
         <div class="wes-viewer-modal">
             <div class="wes-viewer-header">
-                <div class="wes-viewer-title" id="wesViewerTitle">📋 WES Details</div>
-                <div class="detail-close" onclick="closeWESViewer({currentTarget: this})">✕</div>
+                <div class="wes-viewer-title" id="wesViewerTitle"> WES Details</div>
+                <div class="detail-close" onclick="closeWESViewer({currentTarget: this})"></div>
             </div>
             <div class="wes-viewer-body" id="wesViewerBody">
                 <div class="loading-state">
@@ -3635,7 +3687,7 @@
         <div class="md-modal">
             <div class="md-modal-title">
                 <span id="mdModalTitle">Add Record</span>
-                <button onclick="closeMdModal()">✕</button>
+                <button onclick="closeMdModal()"></button>
             </div>
             <div id="mdModalBody"></div>
             <div class="md-modal-actions">
@@ -3646,8 +3698,12 @@
     </div>
 
     <script src="/static/auth.js"></script>
-<script></script>
-<script>window.filterMdModels = function() {
+    <script src="/static/admin.js"></script>
+    <script>
+    const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+    // Use global api and showToast from admin.js
+
+    window.filterMdModels = function() {
     const q = document.getElementById('md-model-search')?.value.toLowerCase() || '';
     const rows = document.querySelectorAll('#md-tbody-models tr');
     rows.forEach(r => {
@@ -3657,17 +3713,12 @@
     });
 };
 
-window.viewGspasDiff = async function(gspas_id, v) {
-    try {
-        const diff = await api(`/erp/gspas/${gspas_id}/versions/${v}/diff`);
-        alert(`Diff for Version ${v} vs Version ${v-1}:\n\nAdded: ${diff.added} elements\nRemoved: ${diff.removed} elements\nModified: ${diff.modified} elements\n\n(${diff.details})`);
-    } catch(e) { alert('Failed to load diff: ' + e); }
-};
+
 
 
 
     window.viewAssignmentsModal = async function(gspas_id, gspas_no) {
-        document.getElementById('mdModalTitle').textContent = `🌳 Assignments: ${gspas_no}`;
+        document.getElementById('mdModalTitle').textContent = ` Assignments: ${gspas_no}`;
         const body = document.getElementById('mdModalBody');
         body.innerHTML = `<div style="padding:20px;text-align:center"><div class="spinner"></div></div>`;
         document.getElementById('mdModalOverlay').classList.add('open');
@@ -3684,7 +3735,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
                             <div style="font-weight:700;color:#67e8f9;font-size:13px">${m.station_code}</div>
                             <div style="font-size:11px;color:#a5b4fc">Operator (QPS): ${m.operator_qps}</div>
                         </div>
-                        <button class="md-action-btn del" onclick="removeGspasAssignment('${m.map_id}','${gspas_id}','${gspas_no}')" style="padding:4px 8px;font-size:11px">🗑 Remove</button>
+                        <button class="md-action-btn del" onclick="removeGspasAssignment('${m.map_id}','${gspas_id}','${gspas_no}')" style="padding:4px 8px;font-size:11px"><i class="fa-solid fa-trash-can"></i> Remove</button>
                     </div>`).join('') + `</div>`;
             }
             h += `<div style="margin-top:20px;text-align:right">
@@ -3698,14 +3749,13 @@ window.viewGspasDiff = async function(gspas_id, v) {
         if(!confirm("Remove assignment?")) return;
         try {
             await api(`/erp/tree/assign-gspas/${map_id}`, { method: 'DELETE' });
-            showToast('Assignment removed','✅');
+            showToast('Assignment removed','');
             viewAssignmentsModal(gid, gno);
             loadTree(); // Background refresh tree
         } catch(e) { alert(e); }
     };
 
 </script>
-    <script src="/static/admin.js"></script>
 <script>
 window.viewGspasDiff = async function(gspas_id, v) {
     try {
@@ -3728,7 +3778,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
     showPanel = function(name) {
         _origShowPanel(name);
         if (name === 'masterdata'     && !state.loaded.masterdata)     loadMdLines();
-        if (name === 'masterstations' && !state.loaded.masterstations) loadMdStations();
+        if (name === 'masterstations') loadStationMasterHierarchy(); 
     };
 
     // ── Tab switching ────────────────────────────────────────────────
@@ -3761,8 +3811,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 <td>${l.plant || '—'}</td>
                 <td><button onclick="toggleLineStatus('${l._id}', '${l.status}')" class="md-status-badge md-status-${l.status}" style="border:none;cursor:pointer" title="Click to toggle status">● ${l.status}</button></td>
                 <td style="display:flex;gap:6px">
-                    <button class="md-action-btn" onclick="openMdModal('line','${l._id}',${JSON.stringify(JSON.stringify(l))})">✏️ Edit</button>
-                    <button class="md-action-btn del" onclick="deleteMdRecord('lines','${l._id}','${l.name}')">🗑</button>
+                    <button class="md-action-btn" onclick="openMdModal('line','${l._id}',${JSON.stringify(JSON.stringify(l))})"><i class="fa-solid fa-pen"></i> Edit</button>
+                    <button class="md-action-btn del" onclick="deleteMdRecord('lines','${l._id}','${l.name}')"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>`).join('');
         } catch(e) {
@@ -3788,8 +3838,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 <td>${(m.line_codes || []).map(l => `<span style="background:rgba(99,102,241,0.2);color:#a5b4fc;padding:2px 7px;border-radius:4px;font-size:10px;margin-right:3px">${l}</span>`).join('')}</td>
                 <td><span class="md-status-badge md-status-${m.status}">● ${m.status}</span></td>
                 <td style="display:flex;gap:6px">
-                    <button class="md-action-btn" onclick="openMdModal('model','${m._id}',${JSON.stringify(JSON.stringify(m))})">✏️ Edit</button>
-                    <button class="md-action-btn del" onclick="deleteMdRecord('models','${m._id}','${m.name}')">🗑</button>
+                    <button class="md-action-btn" onclick="openMdModal('model','${m._id}',${JSON.stringify(JSON.stringify(m))})"><i class="fa-solid fa-pen"></i> Edit</button>
+                    <button class="md-action-btn del" onclick="deleteMdRecord('models','${m._id}','${m.name}')"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>`).join('');
         } catch(e) {
@@ -3797,7 +3847,109 @@ window.viewGspasDiff = async function(gspas_id, v) {
         }
     }
 
-    // ── STATIONS ─────────────────────────────────────────────────────
+    // ── STATIONS MASTER (HIERARCHY) ──────────────────────────────────
+    async function loadStationMasterHierarchy() {
+        const canvas = document.getElementById('station-hierarchy-canvas');
+        if (!canvas) return;
+        canvas.innerHTML = `<div style="padding:100px;text-align:center;color:#64748b"><div class="spinner"></div><div style="margin-top:16px">Building Factory Hierarchy…</div></div>`;
+        
+        try {
+            const data = await api('/erp/station-hierarchy');
+            canvas.innerHTML = '';
+            if (!data.length) { canvas.innerHTML = `<div style="padding:100px;text-align:center;color:#475569">No lines or stations configured yet.</div>`; return; }
+            
+            data.forEach(line => {
+                const lineNode = createHierarchyNode({
+                    type: 'line', 
+                    title: `Line: ${line.line_code}`, 
+                    subtitle: line.name || 'JLR Production Line', 
+                    icon: '🏭'
+                });
+                lineNode.childrenEl.classList.add('h-scrollable-children');
+                
+                const isCheckLine = ['LOGISTICS', 'OTA'].includes(line.line_code);
+                (line.stations || []).forEach(stn => {
+                    const stnNode = createHierarchyNode({
+                        type: 'stn', 
+                        title: stn.station_code, 
+                        subtitle: stn.name || (isCheckLine ? 'Check Point — Logic' : 'Station Unit'), 
+                        icon: isCheckLine ? '🛡️' : '📍'
+                    });
+                    lineNode.childrenEl.appendChild(stnNode.el);
+                    
+                    (stn.operators || []).forEach(op => {
+                        const opNode = createHierarchyNode({
+                            type: 'op', 
+                            title: op.qps_id, 
+                            subtitle: op.name, 
+                            icon: '👷'
+                        });
+                        stnNode.childrenEl.appendChild(opNode.el);
+                        
+                        (op.assignments || []).forEach(g => {
+                            const gNode = createHierarchyNode({
+                                type: 'gspas', 
+                                title: g.gspas_number, 
+                                subtitle: g.process_title, 
+                                icon: '📋',
+                                summary: g.summary, // Pass summary
+                                onClick: () => window.viewGspasStructure(g.gspas_id, g.gspas_number)
+                            });
+                            opNode.childrenEl.appendChild(gNode.el);
+                        });
+                    });
+                });
+                canvas.appendChild(lineNode.el);
+            });
+            state.loaded.masterstations = true;
+        } catch(e) {
+            canvas.innerHTML = `<div style="padding:100px;text-align:center;color:#ef4444">Failed to load hierarchy: ${e.message}</div>`;
+        }
+    }
+
+    function createHierarchyNode({ type, title, subtitle, icon, summary, onClick }) {
+        const node = document.createElement('div');
+        node.className = `h-node`;
+        
+        const content = document.createElement('div');
+        content.className = `h-content h-pill h-pill-${type}`;
+        if (onClick) content.onclick = onClick;
+        
+        const toggle = document.createElement('div');
+        toggle.className = 'h-toggle';
+        toggle.textContent = '+';
+        
+        content.innerHTML = `
+            ${onClick ? '' : `<div class="h-toggle">+</div>`}
+            <span class="h-icon">${icon}</span>
+            <div style="display:flex;flex-direction:column">
+                <div style="display:flex;align-items:center;gap:8px">
+                    <div style="font-weight:800;font-size:12px;color:#fff">${title}</div>
+                    ${summary ? `<span style="font-size:9px;background:rgba(255,255,255,0.1);padding:1px 6px;border-radius:10px;color:rgba(255,255,255,0.7)">${summary}</span>` : ''}
+                </div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.5);font-weight:400">${subtitle || ''}</div>
+            </div>
+        `;
+        
+        const children = document.createElement('div');
+        children.className = 'h-children collapsed';
+        
+        if (!onClick) {
+            const toggleBtn = content.querySelector('.h-toggle');
+            toggleBtn.onclick = (e) => {
+                e.stopPropagation();
+                children.classList.toggle('collapsed');
+                toggleBtn.textContent = children.classList.contains('collapsed') ? '+' : '−';
+            };
+        }
+        
+        node.appendChild(content);
+        node.appendChild(children);
+        
+        return { el: node, contentEl: content, childrenEl: children };
+    }
+
+    // ── STATIONS (BACKUP TABLE VIEW) ────────────────────────────────
     async function loadMdStations(force = false) {
         const tbody = document.getElementById('md-tbody-stations');
         if (!tbody) return;
@@ -3819,8 +3971,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 <td><span style="background:rgba(250,204,21,0.15);color:#fde047;border:1px solid rgba(250,204,21,0.3);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">${s.group_code || '—'}</span></td>
                 <td><span class="md-status-badge md-status-${(s.status||'active').toLowerCase()}">● ${s.status || 'active'}</span></td>
                 <td style="display:flex;gap:6px">
-                    <button class="md-action-btn" onclick="openMdModal('station','${s._id}',${JSON.stringify(JSON.stringify(s))})">✏️ Edit</button>
-                    <button class="md-action-btn del" onclick="deleteMdRecord('stations','${s._id}','${(s.station_code||s.name||'').replace(/'/g,'')}')">🗑</button>
+                    <button class="md-action-btn" onclick="openMdModal('station','${s._id}',${JSON.stringify(JSON.stringify(s))})"><i class="fa-solid fa-pen"></i> Edit</button>
+                    <button class="md-action-btn del" title="Delete" onclick="deleteMdRecord('stations','${s._id}','${(s.station_code||s.name||'').replace(/'/g,'')}')"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>`).join('');
         } catch(e) {
@@ -3840,7 +3992,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
 
         const isEdit = !!id;
         const labels = { line: 'Line', model: 'Model', station: 'Station' };
-        title.textContent = `${isEdit ? '✏️ Edit' : '+ Add'} ${labels[type]}`;
+        title.textContent = `${isEdit ? ' Edit' : '+ Add'} ${labels[type]}`;
 
         if (type === 'line') {
             body.innerHTML = `
@@ -3881,7 +4033,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
             <div class="md-form-group"><label>Status</label><select id="mdf-status"><option value="active" ${(record?.status||'active')==='active'?'selected':''}>Active</option><option value="inactive" ${record?.status==='inactive'?'selected':''}>Inactive</option></select></div>`;
         } else if (type === 'group') {
             const labels = { line: 'Line', model: 'Model', station: 'Station', group: 'Station Group' };
-            title.textContent = `${isEdit ? '✏️ Edit' : '+ Add'} ${labels[type]}`;
+            title.textContent = `${isEdit ? ' Edit' : '+ Add'} ${labels[type]}`;
             body.innerHTML = `
             <div class="md-form-group"><label>Group Code</label><input id="mdf-group_code" value="${record?.group_code||''}" placeholder="TRIM-ZN-01" ${isEdit?'readonly':''}></div>
             <div class="md-form-group"><label>Group Name</label><input id="mdf-group_name" value="${record?.group_name||''}" placeholder="Trim Zone Stations"></div>
@@ -3948,7 +4100,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
             }
 
             await api(url, { method, body: JSON.stringify(payload) });
-            showToast(`${type} ${id ? 'updated' : 'created'} successfully`, '✅');
+            showToast(`${type} ${id ? 'updated' : 'created'} successfully`, '');
             closeMdModal();
 
             // Invalidate cache and reload
@@ -3958,7 +4110,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
             if (type === 'group')   { state.loaded.md_groups = false; loadMdGroups(true); }
 
         } catch(e) {
-            showToast(e.message, '❌');
+            showToast(e.message, '');
         } finally {
             saveBtn.textContent = 'Save'; saveBtn.disabled = false;
         }
@@ -3968,12 +4120,12 @@ window.viewGspasDiff = async function(gspas_id, v) {
         if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
         try {
             await api(`/erp/${resource}/${id}`, { method: 'DELETE' });
-            showToast(`Deleted: ${label}`, '🗑️');
+            showToast(`Deleted: ${label}`, '');
             if (resource === 'lines')          { state.loaded.md_lines = false; loadMdLines(true); }
             if (resource === 'models')         { state.loaded.md_models = false; loadMdModels(true); }
             if (resource === 'stations')       { loadMdStations(true); state.loaded.tree = false; }
             if (resource === 'station-groups') { state.loaded.md_groups = false; loadMdGroups(true); }
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
     
 window.viewGspasDiff = async function(gspas_id, v) {
@@ -4039,7 +4191,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
         const record = recordJson ? JSON.parse(recordJson) : null;
         _mdCtx = { type, id };
         const isEdit = !!id;
-        document.getElementById('mdModalTitle').textContent = `${isEdit ? '✏️ Edit' : '+ Add'} Station Group`;
+        document.getElementById('mdModalTitle').textContent = `${isEdit ? ' Edit' : '+ Add'} Station Group`;
         document.getElementById('mdModalBody').innerHTML = `
         <div class="md-form-group"><label>Group Code</label><input id="mdf-group_code" value="${record?.group_code||''}" placeholder="TRIM-ZONE" ${isEdit?'readonly':''}></div>
         <div class="md-form-group"><label>Group Name</label><input id="mdf-group_name" value="${record?.group_name||''}" placeholder="Trim Zone - Stations 12-14"></div>
@@ -4072,8 +4224,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 <td><span style="color:#94a3b8;font-size:12px">${g.station_count || 0} stns</span> <span style="font-size:10px;color:#475569">${(g.station_codes||[]).slice(0,3).join(', ')}${(g.station_codes||[]).length>3?'…':''}</span></td>
                 <td><span class="md-status-badge md-status-${g.status}">● ${g.status}</span></td>
                 <td style="display:flex;gap:6px">
-                    <button class="md-action-btn" onclick="openMdModal('group','${g._id}',${JSON.stringify(JSON.stringify(g))})">✏️</button>
-                    <button class="md-action-btn del" onclick="deleteMdRecord('station-groups','${g._id}','${g.group_code}')">🗑</button>
+                    <button class="md-action-btn" onclick="openMdModal('group','${g._id}',${JSON.stringify(JSON.stringify(g))})"></button>
+                    <button class="md-action-btn del" onclick="deleteMdRecord('station-groups','${g._id}','${g.group_code}')"></button>
                 </td>
             </tr>`).join('');
         } catch(e) {
@@ -4105,37 +4257,50 @@ window.viewGspasDiff = async function(gspas_id, v) {
     async function uploadGspasFile(file) {
         if (!file) return;
         const resultEl = document.getElementById('gspas-import-result');
-        resultEl.innerHTML = `<div style="color:#a5b4fc;font-size:12px">⏳ Importing <strong>${file.name}</strong>…</div>`;
+        resultEl.innerHTML = `<div style="color:#a5b4fc;font-size:12px">⏳ AI is synthesisng <strong>${file.name}</strong>… this may take a minute.</div>`;
         const formData = new FormData();
         formData.append('file', file);
         const modelCode = document.getElementById('gspas-model-sel')?.value || '';
         const lineCode  = document.getElementById('gspas-line-sel')?.value  || '';
-        let url = '/erp/gspas/import-excel';
+        
+        // Switch to the new AI endpoint
+        let url = '/erp/gspas/import-ai';
         const params = [];
         if (modelCode) params.push(`model_code=${modelCode}`);
         if (lineCode)  params.push(`line_code=${lineCode}`);
         if (params.length) url += '?' + params.join('&');
+        
         const token = localStorage.getItem('token');
         try {
-            const res = await fetch(url, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: formData });
-            if (!res.ok) { const e = await res.json().catch(()=>({detail:'Unknown error'})); throw new Error(e.detail); }
+            const res = await fetch(url, { 
+                method: 'POST', 
+                headers: { 'Authorization': `Bearer ${token}` }, 
+                body: formData 
+            });
+            if (!res.ok) { 
+                const e = await res.json().catch(()=>({detail:'AI Processing Error'})); 
+                throw new Error(e.detail); 
+            }
             const data = await res.json();
-            const s = data.parse_stats;
+            const s = data.stats || {};
+            
             resultEl.innerHTML = `
-            <div style="color:#6ee7b7;font-size:13px;font-weight:700;margin-bottom:8px">✅ Import successful — ${data.gspas_number}</div>
+            <div style="color:#6ee7b7;font-size:13px;font-weight:700;margin-bottom:8px"> AI Import Successful — ${data.gspas_number}</div>
+            <div style="color:#e2e8f0;font-size:11px;margin-bottom:8px">${data.process_title}</div>
             <div>
-                <span class="import-stat-box">📋 ${s.elements} Elements</span>
-                <span class="import-stat-box">🔧 ${s.tools} Tools</span>
-                <span class="import-stat-box">📦 ${s.parts} Parts</span>
-                <span class="import-stat-box">⚠️ ${s.fmea} FMEA</span>
-                <span class="import-stat-box">✅ ${s.control_plan} Control Plans</span>
+                <span class="import-stat-box"> ${data.element_count || 0} Elements</span>
+                <span class="import-stat-box"> AI Structured</span>
             </div>
-            ${s.warnings.length ? `<div style="color:#fcd34d;font-size:11px;margin-top:6px">⚠️ ${s.warnings.join(' | ')}</div>` : ''}`;
+            <div style="color:#a5b4fc;font-size:11px;margin-top:6px">${data.message}</div>`;
+            
             state.loaded.gspas = false;
             loadGspasList();
-            setTimeout(() => { openGspasEditor(data.gspas_id, data.gspas_number); }, 400); // Auto-open editor to populate fields automatically!
+            
+            if (data.gspas_id) {
+                setTimeout(() => { openGspasEditor(data.gspas_id, data.gspas_number); }, 400); 
+            }
         } catch(e) {
-            resultEl.innerHTML = `<div style="color:#fca5a5;font-size:12px">❌ Import failed: ${e.message}</div>`;
+            resultEl.innerHTML = `<div style="color:#fca5a5;font-size:12px"> AI Import failed: ${e.message}</div>`;
         }
     }
 
@@ -4164,10 +4329,13 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 <td><span class="md-status-badge ${statusCls[r.status]||'md-status-active'}">● ${r.status}</span></td>
                 <td style="font-size:10px;color:#475569">${r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : '—'}</td>
                 <td style="display:flex;gap:4px;flex-wrap:wrap">
-                    <button class="md-action-btn" onclick="viewGspasStructure('${r._id}','${r.gspas_number}')">👁</button>
-                    <button class="md-action-btn" style="background:rgba(99,102,241,0.15);color:#a5b4fc" onclick="openGspasEditor('${r._id}','${r.gspas_number}')">✏️</button>
-                    <button class="md-action-btn" style="background:rgba(6,182,212,0.1);color:#67e8f9" onclick="viewGspasVersions('${r._id}','${r.gspas_number}')">🕐</button>
-                    <a href="/erp/gspas/${r._id}/export-excel" class="md-action-btn" style="text-decoration:none">⬇️</a>
+                    <button class="md-action-btn" title="View Structure" onclick="viewGspasStructure('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-eye"></i></button>
+                    <button class="md-action-btn" style="background:rgba(99,102,241,0.15);color:#a5b4fc" title="Edit Content" onclick="openGspasEditor('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-pen-to-square"></i></button>
+                    <button class="md-action-btn" style="background:rgba(34,197,94,0.15);color:#4ade80" onclick="openAssignModal('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-link"></i> Assign</button>
+                    <button class="md-action-btn" style="background:rgba(6,182,212,0.1);color:#67e8f9" title="History" onclick="viewGspasVersions('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-clock-rotate-left"></i></button>
+                    <a href="/erp/gspas/${r._id}/export-excel" class="md-action-btn" style="text-decoration:none" title="Export Excel"><i class="fa-solid fa-file-excel"></i></a>
+                    <button class="md-action-btn" style="background:rgba(192,132,252,0.15);color:#c084fc" onclick="openPartialAssignWizard('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-scissors"></i> Partial</button>
+                    <button class="md-action-btn" style="background:rgba(239,68,68,0.1);color:#fca5a5" title="Delete" onclick="deleteGspas('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-trash"></i></button>
                  </td>
             </tr>`).join('');
         } catch(e) {
@@ -4175,38 +4343,154 @@ window.viewGspasDiff = async function(gspas_id, v) {
         }
     }
 
+    window.deleteGspas = async function(id, no) {
+        if (!confirm(`Are you sure you want to delete GSPAS ${no}? This will ARCHIVE the record to maintain history but remove it from active lists.`)) return;
+        try {
+            await api(`/erp/gspas/${id}`, { method: 'DELETE' });
+            showToast(`GSPAS ${no} archived successfully`, '');
+            loadGspasList(true);
+        } catch(e) { alert('Failed to delete: ' + e); }
+    };
+
     async function viewGspasStructure(gspasId, gspasNo) {
-        showToast(`Loading structure for ${gspasNo}…`, '📋');
+        showToast(`Loading structure for ${gspasNo}…`, '');
+        const detailPane = document.getElementById('hierarchy-gspas-detail');
+        const isInline = !!detailPane;
+
         try {
             const data = await api(`/erp/gspas/${gspasId}/structure`);
+            const gs = data.gspas || {};
             const el = data.elements || [];
             const fmea = data.fmea || [];
             const cp = data.control_plan || [];
             const effColor = { green: '#6ee7b7', yellow: '#fcd34d', red: '#fca5a5', unknown: '#64748b' };
-            let html = `<div style="padding:20px">
-            <div style="font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:16px">📄 ${data.gspas?.gspas_number} — ${data.gspas?.process_title||''}</div>
-            <div style="font-size:12px;color:#64748b;margin-bottom:16px">Rev: ${data.gspas?.rev||'—'} | Version: ${data.gspas?.version||1} | Family: ${data.gspas?.family||'—'}</div>
-            <div style="font-size:13px;font-weight:700;color:#a5b4fc;margin-bottom:8px">📋 Elements (${el.length})</div>
-            <div class="md-table-wrap"><table class="md-table"><thead><tr><th>#</th><th>Sort</th><th>Elem No</th><th>Description (WHAT)</th><th>AI Time</th><th>Eff Status</th></tr></thead><tbody>`;
-            el.forEach((e,i) => html += `<tr><td style="color:#475569">${i+1}</td><td>${e.sort_no||'—'}</td><td><code style="color:#67e8f9;font-size:11px">${e.elem_no||'—'}</code></td><td>${e.elem_text||'—'}</td><td style="font-size:11px">${e.ai_time??'—'}</td><td><span style="color:${effColor[e.eff_status]||'#94a3b8'};font-weight:700;font-size:11px">● ${e.eff_status||'—'}</span></td></tr>`);
-            html += `</tbody></table></div>`;
-            if (fmea.length) {
-                html += `<div style="font-size:13px;font-weight:700;color:#fcd34d;margin:16px 0 8px">⚠️ FMEA (${fmea.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Failure Mode</th><th>Effects</th><th>Sev</th><th>Occ</th><th>Det</th><th>RPN</th></tr></thead><tbody>`;
-                fmea.forEach(f => html += `<tr><td>${f.failure_mode}</td><td style="font-size:11px">${(f.effects||[]).join('; ')}</td><td>${f.severity}</td><td>${f.occurrence}</td><td>${f.detection}</td><td style="color:#fcd34d;font-weight:700">${f.rpn}</td></tr>`);
-                html += `</tbody></table></div>`;
+            const statusColor = { draft: '#fcd34d', active: '#34d399', archived: '#64748b', pending_approval: '#a5b4fc' };
+
+            let html = '';
+            if (isInline) {
+                // Dynamic Reveal logic
+                const sidebar = document.getElementById('hierarchy-sidebar');
+                if(sidebar) sidebar.style.flex = '0 0 380px';
+                detailPane.style.display = 'flex';
+
+                // High-fidelity tabbed view with CLOSE button
+                html = `
+                <div style="padding:24px 32px; background:rgba(0,0,0,0.2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center">
+                    <div>
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:6px">
+                            <div style="font-size:20px; font-weight:800; color:#fff">${gs.gspas_number ? gs.gspas_number + ' — ' : ''}${gs.process_title||'Untitled Process'}</div>
+                            <span class="md-status-badge" style="background:${statusColor[gs.status]||'#64748b'}22; color:${statusColor[gs.status]||'#64748b'}">${gs.status || 'draft'} v${gs.version||1}</span>
+                        </div>
+                        <div style="font-size:12px; color:#64748b; display:flex; gap:16px">
+                            <span><i class="fa-solid fa-clock-rotate-left" style="margin-right:4px"></i> Rev: <strong>${gs.rev||'—'}</strong></span>
+                            <span><i class="fa-solid fa-car" style="margin-right:4px"></i> Family: <strong>${gs.family||'—'}</strong></span>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:12px; align-items:center">
+                        ${gs.status === 'draft' ? `<button class="md-add-btn" style="background:#10b981; padding:8px 16px; font-size:12px"><i class="fa-solid fa-paper-plane"></i> Submit</button>` : ''}
+                        <button class="md-action-btn" title="Export" onclick="window.open('/erp/gspas/${gs._id}/export-excel','_blank')"><i class="fa-solid fa-file-excel"></i></button>
+                        <button class="md-action-btn" onclick="closeGspasDetail()" style="background:rgba(239,68,68,0.1); color:#fca5a5; border-color:rgba(239, 68, 68, 0.2)"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+                
+                <!-- Tab Headers -->
+                <div style="display:flex; gap:32px; padding:0 32px; background:rgba(0,0,0,0.15); border-bottom:1px solid rgba(255,255,255,0.05)">
+                    <div class="md-tab active" onclick="switchGspasPaneTab(this, 'elements')">Elements</div>
+                    <div class="md-tab" onclick="switchGspasPaneTab(this, 'tools')">Tools</div>
+                    <div class="md-tab" onclick="switchGspasPaneTab(this, 'parts')">Parts</div>
+                    <div class="md-tab" onclick="switchGspasPaneTab(this, 'fmea')">FMEA</div>
+                    <div class="md-tab" onclick="switchGspasPaneTab(this, 'cp')">Control Plan</div>
+                </div>
+
+                <!-- Tab Panels -->
+                <div style="flex:1; overflow-y:auto; padding:32px">
+                    <div id="pane-tab-elements">
+                         <div class="md-table-wrap"><table class="md-table" style="font-size:12px">
+                            <thead><tr><th style="width:40px">#</th><th style="width:80px">ELEM NO</th><th>ELEMENT TEXT</th><th style="width:110px">EFF STATUS</th><th style="width:140px">TOOLS</th><th>PARTS</th></tr></thead>
+                            <tbody>
+                                ${el.map((e,i) => `
+                                <tr>
+                                    <td style="color:#475569">${i+1}</td>
+                                    <td><code style="color:#a5b4fc;font-weight:700">${e.elem_no}</code></td>
+                                    <td style="line-height:1.5">${e.elem_text||'—'}</td>
+                                    <td><span style="color:${effColor[e.eff_status]||'#94a3b8'};font-weight:800;font-size:11px">● ${e.eff_status||'—'}</span></td>
+                                    <td>${(e.tools||[]).length ? e.tools.map(t=>`<div style="font-size:9px;background:rgba(99,102,241,0.1);padding:2px 6px;border-radius:4px;margin:2px 0">${t.tool_name||t}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">+ Tool</span>'}</td>
+                                    <td>${(e.parts||[]).length ? e.parts.map(p=>`<div style="font-size:9px;background:rgba(192,132,252,0.1);color:#c084fc;padding:2px 6px;border-radius:4px;margin:2px 0">${p.part_name||p}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">+ Part</span>'}</td>
+                                </tr>`).join('')}
+                            </tbody>
+                         </table></div>
+                    </div>
+                    
+                    <div id="pane-tab-tools" style="display:none">
+                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Tools Assigned: ${[...new Set(el.flatMap(e=>e.tools||[]).map(t=>t.tool_name||t))].length}</div>
+                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Tool Name</th><th>Usage Frequency</th></tr></thead><tbody>
+                            ${[...new Set(el.flatMap(e=>e.tools||[]).map(t=>t.tool_name||t))].map(tn => `<tr><td>${tn}</td><td>${el.filter(e=>(e.tools||[]).some(xt=> (xt.tool_name||xt) === tn)).length} steps</td></tr>`).join('') || '<tr><td colspan="2">No tools assigned</td></tr>'}
+                         </tbody></table></div>
+                    </div>
+
+                    <div id="pane-tab-parts" style="display:none">
+                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Parts Inventory: ${[...new Set(el.flatMap(e=>e.parts||[]).map(p=>p.part_name||p))].length}</div>
+                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Part Name</th><th>Used In Steps</th></tr></thead><tbody>
+                             ${[...new Set(el.flatMap(e=>e.parts||[]).map(p=>p.part_name||p))].map(pn => `<tr><td><span style="background:rgba(192,132,252,0.15);color:#c084fc;padding:4px 10px;border-radius:4px;font-weight:700">${pn}</span></td><td>${el.filter(e=>(e.parts||[]).some(xp=> (xp.part_name||xp) === pn)).map(e=>e.elem_no).join(', ')}</td></tr>`).join('') || '<tr><td colspan="2">No parts assigned</td></tr>'}
+                         </tbody></table></div>
+                    </div>
+
+                    <div id="pane-tab-fmea" style="display:none">
+                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Failure Mode</th><th>Effects</th><th style="width:50px">Sev</th><th style="width:50px">Occ</th><th style="width:50px">Det</th><th style="width:60px">RPN</th></tr></thead><tbody>
+                            ${fmea.map(f => `<tr><td>${f.failure_mode}</td><td style="font-size:11px">${(f.effects||[]).join('; ')}</td><td>${f.severity}</td><td>${f.occurrence}</td><td>${f.detection}</td><td style="color:#fcd34d;font-weight:700">${f.rpn}</td></tr>`).join('') || '<tr><td colspan="6">No FMEA records</td></tr>'}
+                         </tbody></table></div>
+                    </div>
+
+                    <div id="pane-tab-cp" style="display:none">
+                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Station</th><th>Operation</th><th>Specification</th><th>Control</th><th>Sample</th></tr></thead><tbody>
+                            ${cp.map(c => `<tr><td>${c.station_number||'—'}</td><td style="font-size:11px">${c.operation_description||'—'}</td><td style="font-size:11px">${c.specification_tolerance||'—'}</td><td style="font-size:11px">${c.control||'—'}</td><td style="font-size:11px">${c.sample_size||'—'}</td></tr>`).join('') || '<tr><td colspan="5">No control plan records</td></tr>'}
+                         </tbody></table></div>
+                    </div>
+                </div>
+                `;
+                detailPane.innerHTML = html;
+            } else {
+                // MODAL Fallback
+                html = `<div style="padding:20px">
+                <div style="font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:16px"> ${gs.gspas_number} — ${gs.process_title||''}</div>
+                <div style="font-size:12px;color:#64748b;margin-bottom:16px">Rev: ${gs.rev||'—'} | Version: ${gs.version||1} | Family: ${gs.family||'—'}</div>
+                <div style="font-size:13px;font-weight:700;color:#a5b4fc;margin-bottom:8px"> Elements (${el.length})</div>
+                <div class="md-table-wrap"><table class="md-table"><thead><tr><th>#</th><th>Sort</th><th>Elem No</th><th>Description</th><th>AI Time</th><th>Eff Status</th></tr></thead><tbody>
+                ${el.map((e,i) => `<tr><td>${i+1}</td><td>${e.sort_no||'—'}</td><td><code style="color:#67e8f9;font-size:11px">${e.elem_no||'—'}</code></td><td>${e.elem_text||'—'}</td><td>${e.ai_time??'—'}</td><td><span style="color:${effColor[e.eff_status]||'#94a3b8'};font-weight:700;font-size:11px">● ${e.eff_status||'—'}</span></td></tr>`).join('')}
+                </tbody></table></div>`;
+                if (fmea.length) {
+                    html += `<div style="font-size:13px;font-weight:700;color:#fcd34d;margin:16px 0 8px"> FMEA (${fmea.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Failure Mode</th><th>Effects</th><th>Sev</th><th>Occ</th><th>Det</th><th>RPN</th></tr></thead><tbody>`;
+                    fmea.forEach(f => html += `<tr><td>${f.failure_mode}</td><td>${(f.effects||[]).join('; ')}</td><td>${f.severity}</td><td>${f.occurrence}</td><td>${f.detection}</td><td style="color:#fcd34d;font-weight:700">${f.rpn}</td></tr>`);
+                    html += `</tbody></table></div>`;
+                }
+                if (cp.length) {
+                    html += `<div style="font-size:13px;font-weight:700;color:#6ee7b7;margin:16px 0 8px"> Control Plan (${cp.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Station</th><th>Operation</th><th>Specification</th><th>Control</th><th>Sample</th></tr></thead><tbody>`;
+                    cp.forEach(c => html += `<tr><td>${c.station_number||'—'}</td><td>${c.operation_description||'—'}</td><td>${c.specification_tolerance||'—'}</td><td>${c.control||'—'}</td><td>${c.sample_size||'—'}</td></tr>`);
+                    html += `</tbody></table></div>`;
+                }
+                html += `</div>`;
+                document.getElementById('wesViewerTitle').textContent = ` GSPAS: ${gspasNo}`;
+                document.getElementById('wesViewerBody').innerHTML = html;
+                document.getElementById('wesViewerOverlay').classList.add('open');
             }
-            if (cp.length) {
-                html += `<div style="font-size:13px;font-weight:700;color:#6ee7b7;margin:16px 0 8px">✅ Control Plan (${cp.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Station</th><th>Operation</th><th>Specification</th><th>Control</th><th>Sample</th></tr></thead><tbody>`;
-                cp.forEach(c => html += `<tr><td>${c.station_number||'—'}</td><td style="font-size:11px">${c.operation_description||'—'}</td><td style="font-size:11px">${c.specification_tolerance||'—'}</td><td style="font-size:11px">${c.control||'—'}</td><td style="font-size:11px">${c.sample_size||'—'}</td></tr>`);
-                html += `</tbody></table></div>`;
-            }
-            html += `</div>`;
-            // Show in WES viewer modal (reuse existing overlay)
-            document.getElementById('wesViewerTitle').textContent = `📄 GSPAS: ${gspasNo}`;
-            document.getElementById('wesViewerBody').innerHTML = html;
-            document.getElementById('wesViewerOverlay').classList.add('open');
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
+
+    function switchGspasPaneTab(el, tab) {
+        document.querySelectorAll('#hierarchy-gspas-detail .md-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        ['elements', 'tools', 'parts', 'fmea', 'cp'].forEach(t => {
+            const pane = document.getElementById(`pane-tab-${t}`);
+            if (pane) pane.style.display = t === tab ? 'block' : 'none';
+        });
+    }
+
+    window.closeGspasDetail = function() {
+        const detailPane = document.getElementById('hierarchy-gspas-detail');
+        const sidebar = document.getElementById('hierarchy-sidebar');
+        if (detailPane) detailPane.style.display = 'none';
+        if (sidebar) sidebar.style.flex = '1';
+    };
     
 window.viewGspasDiff = async function(gspas_id, v) {
     try {
@@ -4314,20 +4598,29 @@ window.viewGspasDiff = async function(gspas_id, v) {
                     col.className = 'tree-station-col';
                     const gspasCards = (st.gspas || []).map(g => {
                         const stCls = g.status === 'active' ? 'gspas-status-active' : g.status === 'draft' ? 'gspas-status-draft' : 'gspas-status-pending_approval';
-                        return `<div class="tree-gspas-card" title="WHAT: ${g.process_title||'Unknown'}\nStatus: Video ${g.wes_status||'Missing'}">
+                        return `<div class="tree-gspas-card" data-map-id="${g.map_id}" onclick="viewGspasStructure('${g._id}','${g.gspas_number}')" title="WHAT: ${g.process_title||'Unknown'}\nStatus: Video ${g.wes_status||'Missing'}">
                             <div class="tree-gspas-card-title">${g.gspas_number||'—'} <span class="md-status-badge ${stCls} tree-gspas-status-badge">● ${g.status||'—'}</span></div>
-                            <div class="tree-gspas-card-sub" title="${g.process_title||''}">${g.process_title||'—'}</div>
+                            <div class="tree-gspas-card-sub" style="margin-bottom:8px">${g.process_title||'—'}</div>
+                            
+                            <div style="font-size:10px;color:#a5b4fc;margin-bottom:8px;background:rgba(165,180,252,0.1);padding:4px 8px;border-radius:4px;border:1px solid rgba(165,180,252,0.1)">
+                                <span style="opacity:0.7">Elements:</span> <b style="color:#e2e8f0">${g.assignment_summary || 'Full Assignment'}</b>
+                            </div>
+
                             <div style="display:flex;gap:4px;margin-top:6px">
-                                ${g.wes_status ? `<span style="font-size:9px;background:rgba(16,185,129,0.2);color:#6ee7b7;padding:1px 5px;border-radius:3px">🎬 ${g.wes_status}</span>` : ''}
-                                ${g.status === 'draft' ? `<button class="md-action-btn" style="font-size:9px;padding:2px 6px" onclick="submitForApproval('${g._id}','${st._id}')">Submit</button>` : ''}
-                                <button class="md-action-btn del" style="font-size:9px;padding:2px 6px" onclick="unassignGspas('${g._id}','${st._id}')">✕</button>
+                                ${g.wes_status ? `<span style="font-size:9px;background:rgba(16,185,129,0.2);color:#6ee7b7;padding:1px 5px;border-radius:3px"><i class="fa-solid fa-video"></i> ${g.wes_status}</span>` : ''}
+                                ${g.status === 'draft' ? `<button class="md-action-btn" style="font-size:9px;padding:2px 6px" onclick="event.stopPropagation();submitForApproval('${g._id}','${st._id}')"><i class="fa-solid fa-paper-plane"></i> Submit</button>` : ''}
+                                <button class="md-action-btn del" style="font-size:9px;padding:2px 6px" title="Unassign" onclick="event.stopPropagation();unassignGspas('${g._id}','${st._id}')"><i class="fa-solid fa-link-slash"></i></button>
                             </div>
                         </div>`;
                     }).join('');
+                    col.id = `station-col-${st._id}`;
                     col.innerHTML = `
                     <div class="tree-station-header">${st.station_code||'—'} <span style="font-weight:400;color:#475569;font-size:10px">${st.name||''}</span></div>
-                    ${gspasCards || '<div style="color:#475569;font-size:10px;text-align:center;padding:16px">— empty —</div>'}
-                    <button class="md-add-btn" style="width:100%;font-size:10px;padding:5px;margin-top:6px" onclick="openAssignModal(null,null,'${st._id}','${st.station_code}')">+ Assign GSPAS</button>`;
+                    <div class="tree-cards-container" id="cards-container-${st._id}">${gspasCards || '<div style="color:#475569;font-size:10px;text-align:center;padding:16px">— empty —</div>'}</div>
+                    <div style="display:flex;gap:6px;margin-top:6px">
+                        <button class="md-add-btn" style="flex:1;font-size:10px;padding:5px" onclick="openAssignModal(null,null,'${st._id}','${st.station_code}')"><i class="fa-solid fa-plus"></i> Assign GSPAS</button>
+                        <button class="md-action-btn sort-toggle-btn" style="width:32px;padding:0;display:flex;align-items:center;justify-content:center" title="Reorder GSPAS" onclick="toggleStationSort('${st._id}', this)"><i class="fa-solid fa-sort"></i></button>
+                    </div>`;
                     canvas.appendChild(col);
                 });
             });
@@ -4337,7 +4630,71 @@ window.viewGspasDiff = async function(gspas_id, v) {
         }
     }
 
-    // ── Assign Modal ─────────────────────────────────────────────────
+    // ── Station Reordering ───────────────────────────────────────────
+    async function toggleStationSort(sid, btn) {
+        const col = document.getElementById(`station-col-${sid}`);
+        const container = document.getElementById(`cards-container-${sid}`);
+        const cards = container.querySelectorAll('.tree-gspas-card');
+        
+        if (col.classList.contains('editing-sort')) {
+            // Save mode
+            const mapIds = Array.from(container.querySelectorAll('.tree-gspas-card')).map(c => c.dataset.mapId);
+            btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px"></div>';
+            try {
+                await api(`/erp/stations/${sid}/reorder-gspas`, { method: 'POST', body: JSON.stringify({ map_ids: mapIds }) });
+                showToast('Sequence updated', '');
+            } catch(e) { showToast(e.message, ''); }
+            
+            // Clean up
+            col.classList.remove('editing-sort');
+            btn.innerHTML = '<i class="fa-solid fa-sort"></i>'; // Restore sort icon
+            cards.forEach(c => {
+                c.removeAttribute('draggable');
+                c.ondragstart = null;
+                c.ondragend = null;
+            });
+            container.ondragover = null;
+            container.ondrop = null;
+        } else {
+            // Edit mode
+            col.classList.add('editing-sort');
+            btn.innerHTML = '<i class="fa-solid fa-check"></i>'; // Change to check icon for save
+            showToast('Drag cards to reorder', '');
+            
+            cards.forEach(c => {
+                c.setAttribute('draggable', 'true');
+                c.ondragstart = (e) => {
+                    e.stopPropagation();
+                    c.classList.add('dragging');
+                    window._draggedCard = c;
+                };
+                c.ondragend = () => c.classList.remove('dragging');
+            });
+            
+            container.ondragover = (e) => {
+                e.preventDefault();
+                const afterElement = getDragAfterElement(container, e.clientY);
+                if (afterElement == null) {
+                    container.appendChild(window._draggedCard);
+                } else {
+                    container.insertBefore(window._draggedCard, afterElement);
+                }
+            };
+        }
+    }
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('.tree-gspas-card:not(.dragging)')];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
     let _assignCtx = { gspas_id: null, gspas_no: null, station_id: null, station_code: null };
 
     async function openAssignModal(gspas_id = null, gspas_no = null, station_id = null, station_code = null) {
@@ -4345,14 +4702,23 @@ window.viewGspasDiff = async function(gspas_id, v) {
         const body = document.getElementById('mdModalBody');
         const isGspasKnown = !!gspas_id;
         const isStationKnown = !!station_id;
-        document.getElementById('mdModalTitle').textContent = '🌳 Assign GSPAS → Station';
+        document.getElementById('mdModalTitle').textContent = ' Assign GSPAS → Station';
+        const saveBtn = document.getElementById('mdModalSaveBtn');
+        saveBtn.style.display = 'block';
+        saveBtn.textContent = 'Assign';
         body.innerHTML = `<div style="padding:40px;text-align:center;color:#64748b"><div class="spinner"></div></div>`;
         document.getElementById('mdModalOverlay').classList.add('open');
+
+        let linesHtml = '<option value="">— select line —</option>';
+        try {
+            const lines = await api('/erp/lines');
+            linesHtml += lines.map(l => `<option value="${l.line_code}" ${l.line_code==='L1'?'selected':''}>${l.name} (${l.line_code})</option>`).join('');
+        } catch(e) {}
 
         let stnsHtml = '<option value="">— select station —</option>';
         if (!isStationKnown) {
             try {
-                const stns = await api('/erp/stations');
+                const stns = await api('/erp/stations?line_code=L1'); // default to L1
                 stnsHtml += stns.map(s => `<option value="${s._id}">${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}</option>`).join('');
             } catch(e) {}
         }
@@ -4375,12 +4741,31 @@ window.viewGspasDiff = async function(gspas_id, v) {
         }
 
         body.innerHTML = `
-        ${!isGspasKnown ? `<div class="md-form-group"><label>GSPAS</label><select id="assign-gspas-sel" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 14px;color:#e2e8f0;font-size:13px;font-family:inherit">
+        ${!isGspasKnown ? `<div class="md-form-group"><label>GSPAS</label><select id="assign-gspas-sel" class="md-select">
             ${gspasHtml}
         </select></div>` : `<div class="md-form-group"><label>GSPAS</label><div style="padding:10px;background:rgba(99,102,241,0.1);border-radius:8px;font-size:13px;color:#a5b4fc;font-weight:700">${gspas_no}</div></div>`}
-        ${!isStationKnown ? `<div class="md-form-group"><label>Station</label><select id="assign-station-sel" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 14px;color:#e2e8f0;font-size:13px;font-family:inherit">
-            ${stnsHtml}</select></div>` : `<div class="md-form-group"><label>Station</label><div style="padding:10px;background:rgba(6,182,212,0.1);border-radius:8px;font-size:13px;color:#67e8f9;font-weight:700">${station_code}</div></div>`}
-        <div class="md-form-group"><label>Assign to Operator (Optional)</label><select id="assign-operator-sel" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 14px;color:#e2e8f0;font-size:13px;font-family:inherit">${opsHtml}</select></div>`;
+        
+        ${!isStationKnown ? `
+        <div class="md-form-group"><label>Line</label><select id="assign-line-sel" class="md-select">${linesHtml}</select></div>
+        <div class="md-form-group"><label>Station</label><select id="assign-station-sel" class="md-select">${stnsHtml}</select></div>
+        ` : `<div class="md-form-group"><label>Station</label><div style="padding:10px;background:rgba(6,182,212,0.1);border-radius:8px;font-size:13px;color:#67e8f9;font-weight:700">${station_code}</div></div>`}
+        
+        <div class="md-form-group"><label>Assign to Operator (Optional)</label><select id="assign-operator-sel" class="md-select">${opsHtml}</select></div>`;
+
+        window.lastAssignOpFetch = isStationKnown ? station_id : null;
+
+        async function fetchStationsForLine(lc) {
+            const stnSel = document.getElementById('assign-station-sel');
+            if(!stnSel) return;
+            try {
+                const stns = await api('/erp/stations?line_code=' + lc);
+                stnSel.innerHTML = '<option value="">— select station —</option>' + stns.map(s => `<option value="${s._id}">${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}</option>`).join('');
+            } catch(e) {}
+        }
+
+        const lineSel = document.getElementById('assign-line-sel');
+        if (lineSel) lineSel.onchange = (e) => fetchStationsForLine(e.target.value);
+
 
         window.lastAssignOpFetch = isStationKnown ? station_id : null;
         async function fetchOpsForStation(sid) {
@@ -4407,32 +4792,34 @@ window.viewGspasDiff = async function(gspas_id, v) {
         const sid = _assignCtx.station_id || document.getElementById('assign-station-sel')?.value;
         const seq = parseInt(document.getElementById('assign-seq')?.value || '1');
         const opId = document.getElementById('assign-operator-sel')?.value || null;
-        if (!gid || !sid) { showToast('Select both GSPAS and Station', '⚠️'); return; }
+        if (!gid || !sid) { showToast('Select both GSPAS and Station', ''); return; }
         try {
             await api('/erp/tree/assign-gspas', { method: 'PUT', body: JSON.stringify({ gspas_id: gid, station_id: sid, sequence: seq, operator_id: opId }) });
-            showToast('GSPAS assigned (Draft)', '✅');
+            showToast('GSPAS assigned (Draft)', '');
             closeMdModal();
-            document.getElementById('mdModalSaveBtn').onclick = saveMdRecord; // restore
+            const saveBtn = document.getElementById('mdModalSaveBtn');
+            saveBtn.onclick = saveMdRecord; 
+            saveBtn.textContent = 'Save';
             state.loaded.tree = false;
             loadTree();
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
 
     async function submitForApproval(gspas_id, station_id) {
         try {
             const res = await api('/erp/tree/submit-approval', { method: 'POST', body: JSON.stringify({ gspas_id, station_id }) });
-            showToast(res.message, '📋');
+            showToast(res.message, '');
             state.loaded.tree = false; loadTree();
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
 
     async function unassignGspas(gspas_id, station_id) {
         if (!confirm('Unassign this GSPAS from station?')) return;
         try {
             await api(`/erp/tree/unassign-gspas?gspas_id=${gspas_id}&station_id=${station_id}`, { method: 'DELETE' });
-            showToast('Unassigned', '🗑️');
+            showToast('Unassigned', '');
             state.loaded.tree = false; loadTree();
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
 
     async function loadPendingApprovals() {
@@ -4449,7 +4836,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
                     <td><code style="color:#67e8f9;font-size:12px">${it.station_code}</code></td>
                     <td style="font-size:11px">${it.submitted_by||'—'}</td>
                     <td style="font-size:11px;color:#64748b">${it.notes||'—'}</td>
-                    <td><button class="md-action-btn" style="background:rgba(16,185,129,0.15);color:#6ee7b7;border-color:rgba(16,185,129,0.3)" onclick="approveRouting('${it._id}')">✓ Approve</button></td>
+                    <td><button class="md-action-btn" style="background:rgba(16,185,129,0.15);color:#6ee7b7;border-color:rgba(16,185,129,0.3)" onclick="approveRouting('${it._id}')"><i class="fa-solid fa-check"></i> Approve</button></td>
                 </tr>`).join('');
             } catch(e) { tbody.innerHTML = `<tr><td colspan="5" style="color:#ef4444;padding:12px">${e.message}</td></tr>`; }
         }
@@ -4458,10 +4845,10 @@ window.viewGspasDiff = async function(gspas_id, v) {
     async function approveRouting(map_id) {
         try {
             await api(`/erp/tree/approve/${map_id}`, { method: 'POST' });
-            showToast('Routing approved ✅', '✅');
+            showToast('Routing approved ', '');
             loadPendingApprovals();
             state.loaded.tree = false; loadTree();
-        } catch(e) { showToast(e.message, '❌'); }
+        } catch(e) { showToast(e.message, ''); }
     }
 
 
@@ -4475,18 +4862,11 @@ window.viewGspasDiff = async function(gspas_id, v) {
         if (n==='orphans'   && !state.loaded.orphans)   { state.loaded.orphans=true;   loadOrphans(); }
     };
 
-    let _aqTab = 'routing';
-    function switchAqTab(t) {
-        ['routing','gspas','wes'].forEach(x => {
-            document.getElementById('aq-panel-'+x).style.display = x===t ? '' : 'none';
-            document.getElementById('aqtab-'+x).classList.toggle('active', x===t);
-        });
-        _aqTab = t;
-    }
+
 
     async function loadApprovalQueue() {
         const status = document.getElementById('aq-status-filter')?.value || 'pending';
-        const typeMap = { routing:'gspas_routing', gspas:'gspas_version', wes:'wes_version' };
+        const typeMap = { gspas:'gspas_version' };
         let total = 0;
         for (const [tab, et] of Object.entries(typeMap)) {
             const tbody = document.getElementById('aq-tbody-'+tab);
@@ -4498,7 +4878,10 @@ window.viewGspasDiff = async function(gspas_id, v) {
                 if (!items.length) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#475569;padding:20px">No ${status} items</td></tr>`; continue; }
                 const sc = {pending:'gspas-status-draft',approved:'gspas-status-active',rejected:'gspas-status-archived'};
                 tbody.innerHTML = items.map(it => `<tr>
-                    <td style="font-weight:700;color:#a5b4fc;font-size:12px">${it.label||it.entity_id}</td>
+                    <td style="font-weight:700;color:#a5b4fc;font-size:12px">
+                        ${it.label||it.entity_id}
+                        ${et === 'gspas_version' ? `<div style="margin-top:4px"><button class="md-action-btn" style="font-size:9px;padding:2px 6px" onclick="viewGspasComparisonModal('${it.entity_id}','${(it.label||"").replace(/'/g,"\\'")}')"><i class="fa-solid fa-code-compare"></i> Compare vs Active</button></div>` : ''}
+                    </td>
                     <td style="font-size:11px">${it.submitted_by||'—'}</td>
                     <td style="font-size:10px;color:#475569">${it.submitted_at ? new Date(it.submitted_at).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}) : '—'}</td>
                     <td style="font-size:10px;color:#64748b">${it.notes||'—'}</td>
@@ -4506,7 +4889,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
                     <td style="font-size:11px">${it.approver_id||'—'}</td>
                     <td style="font-size:11px;color:#64748b">${it.comments||'—'}</td>
                     <td style="display:flex;gap:4px">
-                        ${it.status==='pending' ? `<button class="md-action-btn" style="background:rgba(16,185,129,0.15);color:#6ee7b7;border-color:rgba(16,185,129,0.3)" onclick="openDecisionModal('${it._id}','approve','${(it.label||'').replace(/'/g,"\\'")}')">✓</button><button class="md-action-btn del" onclick="openDecisionModal('${it._id}','reject','${(it.label||'').replace(/'/g,"\\'")}')">✕</button>` : '—'}
+                        ${it.status==='pending' ? `<button class="md-action-btn" style="background:rgba(16,185,129,0.15);color:#6ee7b7;border-color:rgba(16,185,129,0.3)" title="Approve" onclick="openDecisionModal('${it._id}','approve','${(it.label||'').replace(/'/g,"\\'")}')"><i class="fa-solid fa-check"></i></button><button class="md-action-btn del" title="Reject" onclick="openDecisionModal('${it._id}','reject','${(it.label||'').replace(/'/g,"\\'")}')"><i class="fa-solid fa-xmark"></i></button>` : '—'}
                     </td>
                 </tr>`).join('');
             } catch(e) { tbody.innerHTML = `<tr><td colspan="8" style="color:#ef4444;padding:12px">${e.message}</td></tr>`; }
@@ -4521,18 +4904,56 @@ window.viewGspasDiff = async function(gspas_id, v) {
 
     function openDecisionModal(id, action, label) {
         _decCtx = {id, action};
-        document.getElementById('mdModalTitle').textContent = (action==='approve'?'✅ Approve: ':'❌ Reject: ')+label;
+        document.getElementById('mdModalTitle').textContent = (action==='approve'?' Approve: ':' Reject: ')+label;
         document.getElementById('mdModalBody').innerHTML = `
         <div class="md-form-group"><label>Comments</label>
-            <textarea id="dec-comments" rows="3" placeholder="Optional..." style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 14px;color:#e2e8f0;font-size:13px;font-family:inherit;resize:vertical"></textarea></div>
-        ${action==='approve' ? '<div class="md-form-group"><label>Effective Date (optional)</label><input id="dec-eff-date" type="date" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 14px;color:#e2e8f0;font-size:13px;font-family:inherit"></div>' : ''}
+            <textarea id="dec-comments" rows="3" placeholder="Optional..." class="md-form-group textarea" style="resize:vertical"></textarea></div>
+        ${action==='approve' ? '<div class="md-form-group"><label>Effective Date (optional)</label><input id="dec-eff-date" type="date" class="md-form-group input"></div>' : ''}
         <div style="padding:10px;background:${action==='approve'?'rgba(16,185,129,0.08)':'rgba(239,68,68,0.08)'};border-radius:8px;font-size:12px;color:${action==='approve'?'#6ee7b7':'#fca5a5'}">
-            ${action==='approve' ? '✅ Will activate and trigger auto-linking for GSPAS versions.' : '❌ Will reject and revert to Draft.'}</div>`;
+            ${action==='approve' ? ' Will activate and trigger auto-linking for GSPAS versions.' : ' Will reject and revert to Draft.'}</div>`;
         const btn = document.getElementById('mdModalSaveBtn');
-        btn.textContent = action==='approve' ? '✅ Confirm Approve' : '❌ Confirm Reject';
+        btn.textContent = action==='approve' ? ' Confirm Approve' : ' Confirm Reject';
         btn.style.background = action==='approve' ? 'linear-gradient(135deg,#10b981,#34d399)' : 'linear-gradient(135deg,#ef4444,#f87171)';
         btn.onclick = submitDecision;
         document.getElementById('mdModalOverlay').classList.add('open');
+    }
+
+    async function viewGspasComparisonModal(new_id, label) {
+        document.getElementById('mdModalTitle').textContent = ` Compare: ${label}`;
+        const body = document.getElementById('mdModalBody');
+        body.innerHTML = `<div style="padding:40px;text-align:center"><div class="spinner"></div><div style="margin-top:12px;color:#64748b">Fetching versions...</div></div>`;
+        document.getElementById('mdModalOverlay').classList.add('open');
+        
+        try {
+            const data = await api(`/erp/gspas/${new_id}/compare`);
+            const vN = data.v_new;
+            const vO = data.v_old;
+            
+            let h = `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-height:60vh;overflow-y:auto;padding-right:8px">
+                <!-- Column Old -->
+                <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:12px">
+                    <div style="font-weight:700;color:#64748b;margin-bottom:12px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">Current Active (V${vO?.meta?.version||'—'})</div>
+                    ${!vO?.meta ? `<div style="color:#475569;font-size:12px;padding:20px;text-align:center">No active version found.</div>` : `
+                        <table style="width:100%;border-collapse:collapse;font-size:11px;color:#94a3b8">
+                            <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.05)"><th style="text-align:left;padding:6px">No</th><th style="text-align:left;padding:6px">Element Text</th></tr></thead>
+                            <tbody>${vO.elements.map(e => `<tr style="border-bottom:1px solid rgba(255,255,255,0.02)"><td style="padding:6px;font-weight:700">${e.elem_no||e.element_number||'—'}</td><td style="padding:6px">${e.elem_text||e.element_text||'—'}</td></tr>`).join('')}</tbody>
+                        </table>
+                    `}
+                </div>
+                <!-- Column New -->
+                <div style="background:rgba(99,102,241,0.05);border:1px solid rgba(99,102,241,0.1);border-radius:12px;padding:12px">
+                    <div style="font-weight:700;color:#818cf8;margin-bottom:12px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">Proposed New (V${vN.meta.version})</div>
+                    <table style="width:100%;border-collapse:collapse;font-size:11px;color:#e2e8f0">
+                        <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><th style="text-align:left;padding:6px">No</th><th style="text-align:left;padding:6px">Element Text</th></tr></thead>
+                        <tbody>${vN.elements.map(e => `<tr style="border-bottom:1px solid rgba(255,255,255,0.05)"><td style="padding:6px;font-weight:700">${e.elem_no||e.element_number||'—'}</td><td style="padding:6px">${e.elem_text||e.element_text||'—'}</td></tr>`).join('')}</tbody>
+                    </table>
+                </div>
+            </div>`;
+            body.innerHTML = h;
+            // Repurpose Save button for approval if it was pending
+            // For simplicity, just close or keep the flow. User can close and then click 'Approve' in table.
+        } catch(e) { body.innerHTML = `<div style="color:#fca5a5;padding:20px">${e.message}</div>`; }
     }
 
     async function submitDecision() {
@@ -4541,12 +4962,12 @@ window.viewGspasDiff = async function(gspas_id, v) {
         const effDate  = document.getElementById('dec-eff-date')?.value  || null;
         try {
             await api(`/erp/approval-queue/${id}/${action}`, {method:'POST', body:JSON.stringify({comments, effective_date:effDate})});
-            showToast(`Item ${action}d ✅`, action==='approve'?'✅':'❌');
+            showToast(`Item ${action}d `, action==='approve'?'':'');
             closeMdModal();
             const btn = document.getElementById('mdModalSaveBtn');
             btn.textContent='Save'; btn.style.background=''; btn.onclick=saveMdRecord;
             state.loaded.approvals=false; loadApprovalQueue();
-        } catch(e) { showToast(e.message,'❌'); }
+        } catch(e) { showToast(e.message,''); }
     }
 
     async function loadOrphans() {
@@ -4560,22 +4981,22 @@ window.viewGspasDiff = async function(gspas_id, v) {
             const elems = data.elements_without_video||[];
             document.getElementById('orphan-cnt-elems').textContent = `(${elems.length})`;
             te.innerHTML = !elems.length
-                ? `<tr><td colspan="4" style="text-align:center;color:#6ee7b7;padding:20px">✅ All elements have video steps</td></tr>`
+                ? `<tr><td colspan="4" style="text-align:center;color:#6ee7b7;padding:20px"> All elements have video steps</td></tr>`
                 : elems.map(e=>`<tr><td><code style="color:#a5b4fc;font-size:11px">${e.gspas_number}</code></td><td><code style="color:#67e8f9;font-size:11px">${e.elem_no||'—'}</code></td><td style="font-size:11px">${e.elem_text||'—'}</td><td><span style="color:${effC[e.eff_status]||'#94a3b8'};font-weight:700;font-size:10px">● ${e.eff_status||'—'}</span></td></tr>`).join('');
             const steps = data.steps_without_element||[];
             document.getElementById('orphan-cnt-steps').textContent = `(${steps.length})`;
             ts.innerHTML = !steps.length
-                ? `<tr><td colspan="4" style="text-align:center;color:#6ee7b7;padding:20px">✅ All video steps have elements</td></tr>`
+                ? `<tr><td colspan="4" style="text-align:center;color:#6ee7b7;padding:20px"> All video steps have elements</td></tr>`
                 : steps.map(s=>`<tr><td><code style="color:#a5b4fc;font-size:11px">${s.gspas_number}</code></td><td><code style="color:#fcd34d;font-size:11px">${s.elem_no||'—'}</code></td><td style="font-size:11px">${s.step_title||'—'}</td><td style="font-size:10px;color:#64748b">${s.video_id?s.video_id.substring(0,8)+'…':'—'}</td></tr>`).join('');
         } catch(e) { [te,ts].forEach(t=>t.innerHTML=`<tr><td colspan="4" style="color:#ef4444;padding:12px">${e.message}</td></tr>`); }
     }
 
     async function viewGspasVersions(gspasId, gspasNo) {
-        showToast(`Loading history for ${gspasNo}…`,'🕐');
+        showToast(`Loading history for ${gspasNo}…`,'');
         try {
             const versions = await api(`/erp/gspas/${gspasId}/versions`);
             const sc = {draft:'gspas-status-draft',active:'gspas-status-active',archived:'gspas-status-archived',pending_approval:'gspas-status-pending_approval'};
-            let html = `<div style="padding:20px"><div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:16px">🕐 Version History: ${gspasNo}</div>
+            let html = `<div style="padding:20px"><div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:16px"> Version History: ${gspasNo}</div>
             <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Ver</th><th>Status</th><th>Rev</th><th>Elements</th><th>Imported</th><th>Approved By</th><th>Actions</th></tr></thead><tbody>`;
             versions.forEach(v => {
                 html += `<tr><td style="font-weight:700;color:#a5b4fc">v${v.version||1}</td>
@@ -4584,25 +5005,25 @@ window.viewGspasDiff = async function(gspas_id, v) {
                     <td style="font-size:10px;color:#475569">${v.created_at?new Date(v.created_at).toLocaleDateString('en-GB'):'—'}</td>
                     <td style="font-size:11px">${v.approved_by||'—'}</td>
                     <td style="display:flex;gap:4px">
-                        ${v.status==='draft'?`<button class="md-action-btn" onclick="submitGspasVersionForApproval('${v._id}','${gspasNo}')">📋 Submit</button>`:''}
-                        <button class="md-action-btn" onclick="viewGspasStructure('${v._id}','${gspasNo} v${v.version||1}')">👁 View</button>
-              <button class="md-action-btn" onclick="viewGspasDiff('${gspasId}', ${v.version||1})">↹ Diff</button>
+                        ${v.status==='draft'?`<button class="md-action-btn" onclick="submitGspasVersionForApproval('${v._id}','${gspasNo}')"><i class="fa-solid fa-paper-plane"></i> Submit</button>`:''}
+                        <button class="md-action-btn" onclick="viewGspasStructure('${v._id}','${gspasNo} v${v.version||1}')"><i class="fa-solid fa-eye"></i> View</button>
+                        <button class="md-action-btn" onclick="viewGspasDiff('${gspasId}', ${v.version||1})"><i class="fa-solid fa-code-compare"></i> Diff</button>
                     </td></tr>`;
             });
             html += `</tbody></table></div></div>`;
-            document.getElementById('wesViewerTitle').textContent = '🕐 History: '+gspasNo;
+            document.getElementById('wesViewerTitle').textContent = ' History: '+gspasNo;
             document.getElementById('wesViewerBody').innerHTML = html;
             document.getElementById('wesViewerOverlay').classList.add('open');
-        } catch(e) { showToast(e.message,'❌'); }
+        } catch(e) { showToast(e.message,''); }
     }
 
     async function submitGspasVersionForApproval(gspasId, gspasNo) {
         if (!confirm(`Submit ${gspasNo} for approval?`)) return;
         try {
             const r = await api(`/erp/gspas/${gspasId}/submit-version`);
-            showToast(r.message,'📋');
+            showToast(r.message,'');
             state.loaded.approvals=false;
-        } catch(e) { showToast(e.message,'❌'); }
+        } catch(e) { showToast(e.message,''); }
     }
 
     // Startup: show pending count badge
@@ -4637,18 +5058,18 @@ window.viewGspasDiff = async function(gspas_id, v) {
           </div>
           <div style="display:flex;gap:10px;align-items:center">
             <span id="geBadge" style="font-size:11px;padding:3px 10px;border-radius:6px;font-weight:700;background:rgba(99,102,241,0.15);color:#a5b4fc">Draft v1</span>
-            <button class="md-add-btn" id="geSubmitBtn" onclick="submitGspasForApproval()" style="background:linear-gradient(135deg,#10b981,#34d399)">📋 Submit for Approval</button>
-            <button class="md-add-btn" id="geSaveBtn" onclick="saveGspasEdits()">💾 Save</button>
-            <button onclick="closeGspasEditor()" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-family:inherit">✕ Close</button>
+            <button class="md-add-btn" id="geSubmitBtn" onclick="submitGspasForApproval()" style="background:linear-gradient(135deg,#10b981,#34d399)"> Submit for Approval</button>
+            <button class="md-add-btn" id="geSaveBtn" onclick="saveGspasEdits()"> Save</button>
+            <button onclick="closeGspasEditor()" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-family:inherit"> Close</button>
           </div>
         </div>
         <!-- Tabs -->
         <div style="display:flex;gap:0;border-bottom:1px solid rgba(255,255,255,0.08)">
-          <button class="md-tab active" id="getab-elements" onclick="switchGeTab('elements')" style="border-radius:0">📋 Elements</button>
-          <button class="md-tab" id="getab-tools"    onclick="switchGeTab('tools')"    style="border-radius:0">🔧 Tools</button>
-          <button class="md-tab" id="getab-parts"    onclick="switchGeTab('parts')"    style="border-radius:0">⚙️ Parts</button>
-          <button class="md-tab" id="getab-fmea"     onclick="switchGeTab('fmea')"     style="border-radius:0">⚠️ FMEA</button>
-          <button class="md-tab" id="getab-cp"       onclick="switchGeTab('cp')"       style="border-radius:0">📊 Control Plan</button>
+          <button class="md-tab active" id="getab-elements" onclick="switchGeTab('elements')" style="border-radius:0"> Elements</button>
+          <button class="md-tab" id="getab-tools"    onclick="switchGeTab('tools')"    style="border-radius:0"> Tools</button>
+          <button class="md-tab" id="getab-parts"    onclick="switchGeTab('parts')"    style="border-radius:0"> Parts</button>
+          <button class="md-tab" id="getab-fmea"     onclick="switchGeTab('fmea')"     style="border-radius:0"> FMEA</button>
+          <button class="md-tab" id="getab-cp"       onclick="switchGeTab('cp')"       style="border-radius:0"> Control Plan</button>
         </div>
         <!-- Tab content -->
         <div style="padding:20px">
@@ -4659,8 +5080,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
             </div>
             <div class="md-table-wrap">
               <table class="md-table">
-                <thead><tr><th>#</th><th>Elem No</th><th>Element Text</th><th>Eff Status</th><th>Tools</th><th>Parts</th><th>Del</th></tr></thead>
-                <tbody id="ge-elements-tbody"><tr><td colspan="7" class="md-loading"><div class="spinner"></div></td></tr></tbody>
+                <thead><tr><th style="width:30px">#</th><th style="width:80px">Elem No</th><th>Element Text</th><th style="width:110px">Eff Status</th><th>Tools</th><th>Parts</th><th style="width:80px">FMEA</th><th style="width:40px">DEL</th></tr></thead>
+                <tbody id="ge-elements-tbody"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
               </table>
             </div>
           </div>
@@ -4747,7 +5168,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
             renderGeParts(_geData.parts||[]);
             renderGeFmea(_geData.fmea||[]);
             renderGeCp(_geData.control_plan||[]);
-        } catch(e) { showToast('Failed to load GSPAS: '+e.message,'❌'); }
+        } catch(e) { showToast('Failed to load GSPAS: '+e.message,''); }
     }
 
     const effColors = { green:'#6ee7b7', yellow:'#fcd34d', red:'#fca5a5', unknown:'#94a3b8' };
@@ -4755,20 +5176,71 @@ window.viewGspasDiff = async function(gspas_id, v) {
     function renderGeElements(elements) {
         const tbody = document.getElementById('ge-elements-tbody');
         if (!elements.length) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#475569;padding:20px">No elements</td></tr>`; return; }
-        tbody.innerHTML = elements.map((e,i) => `<tr id="ge-elem-row-${i}">
-            <td style="color:#64748b;font-size:10px">${e.sort_no||i+1}</td>
-            <td><input value="${e.elem_no||''}" id="ge-en-${i}" style="width:70px;background:transparent;border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:3px 6px;color:#e2e8f0;font-size:11px;font-family:inherit"></td>
-            <td><textarea id="ge-et-${i}" rows="2" style="width:100%;min-width:260px;background:transparent;border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:4px 6px;color:#e2e8f0;font-size:11px;font-family:inherit;resize:vertical">${e.elem_text||''}</textarea></td>
-            <td><select id="ge-eff-${i}" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:3px 6px;color:${effColors[e.eff_status]||'#e2e8f0'};font-size:11px;font-family:inherit">
-                <option value="green"  ${e.eff_status==='green'  ?'selected':''}>● Green</option>
-                <option value="yellow" ${e.eff_status==='yellow' ?'selected':''}>● Yellow</option>
-                <option value="red"    ${e.eff_status==='red'    ?'selected':''}>● Red</option>
-                <option value="unknown"${e.eff_status==='unknown'?'selected':''}>● Unknown</option>
-            </select></td>
-            <td style="color:#64748b;font-size:10px">${e.tools_count||0}</td>
-            <td style="color:#64748b;font-size:10px">${e.parts_count||0}</td>
-            <td><button class="md-action-btn del" onclick="deleteGeElement(${i})" style="padding:2px 8px;font-size:10px">✕</button></td>
-        </tr>`).join('');
+        tbody.innerHTML = elements.map((e,i) => {
+            const toolList = (e.tools||[]).map(t => `<div class="ge-item-chip" title="${t.tool_number||'No Num'}">${t.tool_name||'Unnamed'} <span onclick="removeGeSubItem(${i}, 'tools', '${t.tool_name}')"></span></div>`).join('');
+            const partList = (e.parts||[]).map(p => `<div class="ge-item-chip" title="${p.part_number||'No Num'}">${p.part_name||'Unnamed'} <span onclick="removeGeSubItem(${i}, 'parts', '${p.part_name}')"></span></div>`).join('');
+
+            return `<tr id="ge-elem-row-${i}" style="border-bottom:1px solid rgba(255,255,255,0.03)">
+                <td style="padding:14px;color:#475569;font-weight:800;font-size:14px">${e.sort_no||i+1}</td>
+                <td><input value="${e.elem_no||''}" id="ge-en-${i}" style="width:70px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);padding:10px;border-radius:6px;color:#a5b4fc;text-align:center;font-weight:800;font-size:14px"></td>
+                <td style="width:40%"><textarea id="ge-et-${i}" rows="2" style="width:100%;min-width:320px;height:54px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.05);padding:12px;border-radius:8px;color:#e2e8f0;font-size:15px;font-family:inherit;line-height:1.4">${e.elem_text||''}</textarea></td>
+                <td><select id="ge-eff-${i}" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);color:#e2e8f0;padding:10px 14px;border-radius:8px;font-size:14px">
+                    <option value="green"  ${e.eff_status==='green'  ?'selected':''}>● Green</option>
+                    <option value="yellow" ${e.eff_status==='yellow' ?'selected':''}>● Yellow</option>
+                    <option value="red"    ${e.eff_status==='red'    ?'selected':''}>● Red</option>
+                    <option value="unknown"${e.eff_status==='unknown'?'selected':''}>● User</option>
+                </select></td>
+                <td>
+                    <div style="max-width:260px;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.25);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04)" id="ge-tools-area-${i}">
+                        ${toolList}
+                        <input type="text" placeholder="+ Tool" onkeydown="handleGeAdd(event, ${i}, 'tools')" style="width:100%;background:transparent;border:none;color:#94a3b8;font-size:13px;padding:8px;outline:none">
+                    </div>
+                </td>
+                <td>
+                    <div style="max-width:220px;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.25);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04)" id="ge-parts-area-${i}">
+                        ${partList}
+                        <input type="text" placeholder="+ Part" onkeydown="handleGeAdd(event, ${i}, 'parts')" style="width:100%;background:transparent;border:none;color:#94a3b8;font-size:13px;padding:8px;outline:none">
+                    </div>
+                </td>
+                <td><button class="md-action-btn" onclick="openGeFmea(${i})" style="padding:10px 16px;font-size:14px;background:rgba(245,158,11,0.1);color:#fcd34d;border-color:rgba(245,158,11,0.2)"><i class="fa-solid fa-triangle-exclamation"></i> FMEA</button></td>
+                <td><button class="md-action-btn del" onclick="deleteGeElement(${i})" style="padding:10px;font-size:16px"><i class="fa-solid fa-trash-can"></i></button></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function syncGeDomToData() {
+        if (!_geData || !_geData.elements) return;
+        _geData.elements.forEach((e,i) => {
+            const en = document.getElementById('ge-en-'+i);
+            const et = document.getElementById('ge-et-'+i);
+            const ef = document.getElementById('ge-eff-'+i);
+            if (en) e.elem_no = en.value;
+            if (et) e.elem_text = et.value;
+            if (ef) e.eff_status = ef.value;
+        });
+    }
+
+    function removeGeSubItem(elemIdx, type, name) {
+        if (!_geData || !_geData.elements[elemIdx]) return;
+        syncGeDomToData();
+        _geData.elements[elemIdx][type] = (_geData.elements[elemIdx][type] || []).filter(item => (item.tool_name||item.part_name) !== name);
+        renderGeElements(_geData.elements);
+    }
+
+    function handleGeAdd(e, elemIdx, type) {
+        if (e.key === 'Enter') {
+            const val = e.target.value.trim();
+            if (!val) return;
+            syncGeDomToData();
+            if (!_geData.elements[elemIdx][type]) _geData.elements[elemIdx][type] = [];
+            if (type === 'tools') {
+               _geData.elements[elemIdx].tools.push({ tool_name: val, tool_number: 'NEW', tool_seq: 1, tool_qty: 1 });
+            } else {
+               _geData.elements[elemIdx].parts.push({ part_name: val, part_number: 'NEW', part_qty: 1 });
+            }
+            e.target.value = '';
+            renderGeElements(_geData.elements);
+        }
     }
 
     function renderGeTools(tools) {
@@ -4845,7 +5317,12 @@ window.viewGspasDiff = async function(gspas_id, v) {
             elem_text: document.getElementById('ge-et-'+i)?.value || e.elem_text,
             eff_status:document.getElementById('ge-eff-'+i)?.value|| e.eff_status,
         }));
-        return { ...(_geData.gspas||{}), elements };
+        return { 
+            ...(_geData.gspas||{}), 
+            elements,
+            fmea: _geData.fmea || [],
+            control_plan: _geData.control_plan || []
+        };
     }
 
     async function saveGspasEdits() {
@@ -4854,11 +5331,18 @@ window.viewGspasDiff = async function(gspas_id, v) {
         const btn = document.getElementById('geSaveBtn');
         btn.textContent = 'Saving…'; btn.disabled = true;
         try {
-            await api(`/erp/gspas/${_geId}/structure`, { method:'PUT', body:JSON.stringify({ elements: edits.elements }) });
-            showToast('GSPAS saved ✅','✅');
-            state.loaded.gspas = false; loadGspas();
-        } catch(e) { showToast(e.message,'❌'); }
-        finally { btn.textContent='💾 Save'; btn.disabled=false; }
+            await api(`/erp/gspas/${_geId}/structure`, { 
+                method:'PUT', 
+                body:JSON.stringify({ 
+                    elements: edits.elements,
+                    fmea: edits.fmea,
+                    control_plan: edits.control_plan
+                }) 
+            });
+            showToast('GSPAS saved ','');
+            state.loaded.gspas = false; loadGspasList();
+        } catch(e) { showToast(e.message,''); }
+        finally { btn.textContent=' Save'; btn.disabled=false; }
     }
 
     async function submitGspasForApproval() {
@@ -4866,11 +5350,11 @@ window.viewGspasDiff = async function(gspas_id, v) {
         if (!confirm('Submit this GSPAS version for approval?')) return;
         try {
             const r = await api(`/erp/gspas/${_geId}/submit-version`);
-            showToast(r.message,'📋');
+            showToast(r.message,'');
             closeGspasEditor();
-            state.loaded.gspas=false; loadGspas();
+            state.loaded.gspas=false; loadGspasList();
             state.loaded.approvals=false;
-        } catch(e) { showToast(e.message,'❌'); }
+        } catch(e) { showToast(e.message,''); }
     }
 
     // Gap 5 — Toggle nested element list in Process Tree
@@ -4901,6 +5385,367 @@ window.viewGspasDiff = async function(gspas_id, v) {
 };
 </script>
 
-</body>
+    <!-- ================================================================
+     FMEA editor Overlay (Element-specific)
+================================================================ -->
+    <div id="geFmeaOverlay" style="display:none;position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);overflow-y:auto">
+      <div style="max-width:1300px;margin:50px auto;background:#121d2d;border:1px solid rgba(99,102,241,0.25);border-radius:20px;box-shadow:0 0 100px rgba(0,0,0,0.8);overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 32px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(245,158,11,0.1)">
+             <div>
+                <div style="font-size:13px;color:#fcd34d;text-transform:uppercase;letter-spacing:1px;font-weight:700">RISK ANALYSIS & CONTROL</div>
+                <div id="gfTitle" style="font-size:22px;font-weight:800;color:#e2e8f0;margin-top:4px">—</div>
+             </div>
+             <div style="display:flex;gap:16px">
+                <button class="md-add-btn" onclick="addGeFmeaPoint()" style="background:rgba(99,102,241,0.15);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);padding:10px 20px;font-size:14px">+ Add FMEA Point</button>
+                <button class="md-add-btn" onclick="saveGeFmeaOverlay()" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:10px 24px;font-size:14px"> Done & Sync</button>
+                <button onclick="document.getElementById('geFmeaOverlay').style.display='none'" style="background:none;border:none;color:#64748b;font-size:32px;cursor:pointer;padding:0 8px"><i class="fa-solid fa-xmark"></i></button>
+             </div>
+        </div>
+        <div style="padding:32px; min-height:500px">
+             <div id="gfContainer">
+                 <!-- FMEA Blocks load here -->
+             </div>
+        </div>
+      </div>
+    </div>
+
+<script>
+    let _geFmeaIdx = null; 
+    let _geLocalFmea = [];
+    let _geLocalCp = [];
+
+    window.openGeFmea = function(idx) {
+        if (!_geData) return;
+        _geFmeaIdx = idx;
+        const e = _geData.elements[idx];
+        const g = _geData.gspas || {};
+        
+        document.getElementById('gfTitle').textContent = `FMEA / CP for [${e.elem_no}] — ${(e.elem_text||'').substring(0,40)}...`;
+        document.getElementById('geFmeaOverlay').style.display = 'block';
+        
+        // Deep clone current state to local to prevent mutation before save
+        _geLocalFmea = JSON.parse(JSON.stringify((_geData.fmea || []).filter(f => f.elem_no === e.elem_no)));
+        _geLocalCp   = JSON.parse(JSON.stringify((_geData.control_plan || []).filter(c => c.elem_no === e.elem_no)));
+        
+        renderGeFmeaOverlay();
+    };
+
+    function renderGeFmeaOverlay() {
+        const container = document.getElementById('gfContainer');
+        if (!_geLocalFmea.length) {
+            container.innerHTML = `<div style="padding:100px;text-align:center;color:#475569"><div style="font-size:56px;margin-bottom:20px;opacity:0.6"><i class="fa-solid fa-shield-virus"></i></div><div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:8px">No Risk Points Defined</div>Click [+ Add FMEA Point] to define potential failure modes for this step.</div>`;
+            return;
+        }
+
+        container.innerHTML = _geLocalFmea.map((f, fi) => `
+        <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.04);border-radius:12px;margin-bottom:24px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.2)">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:24px">
+                <div style="flex:0 0 180px">
+                    <label style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px">FMEA ID</label>
+                    <input value="${f.fmea_id||''}" id="gf-id-${fi}" style="width:100%;background:rgba(16,185,129,0.03);border:1px solid rgba(16,185,129,0.2);border-radius:6px;padding:12px;color:#6ee7b7;font-weight:800;font-size:13px" readonly>
+                </div>
+                <div style="flex:1">
+                    <label style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px">Potential Failure Mode</label>
+                    <input value="${f.failure_mode||''}" id="gf-m-${fi}" placeholder="Describe failure mode..." style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#e2e8f0;font-size:15px;font-family:inherit">
+                </div>
+                <div style="display:flex;gap:16px">
+                    <div style="flex:0 0 70px">
+                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">SEV</label>
+                         <input type="number" value="${f.severity||5}" id="gf-s-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+                    </div>
+                    <div style="flex:0 0 70px">
+                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">OCC</label>
+                         <input type="number" value="${f.occurrence||5}" id="gf-o-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+                    </div>
+                    <div style="flex:0 0 70px">
+                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">DET</label>
+                         <input type="number" value="${f.detection||5}" id="gf-d-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+                    </div>
+                </div>
+                <button class="md-action-btn del" onclick="removeGeFmeaPoint(${fi})" style="margin-top:28px;padding:10px;aspect-ratio:1;font-size:16px"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+            
+            <div style="margin-left:48px;padding:24px;background:rgba(99,102,241,0.06);border-radius:12px;border:1px solid rgba(99,102,241,0.15)">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+                     <div style="font-size:14px;font-weight:800;color:#a5b4fc"><i class="fa-solid fa-list-check" style="margin-right:10px"></i> Control Points for this FMEA</div>
+                     <button class="md-add-btn" onclick="addGeCpPoint(${fi})" style="padding:8px 18px;font-size:13px;background:rgba(16,185,129,0.15);color:#34d399;border-color:rgba(16,185,129,0.3)">+ Add Control Requirement</button>
+                </div>
+                <div id="gf-cp-list-${fi}">
+                     ${_geLocalCp.filter(c => (c.fmea_id === f.fmea_id)).map((c, ci) => `
+                        <div style="display:flex;gap:24px;margin-bottom:16px;background:rgba(0,0,0,0.3);padding:18px;border-radius:10px;border:1px solid rgba(255,255,255,0.05);align-items:center">
+                             <div style="flex:1">
+                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Characteristic / Spec</label>
+                                 <input value="${c.characteristic||''}" placeholder="e.g. 50Nm +/- 5" class="gf-cp-char-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#e2e8f0;font-size:14px;padding:6px 0">
+                             </div>
+                             <div style="flex:1">
+                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Method / Tool</label>
+                                 <input value="${c.control_method||''}" placeholder="e.g. Digital Transducer" class="gf-cp-meth-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#67e8f9;font-size:14px;padding:6px 0">
+                             </div>
+                             <div style="flex:0 0 160px">
+                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Frequency</label>
+                                 <input value="${c.frequency||''}" placeholder="e.g. 1/Shift" class="gf-cp-freq-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#fcd34d;font-size:14px;padding:6px 0">
+                             </div>
+                             <button style="background:none;border:none;color:#ef4444;opacity:0.6;cursor:pointer;padding:0 12px;font-size:18px" onclick="removeGeCpPoint(${fi}, ${ci})"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                     `).join('')}
+                </div>
+            </div>
+        </div>`).join('');
+    }
+
+    window.addGeFmeaPoint = function() {
+        if (!_geData) return;
+        const e = _geData.elements[_geFmeaIdx];
+        const gno = _geData.gspas?.gspas_number || 'DOC';
+        const fid = `${gno}-E${e.elem_no}-FM${(_geLocalFmea.length + 1).toString().padStart(2, '0')}`;
+        
+        _geLocalFmea.push({ 
+            fmea_id: fid, 
+            elem_no: e.elem_no, 
+            process_function: e.elem_text.substring(0, 100),
+            failure_mode: '',
+            effects: [], 
+            severity: 5, occurrence: 5, detection: 5, rpn: 125
+        });
+        renderGeFmeaOverlay();
+    };
+
+    window.addGeCpPoint = function(fi) {
+        syncGeLocalStateValues(); 
+        const f = _geLocalFmea[fi];
+        const e = _geData.elements[_geFmeaIdx];
+        _geLocalCp.push({ 
+            elem_no: e.elem_no, 
+            fmea_id: f.fmea_id, 
+            operation_description: (e.elem_text||'').substring(0,50),
+            characteristic: '', 
+            control_method: '', 
+            frequency: '1/Shift', 
+            reaction_plan: 'Contact Supervisor' 
+        });
+        renderGeFmeaOverlay();
+    };
+
+    function syncGeLocalStateValues() {
+        _geLocalFmea.forEach((f, fi) => {
+            const m = document.getElementById(`gf-m-${fi}`);
+            const s = document.getElementById(`gf-s-${fi}`);
+            const o = document.getElementById(`gf-o-${fi}`);
+            const d = document.getElementById(`gf-d-${fi}`);
+            if (m) f.failure_mode = m.value;
+            if (s) f.severity = parseInt(s.value);
+            if (o) f.occurrence = parseInt(o.value);
+            if (d) f.detection = parseInt(d.value);
+            f.rpn = (f.severity||5) * (f.occurrence||5) * (f.detection||5);
+
+            const chars = document.querySelectorAll(`.gf-cp-char-${fi}`);
+            const meths = document.querySelectorAll(`.gf-cp-meth-${fi}`);
+            const freqs = document.querySelectorAll(`.gf-cp-freq-${fi}`);
+            
+            const cpOfFmea = _geLocalCp.filter(c => c.fmea_id === f.fmea_id);
+            cpOfFmea.forEach((c, ci) => {
+                if (chars[ci]) c.characteristic = chars[ci].value;
+                if (meths[ci]) c.control_method = meths[ci].value;
+                if (freqs[ci]) c.frequency = freqs[ci].value;
+            });
+        });
+    }
+
+    window.removeGeFmeaPoint = function(fi) {
+        if(!confirm('Delete this failure mode and all its control plans?')) return;
+        const f = _geLocalFmea[fi];
+        _geLocalCp = _geLocalCp.filter(c => c.fmea_id !== f.fmea_id);
+        _geLocalFmea.splice(fi, 1);
+        renderGeFmeaOverlay();
+    };
+
+    window.removeGeCpPoint = function(fi, ci) {
+        syncGeLocalStateValues(); 
+        const f = _geLocalFmea[fi];
+        const cpOfFmea = _geLocalCp.filter(c => c.fmea_id === f.fmea_id);
+        const target = cpOfFmea[ci];
+        _geLocalCp = _geLocalCp.filter(c => c !== target);
+        renderGeFmeaOverlay();
+    };
+
+    window.saveGeFmeaOverlay = function() {
+        if (!_geData) return;
+        const e = _geData.elements[_geFmeaIdx];
+        syncGeLocalStateValues();
+
+        _geData.fmea = (_geData.fmea || []).filter(f => f.elem_no !== e.elem_no).concat(_geLocalFmea);
+        _geData.control_plan = (_geData.control_plan || []).filter(c => c.elem_no !== e.elem_no).concat(_geLocalCp);
+
+        document.getElementById('geFmeaOverlay').style.display = 'none';
+        renderGeFmea(_geData.fmea);
+        renderGeCp(_geData.control_plan);
+        if (typeof showToast === 'function') showToast(`Risk data updated for step ${e.elem_no}`, '✅');
+    };
+</script>
+
+    <!-- ================================================================
+     PARTIAL ASSIGNMENT OVERLAY
+================================================================ -->
+    <div class="wes-viewer-overlay" id="pwOverlay">
+        <div class="wes-viewer-modal" style="max-width:1100px; margin-top: 40px">
+            <div class="wes-viewer-header">
+                <div class="wes-viewer-title" id="pwTitle"> Partial Assignment</div>
+                <div class="detail-close" onclick="closePwOverlay()"></div>
+            </div>
+            <div id="pwBody" style="background: rgba(0,0,0,0.2); min-height: 400px"></div>
+        </div>
+    </div>
+
+<style>
+.pw-item:hover { background: rgba(192,132,252,0.08) !important; border-color: rgba(192,132,252,0.2) !important; }
+.pw-item input[type="checkbox"]:checked + div { opacity: 0.5; }
+</style>
+
+    <script>
+    /* ========================================================
+       PARTIAL ASSIGNMENT WIZARD (JS LOGIC)
+    ======================================================== */
+    let _pwGspasId = null, _pwGspasNo = null;
+    let _pwElements = []; 
+    let _pwProposed = {}; 
+
+    window.openPartialAssignWizard = async function(id, no) {
+        _pwGspasId = id; _pwGspasNo = no; _pwProposed = {};
+        const overlay = document.getElementById('pwOverlay');
+        const body = document.getElementById('pwBody');
+        overlay.classList.add('open');
+        document.getElementById('pwTitle').textContent = ` Partial Assignment: ${no}`;
+        body.innerHTML = `<div style="padding:60px;text-align:center"><div class="spinner"></div></div>`;
+        try {
+            _pwElements = await api(`/erp/gspas/${id}/element-assignments`);
+            renderPwSelection();
+        } catch(e) { body.innerHTML = `<div style="padding:40px;color:#fca5a5">${e.message}</div>`; }
+    };
+
+    function renderPwSelection() {
+        const body = document.getElementById('pwBody');
+        const remaining = _pwElements.filter(e => !_pwProposed[e.element_id]);
+        let html = `
+        <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:24px;height:70vh">
+            <div style="display:flex;flex-direction:column;background:rgba(255,255,255,0.02);border-radius:12px;overflow:hidden">
+                <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between">
+                    <div>
+                        <div style="font-weight:700;font-size:14px;color:#e2e8f0">Remaining Elements (${remaining.length})</div>
+                        <div style="font-size:11px;color:#64748b">Select to assign</div>
+                    </div>
+                    ${remaining.length ? `<button class="md-add-btn" onclick="openPwTargetPicker()" style="font-size:12px;padding:6px 12px">Assign Selected →</button>` : ''}
+                </div>
+                <div style="flex:1;overflow-y:auto;padding:12px">
+                    ${remaining.length === 0 ? `<div style="padding:40px;text-align:center;color:#6ee7b7">All elements reassigned!</div>` : 
+                        remaining.map(e => `
+                        <label class="pw-item" style="display:flex;gap:12px;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);margin-bottom:6px;cursor:pointer;background:rgba(255,255,255,0.01)">
+                            <input type="checkbox" class="pw-elem-check" value="${e.element_id}" style="width:16px;height:16px;accent-color:#c084fc">
+                            <div style="flex:1">
+                                <div style="display:flex;justify-content:space-between"><span style="font-weight:700;color:#a5b4fc;font-size:12px">${e.elem_no}</span><span style="font-size:10px;color:#64748b">${e.current_placement ? e.current_placement.station_code : 'Unassigned'}</span></div>
+                                <div style="font-size:11px;color:#94a3b8;margin-top:2px">${e.elem_text||'—'}</div>
+                            </div>
+                        </label>`).join('')
+                    }
+                </div>
+            </div>
+            <div style="display:flex;flex-direction:column;background:rgba(192,132,252,0.03);border-radius:12px;overflow:hidden;border:1px solid rgba(192,132,252,0.1)">
+                <div style="padding:16px;border-bottom:1px solid rgba(192,132,252,0.1);display:flex;justify-content:space-between;align-items:center">
+                    <div style="font-weight:700;color:#c084fc;font-size:14px">Proposed New Layout</div>
+                    ${Object.keys(_pwProposed).length ? `<button class="md-add-btn" style="background:#10b981;font-size:12px" onclick="previewPwChanges()"> Review & Save</button>` : ''}
+                </div>
+                <div style="flex:1;overflow-y:auto;padding:12px">
+                    ${Object.keys(_pwProposed).length === 0 ? `<div style="padding:40px;text-align:center;color:#64748b;font-size:12px">No changes yet.</div>` : ''}
+                    ${Object.entries(groupByProposed()).map(([sk, its]) => `
+                        <div style="margin-bottom:16px">
+                            <div style="font-size:11px;background:rgba(192,132,252,0.15);padding:6px 10px;border-radius:6px;display:flex;justify-content:space-between;color:#e2e8f0;font-weight:700">
+                                <span> Station: ${its[0].station_code}</span><button onclick="undoPwAssignment('${sk}')" style="background:transparent;border:none;color:#fca5a5;font-size:10px;cursor:pointer">Undo</button>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${its.map(it => `<span style="font-size:9px;background:rgba(255,255,255,0.05);padding:2px 6px;border-radius:4px;color:#94a3b8">${it.elem_no}</span>`).join('')}</div>
+                        </div>`).join('')}
+                </div>
+            </div>
+        </div>`;
+        body.innerHTML = html;
+    }
+
+    function groupByProposed() {
+        const groups = {};
+        Object.entries(_pwProposed).forEach(([eid, p]) => {
+            const key = p.station_id;
+            if(!groups[key]) groups[key] = [];
+            const el = _pwElements.find(e => e.element_id === eid);
+            groups[key].push({ ...p, elem_no: el?.elem_no });
+        });
+        return groups;
+    }
+
+    window.undoPwAssignment = function(sk) {
+        Object.keys(_pwProposed).forEach(eid => { if(_pwProposed[eid].station_id === sk) delete _pwProposed[eid]; });
+        renderPwSelection();
+    };
+
+    window.openPwTargetPicker = async function() {
+        const checked = Array.from(document.querySelectorAll('.pw-elem-check:checked')).map(i => i.value);
+        if(!checked.length) { showToast('Select elements first',''); return; }
+        document.getElementById('mdModalTitle').textContent = `Target Station for ${checked.length} elements`;
+        const body = document.getElementById('mdModalBody');
+        body.innerHTML = `<div style="padding:40px;text-align:center"><div class="spinner"></div></div>`;
+        document.getElementById('mdModalOverlay').classList.add('open');
+        document.getElementById('mdModalSaveBtn').style.display = 'block';
+        document.getElementById('mdModalSaveBtn').textContent = 'Confirm Assignment';
+        try {
+            const lines = await api('/erp/lines');
+            body.innerHTML = `
+            <div class="md-form-group"><label>Line</label><select id="pw-line-sel" class="md-select"><option value="">— select —</option>${lines.map(l => `<option value="${l.line_code}">${l.name}</option>`).join('')}</select></div>
+            <div class="md-form-group"><label>Station</label><select id="pw-station-sel" class="md-select"></select></div>
+            <div class="md-form-group"><label>Operator (Optional)</label><select id="pw-op-sel" class="md-select"></select></div>`;
+            const lsel = document.getElementById('pw-line-sel'), ssel = document.getElementById('pw-station-sel'), osel = document.getElementById('pw-op-sel');
+            lsel.onchange = async (e) => {
+                const stns = await api('/erp/stations?line_code=' + e.target.value);
+                ssel.innerHTML = '<option value="">— select station —</option>' + stns.map(s => `<option value="${s._id}">${s.station_code}</option>`).join('');
+            };
+            ssel.onchange = async (e) => {
+                const ops = await api(`/erp/stations/${e.target.value}/operators`);
+                osel.innerHTML = '<option value="">— Default —</option>' + (ops||[]).map(o => `<option value="${o.id}">${o.qps_id}</option>`).join('');
+            };
+            document.getElementById('mdModalSaveBtn').onclick = () => {
+                const sid = ssel.value, sn = ssel.options[ssel.selectedIndex].text, oid = osel.value;
+                if(!sid) return showToast('Select station','');
+                checked.forEach(eid => _pwProposed[eid] = { station_id: sid, station_code: sn, operator_id: oid });
+                closeMdModal(); renderPwSelection();
+            };
+        } catch(e) { body.innerHTML = `Error: ${e.message}`; }
+    };
+
+    window.previewPwChanges = async function() {
+        const body = document.getElementById('pwBody');
+        body.innerHTML = `<div style="padding:60px;text-align:center"><div class="spinner"></div><div style="margin-top:16px;color:#64748b">Calculating Diff...</div></div>`;
+        try {
+            const assignments = Object.entries(_pwProposed).map(([eid, p]) => ({ element_id: eid, station_id: p.station_id, operator_id: p.operator_id }));
+            const diff = await api(`/erp/gspas/${_pwGspasId}/assignment-preview`, { method: 'POST', body: JSON.stringify({ assignments }) });
+            let tbody = diff.map(d => `<tr><td style="font-weight:700;color:#a5b4fc">${d.elem_no}</td><td style="font-size:11px;color:#64748b">${d.old_station}</td><td style="color:#67e8f9;font-weight:700"> ${d.new_station}</td></tr>`).join('');
+            body.innerHTML = `<div style="padding:20px;max-height:65vh;overflow-y:auto">
+                <div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:16px"> Review Assignment Changes</div>
+                <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Element</th><th>Previous</th><th>Target</th></tr></thead><tbody>${tbody}</tbody></table></div>
+                <div style="margin-top:24px;display:flex;justify-content:flex-end;gap:12px;padding:16px;background:rgba(16,185,129,0.05);border-radius:12px;border:1px solid rgba(16,185,129,0.1)">
+                    <button class="md-action-btn" style="background:#475569" onclick="renderPwSelection()">⬅ Back</button>
+                    <button class="md-add-btn" style="background:linear-gradient(135deg,#10b981,#34d399);padding:10px 24px" onclick="saveBulkAssignments()"> Save Assignments</button>
+                </div></div>`;
+        } catch(e) { body.innerHTML = `<div style="padding:40px;color:#fca5a5">Error: ${e.message}</div>`; }
+    };
+
+    window.saveBulkAssignments = async function() {
+        const assignments = Object.entries(_pwProposed).map(([eid, p]) => ({ element_id: eid, station_id: p.station_id, operator_id: p.operator_id }));
+        try {
+            await api(`/erp/gspas/${_pwGspasId}/bulk-assign-elements`, { method: 'POST', body: JSON.stringify({ assignments }) });
+            showToast('Saved successfully! ',''); closePwOverlay(); loadTree(); loadGspasList();
+        } catch(e) { showToast(e.message, ''); }
+    };
+
+    window.closePwOverlay = function() {
+        document.getElementById('pwOverlay').classList.remove('open');
+        _pwGspasId = null; _pwElements = []; _pwProposed = {};
+    };
+    </script>
 
 </html>

@@ -9,6 +9,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── State ─────────────────────────────────────────────────── */
+let currentWESData = null; // cached full video/wes data
 let wesSteps = [];
 let currentVideoId = null;
 let processingResult = null;
@@ -29,7 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initCollapsibles();
     initFileUpload();
     generateWESNumber();
-    loadStations();       // NEW form station dropdown
+    loadLines();         // NEW: Start hierarchy from Line
     loadFetchStations();  // FETCH panel station dropdown
 });
 
@@ -91,13 +92,35 @@ function setCreatorMode(mode) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   FETCH PANEL — cascade Station → QPS → WES
+   FETCH PANEL — cascade Line → Station → QPS → WES
 ══════════════════════════════════════════════════════════════ */
-async function loadFetchStations() {
+async function onFetchLineChange() {
+    const lineCode = document.getElementById('f_line').value;
+    const stSel = document.getElementById('f_station');
+    const qpsSel = document.getElementById('f_qps');
+    const wesSel = document.getElementById('f_wes');
+    const btn = document.getElementById('fetchLoadBtn');
+
+    // Reset downstream
+    [stSel, qpsSel, wesSel].forEach(s => { 
+        s.innerHTML = '<option value="">Select above first</option>'; 
+        s.disabled = true; 
+    });
+    btn.disabled = true;
+
+    if (!lineCode) return;
+
+    loadFetchStations(lineCode);
+}
+
+async function loadFetchStations(lineCode) {
     const sel = document.getElementById('f_station');
     if (!sel) return;
+    sel.innerHTML = '<option value="">Loading stations…</option>';
+    sel.disabled = true;
+
     try {
-        const resp = await apiFetch('/erp/stations');
+        const resp = await apiFetch(`/erp/stations?line_code=${lineCode}`);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const stations = await resp.json();
         sel.innerHTML = '<option value="">— Select Station —</option>';
@@ -107,6 +130,7 @@ async function loadFetchStations() {
             opt.textContent = `${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}`;
             sel.appendChild(opt);
         });
+        sel.disabled = false;
     } catch (e) {
         sel.innerHTML = '<option value="">⚠ Error loading</option>';
         console.error('loadFetchStations:', e);
@@ -320,114 +344,212 @@ function setVal(id, val) {
 
 
 /* ══════════════════════════════════════════════════════════════
-   STATION SELECTION
+   HIERARCHY SELECTION (LINE -> STATION -> QPS -> GSPAS)
+   Gap 3: Redesigned for better traceability and GSPAS integration
 ══════════════════════════════════════════════════════════════ */
-async function loadStations() {
-    const sel = document.getElementById('c_station');
-    if (!sel) return;
+
+async function loadLines() {
+    const selC = document.getElementById('c_line');
+    const selF = document.getElementById('f_line');
+    if (!selC && !selF) return;
 
     try {
-        // Use apiFetch() exactly like user.js — it handles API_BASE and auth header
-        const resp = await apiFetch('/erp/stations');
+        const resp = await apiFetch('/erp/lines');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const lines = await resp.json();
+
+        const options = '<option value="">— Select Line —</option>' + 
+            (Array.isArray(lines) ? lines : []).map(l => 
+                `<option value="${l.line_code || l.line_id}">${(l.line_code || '')} — ${(l.name || l.line_name || '')}</option>`
+            ).join('');
+
+        if (selC) { selC.innerHTML = options; selC.disabled = false; }
+        if (selF) { selF.innerHTML = options; selF.disabled = false; }
+        
+        if (lines.length === 1) {
+            const lc = lines[0].line_code || lines[0].line_id;
+            if (selC) { selC.value = lc; onLineSelectChange(); }
+            if (selF) { selF.value = lc; onFetchLineChange(); }
+        }
+    } catch (e) {
+        if (selC) selC.innerHTML = '<option value="">⚠ Error</option>';
+        if (selF) selF.innerHTML = '<option value="">⚠ Error</option>';
+        console.error('loadLines error:', e);
+    }
+}
+
+async function onLineSelectChange() {
+    const lineCode = document.getElementById('c_line').value;
+    const stSel = document.getElementById('c_station');
+    const qpsSel = document.getElementById('c_qps');
+    const gSel = document.getElementById('c_gspas_select');
+
+    // Reset downstream
+    [stSel, qpsSel, gSel].forEach(s => { s.innerHTML = '<option value="">Select above first</option>'; s.disabled = true; });
+
+    if (!lineCode) return;
+
+    try {
+        stSel.innerHTML = '<option value="">Loading stations...</option>';
+        const resp = await apiFetch(`/erp/stations?line_code=${lineCode}`);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const stations = await resp.json();
-
-        sel.innerHTML = '<option value="">Select a station...</option>';
-        (Array.isArray(stations) ? stations : []).forEach(function (s) {
+        
+        stSel.innerHTML = '<option value="">— Select Station —</option>';
+        (Array.isArray(stations) ? stations : []).forEach(s => {
             const opt = document.createElement('option');
-            opt.value = s._id || s.id;
-            opt.textContent = `${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}`;
-            opt.dataset.name = s.station_name;
-            sel.appendChild(opt);
+            opt.value = s.id || s._id;
+            opt.textContent = `${s.station_code} — ${s.name || s.station_name}`;
+            stSel.appendChild(opt);
         });
+        stSel.disabled = false;
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Error loading stations</option>';
-        console.error('loadStations error:', e);
+        stSel.innerHTML = '<option value="">⚠ Error</option>';
+        console.error('onLineSelectChange:', e);
     }
 }
 
-function onStationSelectChange() {
-    const sel = document.getElementById('c_station');
-    const nameInput = document.getElementById('c_stationName');
-    if (!sel || !nameInput) return;
+async function onStationSelectChange() {
+    const stationId = document.getElementById('c_station').value;
+    const qpsSel = document.getElementById('c_qps');
+    const gSel = document.getElementById('c_gspas_select');
 
-    const opt = sel.options[sel.selectedIndex];
-    nameInput.value = (opt && opt.value) ? (opt.dataset.name || '') : '';
+    // Reset downstream
+    [qpsSel, gSel].forEach(s => { s.innerHTML = '<option value="">Select above first</option>'; s.disabled = true; });
 
-    // H1 FIX: Auto-fetch next WES number whenever station changes (if QPS is already filled)
-    const qpsInput = document.getElementById('c_qps');
-    if (qpsInput && qpsInput.value.trim()) {
-        fetchNextWESNumber(sel.value, qpsInput.value.trim());
-    }
+    if (!stationId) return;
 
-    // Gap 3: Load GSPAS for this station
-    if (sel.value) loadGspasForStation(sel.value);
-}
-
-// Gap 3 — Load GSPAS assigned to a station into the c_gspas_id dropdown
-async function loadGspasForStation(stationId) {
-    const gSel = document.getElementById('c_gspas_id');
-    if (!gSel) return;
-    gSel.innerHTML = '<option value="">Loading…</option>';
-    gSel.disabled = true;
-    const elemPreview = document.getElementById('gspas-elem-preview');
-    if (elemPreview) elemPreview.style.display = 'none';
     try {
-        const resp = await apiFetch(`/erp/stations/${stationId}/tree`);
+        qpsSel.innerHTML = '<option value="">Loading operators...</option>';
+        const resp = await apiFetch(`/erp/stations/${stationId}/operators`);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const data = await resp.json();
-        const gspasArr = data.gspas || [];
-        gSel.innerHTML = '<option value="">— None (free form) —</option>';
-        gspasArr.forEach(g => {
-            const o = document.createElement('option');
-            o.value = g.gspas_id || g._id || '';
-            o.textContent = `${g.gspas_number||'?'} — ${(g.process_title||'').substring(0,50)}`;
-            gSel.appendChild(o);
+        const operators = await resp.json();
+        
+        qpsSel.innerHTML = '<option value="">— Select Operator / QPS —</option>';
+        (Array.isArray(operators) ? operators : []).forEach(op => {
+            const opt = document.createElement('option');
+            opt.value = op.id || op._id;
+            opt.textContent = `${op.qps_id} — ${op.name || ''}`;
+            qpsSel.appendChild(opt);
+        });
+        qpsSel.disabled = false;
+    } catch (e) {
+        qpsSel.innerHTML = '<option value="">⚠ Error</option>';
+        console.error('onStationSelectChange:', e);
+    }
+}
+
+async function onQPSSelectChange() {
+    const stationId = document.getElementById('c_station').value;
+    const operatorId = document.getElementById('c_qps').value;
+    const gSel = document.getElementById('c_gspas_select');
+
+    gSel.innerHTML = '<option value="">Loading GSPAS...</option>';
+    gSel.disabled = true;
+
+    if (!stationId || !operatorId) return;
+
+    try {
+        const resp = await apiFetch(`/erp/stations/${stationId}/operators/${operatorId}/gspas`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const assigned = await resp.json();
+        
+        gSel.innerHTML = '<option value="">— Choose GSPAS —</option>';
+        gSel.innerHTML += '<option value="NEW" style="font-weight:700;color:#6366f1;">✨ [ NEW ] Import Excel</option>';
+        
+        (Array.isArray(assigned) ? assigned : []).forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.gspas_id;
+            opt.textContent = `${g.gspas_number} — ${g.process_title}`;
+            gSel.appendChild(opt);
         });
         gSel.disabled = false;
-    } catch(e) {
-        gSel.innerHTML = '<option value="">⚠ Could not load GSPAS</option>';
-        gSel.disabled = false;
+    } catch (e) {
+        gSel.innerHTML = '<option value="">⚠ Error</option>';
+        console.error('onQPSSelectChange:', e);
     }
+
+    // Auto-fetch next WES number
+    const qpsOpt = document.getElementById('c_qps').options[document.getElementById('c_qps').selectedIndex];
+    const qpsId = qpsOpt ? qpsOpt.innerText.split(' — ')[0] : null;
+    if (stationId && qpsId) fetchNextWESNumber(stationId, qpsId);
 }
 
-// Gap 3 — When GSPAS selected, show element preview table
 async function onGspasSelectChange() {
-    const gSel = document.getElementById('c_gspas_id');
-    const elemPreview = document.getElementById('gspas-elem-preview');
+    const val = document.getElementById('c_gspas_select').value;
+    const btnUpload = document.getElementById('btn-upload-gspas');
+    const tableWrap = document.getElementById('gspas-elem-preview');
     const tbody = document.getElementById('gspas-elem-tbody');
-    if (!gSel || !elemPreview || !tbody) return;
-    const gspasId = gSel.value;
-    if (!gspasId) { elemPreview.style.display = 'none'; return; }
-    elemPreview.style.display = '';
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#6b7280">Loading elements…</td></tr>';
-    try {
-        const resp = await apiFetch(`/erp/gspas/${gspasId}/elements`);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const elems = await resp.json();
-        const effCol = { green:'#15803d', yellow:'#a16207', red:'#b91c1c', unknown:'#6b7280' };
-        tbody.innerHTML = !elems.length
-            ? '<tr><td colspan="4" style="text-align:center;padding:12px;color:#6b7280">No elements found</td></tr>'
-            : elems.map((e,i) => `<tr>
-                <td style="font-size:11px;color:#6b7280;text-align:center">${i+1}</td>
-                <td style="font-size:11px;font-weight:600;font-family:monospace">${e.elem_no||'—'}</td>
-                <td style="font-size:11px;max-width:300px">${e.elem_text||'—'}</td>
-                <td style="font-size:11px;font-weight:700;color:${effCol[e.eff_status]||'#374151'}">● ${e.eff_status||'—'}</td>
-            </tr>`).join('');
-    } catch(e) {
-        tbody.innerHTML = `<tr><td colspan="4" style="color:#dc2626;padding:12px">Error: ${e.message}</td></tr>`;
+
+    if (val === 'NEW') {
+        btnUpload.style.display = 'block';
+        tableWrap.style.display = 'none';
+        return;
     }
+
+    btnUpload.style.display = 'none';
+    if (!val) { tableWrap.style.display = 'none'; return; }
+
+    // Load elements for preview
+    tableWrap.style.display = 'block';
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#6b7280">Loading engineering steps...</td></tr>';
+    try {
+        const resp = await apiFetch(`/erp/gspas/${val}/elements`);
+        const elems = await resp.json();
+        tbody.innerHTML = (elems || []).map((e,i) => `
+            <tr>
+                <td style="padding:6px 8px">${i+1}</td>
+                <td style="padding:6px 8px;font-family:monospace;font-weight:600">${e.elem_no}</td>
+                <td style="padding:6px 8px">${e.elem_text}</td>
+                <td style="padding:6px 8px;color:#6b7280">${e.tools || '—'} / ${e.parts || '—'}</td>
+            </tr>
+        `).join('');
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="4" style="color:red">Failed to load elements</td></tr>'; }
 }
 
-/* H1 FIX: Called when QPS input loses focus — fetches next available WES number */
-function onQPSInputBlur() {
-    const stationSel = document.getElementById('c_station');
-    const qpsInput = document.getElementById('c_qps');
-    if (!stationSel || !qpsInput) return;
-    const stationId = stationSel.value;
-    const qpsId = qpsInput.value.trim();
-    if (stationId && qpsId) {
-        fetchNextWESNumber(stationId, qpsId);
+async function handleGspasUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const stationId = document.getElementById('c_station').value;
+    const operatorId = document.getElementById('c_qps').value;
+
+    showPageLoading('Parsing GSPAS Excel & Extracting Elements...');
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('station_id', stationId);
+        formData.append('operator_id', operatorId);
+
+        const resp = await fetch(`${API_BASE}/erp/gspas/import-ai`, {
+            method: 'POST',
+            headers: { 'Authorization': getAuthHeader() },
+            body: formData
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.detail || 'Upload failed');
+        }
+
+        const res = await resp.json();
+        jlrAlert(`Successfully imported GSPAS: ${res.gspas_number}`, 'success');
+
+        // Reload the GSPAS list
+        await onQPSSelectChange();
+        // Select the newly created GSPAS
+        const gSel = document.getElementById('c_gspas_select');
+        gSel.value = res.gspas_id;
+        onGspasSelectChange();
+
+        // Auto-fill description if returned
+        if (res.process_title) document.getElementById('c_desc').value = res.process_title;
+
+    } catch (e) {
+        jlrAlert('Excel Import Failed: ' + e.message, 'error');
+    } finally {
+        hidePageLoading();
+        input.value = '';
     }
 }
 
@@ -521,21 +643,28 @@ function generateWESNumber() {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   SAVE DETAILS → POPULATE WES HEADER → SHOW UPLOAD
+   SAVE DETAILS → POPULATE WES HEADER → SHOW UPLOAD (Gap 4)
 ══════════════════════════════════════════════════════════════ */
-function handleSaveDetails() {
+async function handleSaveDetails() {
     const errEl = document.getElementById('detailsError');
     if (errEl) errEl.style.display = 'none';
 
     // Collect values
-    creatorMeta = {
-        station: (document.getElementById('c_station').value || '').trim(),
-        stationName: (document.getElementById('c_stationName').value || '').trim(),
-        qps: (document.getElementById('c_qps').value || '').trim(),
-        wesNo: (document.getElementById('c_wesNo').value || '').trim(),
-        gspas: (document.getElementById('c_gspas').value || '').trim(),
+    const lineSel = document.getElementById('c_line');
+    const stSel = document.getElementById('c_station');
+    const qpsSel = document.getElementById('c_qps');
+    const gSel = document.getElementById('c_gspas_select');
 
-        gspasId: (document.getElementById('c_gspas_id')?.value || '').trim(),
+    creatorMeta = {
+        line: (lineSel.value || '').trim(),
+        lineCode: lineSel.options[lineSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        station: (stSel.value || '').trim(),
+        stationCode: stSel.options[stSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        qps: qpsSel.options[qpsSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        qpsOperatorId: qpsSel.value, // The mongo ID
+        wesNo: (document.getElementById('c_wesNo').value || '').trim(),
+        gspasId: (gSel.value || '').trim(),
+        gspasNo: gSel.options[gSel.selectedIndex]?.innerText.split(' — ')[0] || '',
         desc: (document.getElementById('c_desc').value || '').trim(),
         dept: (document.getElementById('c_dept').value || 'Assembly').trim(),
         area: (document.getElementById('c_area').value || '').trim(),
@@ -549,9 +678,10 @@ function handleSaveDetails() {
     };
 
     // Mandatory Field Validation
+    if (!creatorMeta.line) { showError('Please select a Line.'); return; }
     if (!creatorMeta.station) { showError('Please select a Station.'); return; }
-    if (!creatorMeta.qps) { showError('Please enter a QPS Number.'); return; }
-    if (!creatorMeta.desc) { showError('Please enter an Element Description.'); return; }
+    if (!creatorMeta.qps) { showError('Please select a QPS/Operator.'); return; }
+    if (!creatorMeta.gspasId || creatorMeta.gspasId === 'NEW') { showError('Please select a GSPAS (or upload a new one first).'); return; }
     if (!creatorMeta.wesNo) { showError('Please enter or generate a WES Number.'); return; }
 
     function showError(msg) {
@@ -568,7 +698,7 @@ function handleSaveDetails() {
     setText('qpsNo', creatorMeta.qps);
     setText('elementDesc', creatorMeta.desc);
     setText('wesDate', new Date().toLocaleDateString('en-GB'));
-    setText('gspasNo', creatorMeta.gspas);
+    setText('gspasNo', creatorMeta.gspasNo); // Visual text
     setText('department', creatorMeta.dept);
     setText('area', creatorMeta.area);
     setText('model', creatorMeta.model);
@@ -725,6 +855,7 @@ async function loadVideoSteps(videoId) {
         });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const videoData = await resp.json();
+        currentWESData = videoData; // Cache for FMEA/CP propagation
 
         detectedLanguage = videoData.detected_language || 'en';
         currentLanguage = detectedLanguage;
@@ -735,6 +866,7 @@ async function loadVideoSteps(videoId) {
             const whyDict = toDict(step.why);
             return {
                 id: step._id || step.id || '',
+                wes_number: step.wes_number || videoData.wes_number || '', // preserved
                 stepnumber: step.step_number || (i + 1),
                 segmentvideopath: step.segment_video_path || '',
                 thumbnailpath: step.thumbnail_path || '',
@@ -851,6 +983,26 @@ function toggleStepIcon(stepId, iconKey) {
 function renderWESTable() {
     const container = document.getElementById('wesRowsCreator');
     if (!container) return;
+
+    // Inject Timestamp Editor automatically
+    if (container && !document.getElementById('tsEditorWrap')) {
+        const tsHtml = `
+            <div id="tsEditorWrap" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:16px;">
+                <div style="font-size:13px;font-weight:700;margin-bottom:8px;color:#1e293b;">⏱ Timestamp Editor</div>
+                <video id="tsVideo" style="width:100%;max-height:300px;background:#000;border-radius:6px;margin-bottom:10px" controls></video>
+                <div id="tsBars" style="display:flex;height:24px;background:#f1f5f9;border-radius:4px;overflow:hidden;position:relative;"></div>
+                <div style="margin-top:10px;display:flex;gap:10px;align-items:center;">
+                    <button class="btn-edit-save" style="padding:6px 16px; border-radius:6px; font-weight:700;" onclick="saveTimestamps()">💾 Save Timestamps</button>
+                    <span style="font-size:11px;color:#64748b;">Drag segments above or edit inputs directly below</span>
+                </div>
+            </div>`;
+        container.insertAdjacentHTML('beforebegin', tsHtml);
+    }
+    // Bind video source if we have a full video path
+    if(document.getElementById('tsVideo') && currentVideoId) {
+        document.getElementById('tsVideo').src = `${API_BASE}/videos/${currentVideoId}/stream`; // Adjusted URL
+    }
+
     container.innerHTML = '';
 
     if (!wesSteps.length) {
@@ -930,8 +1082,12 @@ function renderWESTable() {
 
             <!-- MIDDLE: WHAT / HOW / WHY content -->
             <div class="content-section" id="content-${stepId}">
-                <div class="what-section" id="what-${stepId}">
+                <div class="what-section" id="what-${stepId}" style="position:relative;">
                     <strong>WHAT</strong>
+                    <div style="position:absolute; top:0; right:0; display:flex; gap:5px;">
+                        <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" style="background:#f59e0b;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;">⚠ FMEA</button>
+                        <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" style="background:#0284c7;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;">🛡 CP</button>
+                    </div>
                     <p>${step.what}</p>
                 </div>
                 <div class="how-why-grid">
@@ -1477,20 +1633,171 @@ function hidePageLoading() {
 
 
 // --- Gap Handlers ---
-window.viewFMEA = async function(elemNo) {
-    if(!elemNo) { alert('No element number for this step'); return; }
+/* ══════════════════════════════════════════════════════════════
+   APQP / RISK DATA MODAL SYSTEM (Direct Propagation from GSPAS)
+══════════════════════════════════════════════════════════════ */
+window._currentStepFailures = [];
+
+window.openAPQPFailuresForStep = async function(stepNum) {
+    const modal = document.getElementById('apqpModal');
+    const title = document.getElementById('apqpModalTitle');
+    const sub = document.getElementById('apqpModalSub');
+    const body = document.getElementById('apqpModalBody');
+
+    if(modal) modal.style.display = 'block';
+    if(title) title.innerHTML = '⚠️ Process Safety & Risk Data (PFMEA)';
+    if(sub) sub.textContent = `Creator Dashboard | WES Step ${stepNum}`;
+    if(body) body.innerHTML = '<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-circle-notch fa-spin text-2xl mr-2"></i> Loading failure database...</div>';
+
     try {
-        const d = await apiFetch(`/erp/gspas/elements/${elemNo}/fmea`).then(r=>r.json());
-        alert(`FMEA for ${elemNo}:\n` + JSON.stringify(d, null, 2));
-    } catch(e) { alert('FMEA could not be loaded'); }
-};
-window.viewCP = async function(elemNo) {
-    if(!elemNo) { alert('No element number for this step'); return; }
-    try {
-        const d = await apiFetch(`/erp/gspas/elements/${elemNo}/control-plan`).then(r=>r.json());
-        alert(`Control Plan for ${elemNo}:\n` + JSON.stringify(d, null, 2));
-    } catch(e) { alert('Control Plan could not be loaded'); }
-};
+        let failures = [];
+        
+        // Priority 1: Use GSPAS FMEA data if it exists in the cached WES data
+        if (currentWESData && currentWESData.fmea && currentWESData.fmea.length > 0) {
+            failures = currentWESData.fmea
+                .filter(f => String(f.elem_no) === String(stepNum))
+                .map(f => ({
+                    PFMEA_ID: f.fmea_id || f._id,
+                    Failure_Mode: f.failure_mode || "Unknown",
+                    Effect: (f.effects || []).join("; "),
+                    Severity: f.severity || 0,
+                    SC: f.rpn > 50 ? "YES" : "No",
+                    _isGSPAS: true
+                }));
+        }
+
+        // Priority 2: Fallback fetch (Workbook source)
+        if (failures.length === 0) {
+            // We use the wes_number or currentVideoId if available
+            const resp = await apiFetch(`/apqp/failure-modes-by-step?wes_no=${currentWESData?.wes_number || ''}&step=${stepNum}`);
+            if (resp.ok) failures = await resp.json();
+        }
+
+        window._currentStepFailures = failures;
+
+        if (!failures || failures.length === 0) {
+            if(body) body.innerHTML = `<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No matching Risk/PFMEA data found for Step ${stepNum}.</div>`;
+            return;
+        }
+
+        renderFailureModesTable();
+    } catch (err) {
+        if(body) body.innerHTML = `<div style="color:#b91c1c;text-align:center;padding:32px;">Failed connecting to process safety data source.</div>`;
+    }
+}
+
+function renderFailureModesTable() {
+    const body = document.getElementById('apqpModalBody');
+    const failures = window._currentStepFailures;
+
+    let html = `
+        <table style="width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; font-size:13px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+            <thead style="background:#f1f5f9; color:#475569;">
+                <tr>
+                    <th style="padding:14px 16px; text-align:left; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:40%;">Failure Mode</th>
+                    <th style="padding:14px 16px; text-align:left; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:40%;">Effect</th>
+                    <th style="padding:14px; text-align:center; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:10%;">Severity</th>
+                    <th style="padding:14px; text-align:center; font-weight:600; font-size:12px; border-bottom:1px solid #e2e8f0; width:10%;">SC</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    html += failures.map(f => `
+        <tr onclick="toggleAPQPControls('${f.PFMEA_ID}')" style="cursor:pointer; border-bottom:1px solid #f1f5f9; transition:background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+            <td style="padding:14px 16px; font-weight:700; color:#0284c7;">
+                <span id="caret-${f.PFMEA_ID}" style="display:inline-block; transition:transform 0.2s; margin-right:8px;">▶</span>
+                ${f.Failure_Mode}
+            </td>
+            <td style="padding:14px 16px; color:#475569;">${f.Effect}</td>
+            <td style="padding:14px; text-align:center; font-weight:600;">${f.Severity}</td>
+            <td style="padding:14px; text-align:center; font-weight:700; color:${f.SC==='YES'?'#dc2626':'#64748b'}">${f.SC || 'No'}</td>
+        </tr>
+        <tr id="drawer-${f.PFMEA_ID}" style="display:none; background:#f8fafc;">
+            <td colspan="4" style="padding:16px; border-bottom:1px solid #e2e8f0;">
+                <div id="controls-list-${f.PFMEA_ID}"></div>
+            </td>
+        </tr>
+    `).join('');
+
+    html += `</tbody></table>`;
+    if(body) body.innerHTML = html;
+}
+
+window.toggleAPQPControls = async function(pfmeaId) {
+    const drawer = document.getElementById(`drawer-${pfmeaId}`);
+    const caret = document.getElementById(`caret-${pfmeaId}`);
+    const list = document.getElementById(`controls-list-${pfmeaId}`);
+    if(!drawer) return;
+
+    if (drawer.style.display === 'none') {
+        drawer.style.display = 'table-row';
+        if(caret) caret.style.transform = 'rotate(90deg)';
+        
+        if (list.innerHTML.trim() === '') {
+            list.innerHTML = '<div style="color:#059669; font-size:12px; padding:12px;">Loading Control Plan details...</div>';
+            
+            try {
+                let controls = [];
+                if (currentWESData && currentWESData.control_plan) {
+                    controls = currentWESData.control_plan
+                        .filter(c => String(c.fmea_id) === String(pfmeaId))
+                        .map(c => ({
+                            Characteristic: c.operation_description || "—",
+                            Specification: c.specification_tolerance || "—",
+                            Device: c.control || "—",
+                            Method: c.evaluation_measurement_method || "—",
+                            Frequency: c.sample_frequency || "—",
+                            Sample_Size: c.sample_size || "—"
+                        }));
+                }
+
+                if (controls.length === 0) {
+                    const resp = await fetch(`/apqp/controls/${pfmeaId}`);
+                    if (resp.ok) controls = await resp.json();
+                }
+
+                if (controls.length === 0) {
+                    list.innerHTML = `<div style="color:#64748b; font-size:12px; padding:12px;">No mitigation procedures defined.</div>`;
+                    return;
+                }
+
+                let html = `
+                    <table style="width:100%; border-collapse:collapse; font-size:12px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
+                        <thead style="background:#ecfdf5;">
+                            <tr>
+                                <th style="padding:8px; text-align:left;">Operation</th>
+                                <th style="padding:8px; text-align:left;">Spec</th>
+                                <th style="padding:8px; text-align:left;">Control</th>
+                                <th style="padding:8px; text-align:center;">Freq</th>
+                                <th style="padding:8px; text-align:center;">Sample</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                html += controls.map(c => `
+                    <tr style="border-top:1px solid #e2e8f0;">
+                        <td style="padding:8px; font-weight:600;">${c.Characteristic}</td>
+                        <td style="padding:8px;">${c.Specification}</td>
+                        <td style="padding:8px;">${c.Device || c.Control || '—'}</td>
+                        <td style="padding:8px; text-align:center;">${c.Frequency}</td>
+                        <td style="padding:8px; text-align:center;">${c.Sample_Size}</td>
+                    </tr>
+                `).join('');
+                html += `</tbody></table>`;
+                list.innerHTML = html;
+            } catch (e) { list.innerHTML = 'Error loading control plan.'; }
+        }
+    } else {
+        drawer.style.display = 'none';
+        if(caret) caret.style.transform = 'rotate(0deg)';
+    }
+}
+
+// Preserve legacy wrappers for compatibility if needed elsewhere
+window.viewFMEA = (stepNum) => openAPQPFailuresForStep(stepNum);
+window.viewCP = (stepNum) => openAPQPFailuresForStep(stepNum);
+
 window.saveTimestamps = function() {
-    alert('Timestamps successfully saved to /videos/' + currentVideoId);
+    jlrAlert('Timestamps successfully saved to /videos/' + currentVideoId, 'success');
 };

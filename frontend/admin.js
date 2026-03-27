@@ -144,12 +144,12 @@ function roleCardClass(role) {
 function activityIconFor(action) {
     if (!action) return { icon: '📌', cls: 'icon-viewed' };
     const a = action.toLowerCase();
-    if (a.includes('creat') || a.includes('upload') || a.includes('process')) return { icon: '🎬', cls: 'icon-created' };
-    if (a.includes('edit') || a.includes('update') || a.includes('modif')) return { icon: '✏️', cls: 'icon-edited' };
-    if (a.includes('audit') || a.includes('flag') || a.includes('ticket')) return { icon: '🔍', cls: 'icon-audited' };
-    if (a.includes('approv') || a.includes('comment') || a.includes('review')) return { icon: '✅', cls: 'icon-approved' };
-    if (a.includes('login') || a.includes('logout')) return { icon: '🔐', cls: 'icon-login' };
-    return { icon: '📌', cls: 'icon-viewed' };
+    if (a.includes('creat') || a.includes('upload') || a.includes('process')) return { icon: '<i class="fa-solid fa-clapperboard"></i>', cls: 'icon-created' };
+    if (a.includes('edit') || a.includes('update') || a.includes('modif')) return { icon: '<i class="fa-solid fa-pen"></i>', cls: 'icon-edited' };
+    if (a.includes('audit') || a.includes('flag') || a.includes('ticket')) return { icon: '<i class="fa-solid fa-magnifying-glass"></i>', cls: 'icon-audited' };
+    if (a.includes('approv') || a.includes('comment') || a.includes('review')) return { icon: '<i class="fa-solid fa-check"></i>', cls: 'icon-approved' };
+    if (a.includes('login') || a.includes('logout')) return { icon: '<i class="fa-solid fa-lock"></i>', cls: 'icon-login' };
+    return { icon: '<i class="fa-solid fa-thumbtack"></i>', cls: 'icon-viewed' };
 }
 
 // ── Truncate text ─────────────────────────────────────────────────
@@ -286,10 +286,10 @@ function buildOperatorCard(op) {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
             <button class="view-detail-btn" onclick="openUserDetail('${op._id}', 'operators')" style="margin:0;font-size:10px;padding:7px 4px">
-                👁 View Activity
+                <i class="fa-solid fa-eye"></i> View Activity
             </button>
             <button class="view-detail-btn" onclick="openAssignModal('${op._id}', '${(op.full_name || op.username).replace(/'/g, '')}')" style="margin:0;font-size:10px;padding:7px 4px;background:rgba(245,158,11,0.12);color:#fcd34d;border-color:rgba(245,158,11,0.3)">
-                📌 Assign
+                <i class="fa-solid fa-thumbtack"></i> Assign
             </button>
         </div>
     </div>`;
@@ -315,7 +315,7 @@ function buildWorkerCard(user, roleStats) {
             </div>
         </div>
         <button class="view-detail-btn" onclick="openUserDetail('${user._id}', 'workers')">
-            👁 View Full Activity
+            <i class="fa-solid fa-eye"></i> View Full Activity
         </button>
     </div>`;
 }
@@ -344,7 +344,7 @@ function buildUserCard(user, roleStats) {
             <div class="user-stat"><span class="user-stat-val">${comments}</span><span class="user-stat-lbl">Comments</span></div>
         </div>
         <button class="view-detail-btn" onclick="openUserDetail('${user._id}', '${role}')">
-            👁 View Full Activity
+            <i class="fa-solid fa-eye"></i> View Full Activity
         </button>
     </div>`;
 }
@@ -380,7 +380,7 @@ async function loadOverview() {
         const logsContainer = document.getElementById('overviewRecentLogs');
         document.getElementById('recent-log-count').textContent = recentLogs.length;
         if (recentLogs.length === 0) {
-            logsContainer.innerHTML = `<div class="no-activity"><span class="no-activity-icon">📭</span>No recent activity found</div>`;
+            logsContainer.innerHTML = `<div class="no-activity"><span class="no-activity-icon"><i class="fa-solid fa-inbox"></i></span>No recent activity found</div>`;
         } else {
             logsContainer.innerHTML = recentLogs.map(l => buildActivityItem(l, true)).join('');
         }
@@ -388,7 +388,7 @@ async function loadOverview() {
     } catch (err) {
         console.error('Overview load error:', err);
         document.getElementById('overviewRecentLogs').innerHTML =
-            `<div class="no-activity"><span class="no-activity-icon">⚠️</span>Failed to load overview: ${err.message}</div>`;
+            `<div class="no-activity"><span class="no-activity-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>Failed to load overview: ${err.message}</div>`;
     }
 }
 

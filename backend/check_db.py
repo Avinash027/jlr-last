@@ -1,18 +1,22 @@
-import asyncio, pprint
-from database import get_database
+import asyncio
+from motor.motor_asyncio import AsyncIOMotorClient
+import pprint
 
 async def main():
-    db = get_database()
-    print("--- 1 Operator ---")
-    op = await db.operators.find_one()
-    pprint.pprint(op)
+    client = AsyncIOMotorClient('mongodb://localhost:27017')
+    db = client['Manufacturing_ERP_Training']
     
-    print("--- 1 Operator Assignment ---")
-    asgn = await db.operator_assignments.find_one()
-    pprint.pprint(asgn)
+    print("--- 5 SAMPLE ELEMENTS ---")
+    elements = await db.elements.find({}).to_list(5)
+    pprint.pprint(elements)
+    
+    print("\n--- ELEMENTS MISSING station_number ---")
+    missing = await db.elements.find({"station_number": {"$exists": False}}).to_list(10)
+    if not missing:
+        missing = await db.elements.find({"station_number": None}).to_list(10)
+    pprint.pprint(missing)
+    
+    client.close()
 
-    print("--- Count of operators with working_station_ids ---")
-    cnt = await db.operators.count_documents({"working_station_ids": {"$exists": True, "$ne": []}})
-    print(cnt)
-
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
