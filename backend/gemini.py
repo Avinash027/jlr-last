@@ -1508,7 +1508,8 @@ async def admin_video_detail(video_id: str, current_user: dict = Depends(require
         "station_number": station.get("station_number", "") if station else "",
         "station_name": station.get("station_name", "") if station else "",
         "steps": steps_out,
-        "step_count": len(steps_out)
+        "step_count": len(steps_out),
+        "fmea": video.get("fmea", [])
     }
 
 
@@ -4467,8 +4468,8 @@ async def bulk_assign_elements(gspas_id: str, payload: BulkAssignmentPayload, cu
     # 4. Optional: Cleanup maps that are now empty? (Decided to keep them as draft shells)
     return {"status": "ok", "message": f"Successfully reassigned {len(payload.assignments)} elements", "count": len(payload.assignments)}
 
-@app.get("/erp/approval-queue/stats")
-async def get_approval_queue_stats(current_user: dict = Depends(get_current_user)):
+@app.get("/erp/approval-queue/counts")
+async def get_approval_queue_counts(current_user: dict = Depends(get_current_user)):
     from database import get_database
     db = get_database()
     pending = await db.approval_queue.count_documents({"status": "pending"})

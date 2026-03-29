@@ -50,7 +50,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof requireAuth === 'function' && !requireAuth('user')) return;
 
     loadUserInfo();
-    loadMyAssignments().then(function() { loadStations(); });
+    loadMyAssignments().then(function() { 
+        loadLines(); 
+    });
     initCollapsibles();
     initModeSync();
     initWESNumberRetrieval();
@@ -367,35 +369,68 @@ function initCollapsibles() {
 }
 
 /* ═══════════════════════════════════════════════
-   STATIONS → QPS → WES CASCADE
+   LINE → STATIONS → QPS → WES CASCADE
 ═══════════════════════════════════════════════ */
-async function loadStations() {
-    const sel = document.getElementById('stationSelect');
+async function loadLines() {
+    const sel = document.getElementById('lineSelect');
     if (!sel) return;
+    try {
+        const resp = await apiFetch('/erp/lines');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const lines = await resp.json();
+        sel.innerHTML = '<option value="">Select a line...</option>';
+        (Array.isArray(lines) ? lines : []).forEach(function(l) {
+            const opt = document.createElement('option');
+            opt.value = l.line_code;
+            opt.textContent = l.line_code + ' — ' + (l.name || '');
+            sel.appendChild(opt);
+        });
+        sel.disabled = false;
+    } catch (e) {
+        sel.innerHTML = '<option value="">⚠ Error</option>';
+        console.error('loadLines error:', e);
+    }
+}
+
+async function onLineChange(e) {
+    const lineCode = e.target.value;
+    resetDropdown('stationSelect', 'Select station...');
+    resetDropdown('qpsSelect', 'Select station first...');
+    resetDropdown('wesSelect', 'Select operator first...');
+    
+    if (!lineCode) return;
+
+    const sel = document.getElementById('stationSelect');
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">Loading stations...</option>';
 
     try {
-        const resp = await apiFetch('/erp/stations');
+        const resp = await apiFetch('/erp/stations?line_code=' + lineCode);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const stations = await resp.json();
 
         sel.innerHTML = '<option value="">Select a station...</option>';
         (Array.isArray(stations) ? stations : []).filter(function(s) { return _isStationAllowed(s.id); }).forEach(function (s) {
             const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = s.station_number + ' — ' + s.station_name;
-            opt.dataset.num = s.station_number;
-            opt.dataset.name = s.station_name;
-            opt.dataset.line = s.line || '';
+            opt.value = s.id || s._id;
+            // Use station_code or station_number and name correctly
+            opt.textContent = (s.station_code || s.station_number || 'STN') + ' — ' + (s.name || s.station_name || '—');
+            opt.dataset.num = s.station_number || '';
+            opt.dataset.name = s.name || s.station_name || '';
+            opt.dataset.line = s.line_code || '';
             sel.appendChild(opt);
         });
         sel.disabled = false;
-        setText('stationDesc', stations.length + ' stations available');
+        setText('stationDesc', stations.length + ' stations at ' + lineCode);
 
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Could not load stations</option>';
-        setText('stationDesc', 'Error: ' + e.message);
-        console.error('loadStations error:', e);
+        sel.innerHTML = '<option value="">⚠ Failed</option>';
+        console.error('onLineChange error:', e);
     }
+}
+
+async function loadStations() {
+    // Legacy - replaced by Line -> Station flow
 }
 
 async function onStationChange(e) {
@@ -426,13 +461,15 @@ async function onStationChange(e) {
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const ops = await resp.json();
 
-        qpsSel.innerHTML = '<option value="">Select QPS...</option>';
+        qpsSel.innerHTML = '<option value="">Select operator...</option>';
         (Array.isArray(ops) ? ops : []).filter(function(op) { return _isQPSAllowed(stationId, op.qps_id); }).forEach(function (op) {
             const o = document.createElement('option');
-            o.value = op.id;
-            o.textContent = op.qps_id + ' — ' + op.name;
-            o.dataset.qpsId = op.qps_id;
-            o.dataset.name = op.name;
+            o.value = op.id || op._id;
+            // Handle name variation: name or operator_name
+            const opName = op.name || op.operator_name || 'Unknown Operator';
+            o.textContent = (op.qps_id || 'QPS') + ' — ' + opName;
+            o.dataset.qpsId = op.qps_id || '';
+            o.dataset.name = opName;
             qpsSel.appendChild(o);
         });
         qpsSel.disabled = false;

@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <title>WES Training System</title>
     <style>
         /* =========================================
@@ -18,10 +19,28 @@
             box-sizing: border-box;
         }
 
+        :root {
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --accent: #6366f1;
+        }
+        :root.dark-mode {
+            --bg: #060b18;
+            --card-bg: #0f1c35;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border: rgba(255,255,255,0.08);
+            --accent: #818cf8;
+        }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: #f1f5f9;
-            /* Dashboard background */
+            background: var(--bg);
+            color: var(--text-main);
+            transition: background 0.25s, color 0.25s;
         }
 
         
@@ -1955,6 +1974,9 @@
         <button class="nav-btn active" id="trainBtn" onclick="switchMode('training')">TRAINING</button>
         <button class="nav-btn" id="viewBtn" onclick="switchMode('viewing')">VIEWING</button>
         <div class="nav-right">
+            <button id="themeToggle" onclick="toggleTheme()" class="nav-btn" title="Toggle Light/Dark" style="padding:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
+                <i class="fa-solid fa-moon" id="themeIcon"></i>
+            </button>
             <span class="nav-role-badge">👤 User</span>
             <div class="user-avatar" id="userAvatar" onclick="openProfileModal()">U</div>
             <button class="logout-btn" id="logoutBtn" onclick="handleLogout()">&#x1F6AA; Logout</button>
@@ -1996,10 +2018,17 @@
 
                 <div id="stationCascadeMenu" style="display:flex;align-items:center;gap:16px;padding:10px 0;width:100%;">
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">
+                        <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">LINE</label>
+                        <select class="minimal-dropdown" id="lineSelect" onchange="onLineChange(event)"
+                            style="flex:1;width:100%;">
+                            <option value="">Loading lines...</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex:1;">
                         <label style="font-size:13px;font-weight:600;color:#374151;white-space:nowrap;">STATION</label>
                         <select class="minimal-dropdown" id="stationSelect" onchange="onStationChange(event)" disabled
                             style="flex:1;width:100%;">
-                            <option value="">Loading stations...</option>
+                            <option value="">Select line first...</option>
                         </select>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex:1;">
@@ -2308,6 +2337,24 @@
 <script></script>
 <script></script>
     <script src="/static/user.js"></script>
+    <script>
+        function toggleTheme() {
+            const h = document.documentElement;
+            const isDark = h.classList.toggle('dark-mode');
+            localStorage.setItem('user-theme', isDark ? 'dark' : 'light');
+            updateThemeIcon();
+        }
+        function updateThemeIcon() {
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.className = document.documentElement.classList.contains('dark-mode') ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+            }
+        }
+        if (localStorage.getItem('user-theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+        }
+        window.addEventListener('DOMContentLoaded', updateThemeIcon);
+    </script>
 </body>
 
 </html>

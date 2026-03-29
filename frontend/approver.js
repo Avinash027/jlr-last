@@ -1,20 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════
-   user.js — WES Training & Viewing System
+   approver.js — WES Approver Dashboard
    Connects to real backend via Station → QPS → WES cascade
-   Preserves ALL original functionality:
-   - Mode switching (training / viewing)
-   - Profile modal with stats + history
-   - Collapsible sections
-   - WES sheet population (all fields)
-   - Protection table + Working position
-   - Video player with prev/next/mark complete
-   - Progress tracking (auto + manual)
-   - Language switching (6 languages)
-   - Transcript modal
-   - WES number direct retrieval
+   Provides Audit/Approval Review flows and APQP connectivity
 ═══════════════════════════════════════════════════════════════ */
 
-/* ── Config ─────────────────────────────────────── */
 
 /* ── State ──────────────────────────────────────── */
 let wesSteps = [];
@@ -561,9 +550,15 @@ function renderWESTableToContainer(containerId) {
                 </div>
             </div>
             <div class="content-section">
-                <div class="what-section">
-                    <strong>WHAT</strong>
-                    <p>${escHtml(step.what)}</p>
+                <div class="what-section" style="display:flex;justify-content:space-between;align-items:flex-start;">
+                    <div style="flex:1;padding-right:16px;">
+                        <strong>WHAT</strong>
+                        <p>${escHtml(step.what)}</p>
+                    </div>
+                    <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" class="cp-btn" title="View Design/Process Risk (APQP/FMEA)">
+                        <span style="font-size:16px;">🛡️</span>
+                        <span>Control<br>Plan</span>
+                    </button>
                 </div>
                 <div class="how-why-grid">
                     <div class="how-section">
@@ -1714,4 +1709,117 @@ async function viewHistory(videoId, wesNumber) {
 
 function closeHistoryModal() {
     document.getElementById('historyModal').style.display = 'none';
+}
+
+/* ═══════════════════════════════════════════════
+   LATEST HELPERS & APQP INTEGRATION
+═══════════════════════════════════════════════ */
+function showPageLoading(text = 'Loading...') {
+    const overlay = document.getElementById('pageLoadingOverlay');
+    const txt = document.getElementById('overlayText');
+    if (overlay) {
+        if (txt) txt.textContent = text;
+        overlay.classList.add('visible');
+    }
+}
+
+function hidePageLoading() {
+    const overlay = document.getElementById('pageLoadingOverlay');
+    if (overlay) overlay.classList.remove('visible');
+}
+
+function jlrAlert(title, type = 'info', msg = '') {
+    const overlay = document.getElementById('jlrAlertOverlay');
+    const titleEl = document.getElementById('jlrAlertTitle');
+    const msgEl = document.getElementById('jlrAlertMsg');
+    const iconEl = document.getElementById('jlrAlertIcon');
+    const btnBox = document.getElementById('jlrAlertBtns');
+
+    if (!overlay) { alert(title + ': ' + msg); return; }
+
+    titleEl.textContent = title;
+    msgEl.textContent = msg;
+    btnBox.innerHTML = '';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Dismiss';
+    closeBtn.className = 'nav-btn active';
+    closeBtn.onclick = () => overlay.style.display = 'none';
+    btnBox.appendChild(closeBtn);
+
+    const colors = {
+        success: { bg: '#dcfce7', text: '#166534', icon: '✅' },
+        error: { bg: '#fee2e2', text: '#991b1b', icon: '❌' },
+        warning: { bg: '#fffbeb', text: '#92400e', icon: '🚩' },
+        info: { bg: '#e0e7ff', text: '#4338ca', icon: 'ℹ️' }
+    };
+    const c = colors[type] || colors.info;
+    iconEl.style.background = c.bg;
+    iconEl.style.color = c.text;
+    iconEl.innerHTML = c.icon;
+
+    overlay.style.display = 'flex';
+}
+
+window.openAPQPFailuresForStep = async function(stepNum) {
+    const modal = document.getElementById('apqpModal');
+    const body = document.getElementById('apqpModalBody');
+    if (modal) modal.style.display = 'block';
+    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">🔍 Loading failures for Step ' + stepNum + '...</div>';
+
+    try {
+        let failures = [];
+        if (currentWESData && currentWESData.fmea) {
+            failures = currentWESData.fmea.filter(f => String(f.elem_no) === String(stepNum));
+        }
+
+        if (!failures.length) {
+            body.innerHTML = '<div style="padding:40px; text-align:center; color:#9ca3af; font-size:14px;">No failure modes documented in GSPAS for this step.</div>';
+            return;
+        }
+
+        let html = '<table class="apqp-table"><thead><tr><th>ID</th><th>Failure Mode</th><th>Effect on Station</th><th>S</th><th>Action</th></tr></thead><tbody>';
+        failures.forEach(f => {
+            html += `<tr>
+                <td><strong>${f.fmea_id || '-'}</strong></td>
+                <td>${f.failure_mode}</td>
+                <td>${(f.effects || []).join('; ')}</td>
+                <td><span class="severity-badge">${f.sev || 8}</span></td>
+                <td><button class="nav-btn active" style="font-size:10px; padding:4px 10px;" onclick="openAPQPControls('${f.fmea_id || f._id}', '${stepNum}')">Controls</button></td>
+            </tr>`;
+        });
+        body.innerHTML = html + '</tbody></table>';
+    } catch (e) { body.innerHTML = 'Error loading APQP data from session.'; }
+}
+
+window.openAPQPControls = async function(failureId, stepNum) {
+    const body = document.getElementById('apqpModalBody');
+    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">🔍 Loading control plan...</div>';
+
+    try {
+        let controls = [];
+        if (currentWESData && currentWESData.fmea) {
+            const f = currentWESData.fmea.find(f => (f.fmea_id || f._id) === failureId);
+            if (f) controls = f.controls || [];
+        }
+
+        let html = `<div style="margin-bottom:15px;"><button class="nav-btn" onclick="openAPQPFailuresForStep('${stepNum}')">⬅ Back to Failures</button></div>`;
+        html += `<table class="apqp-table"><thead><tr><th>Current Prevention Controls</th><th>Current Detection Controls</th><th>Freq</th><th>P</th><th>D</th><th>RPN</th></tr></thead><tbody>`;
+        
+        if (!controls.length) {
+            html += '<tr><td colspan="6" style="text-align:center; padding:20px; color:#9ca3af;">No control plans assigned for this failure mode.</td></tr>';
+        } else {
+            controls.forEach(c => {
+                html += `<tr>
+                    <td>${c.prevention || '-'}</td>
+                    <td>${c.detection || '-'}</td>
+                    <td>${c.freq || '100%'}</td>
+                    <td>${c.occ || 2}</td>
+                    <td>${c.det || 3}</td>
+                    <td style="font-weight:700;">${(c.occ || 2) * (c.det || 3) * 8}</td>
+                </tr>`;
+            });
+        }
+        body.innerHTML = html + '</tbody></table>';
+    } catch (e) { body.innerHTML = 'Error loading control plan.'; }
 }

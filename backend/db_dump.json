@@ -1,0 +1,21 @@
+{
+  "station": {
+    "_id": "69c241b73254c854cb12b165",
+    "station_code": "L1-ST-001",
+    "station_number": "001",
+    "name": "L1 Body Shell Reception",
+    "line_code": "L1",
+    "line_id": "69c241b73254c854cb12b15a",
+    "status": "active",
+    "created_at": "2026-03-24T07:48:07.782000"
+  },
+  "line": {
+    "_id": "69c241b73254c854cb12b15a",
+    "line_code": "L1",
+    "name": "Line 1",
+    "plant": "Pimpri",
+    "status": "active",
+    "created_at": "2026-03-24T07:48:07.758000"
+  },
+  "qps": null
+}

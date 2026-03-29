@@ -491,6 +491,95 @@
             color: #6b7280;
         }
 
+        .thumbnail-caption {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            z-index: 10;
+        }
+
+        /* ── APQP / Control Plan Table Styles ─────────────── */
+        .apqp-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+            margin: 10px 0;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .apqp-table th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 2px solid #e2e8f0;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        .apqp-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+            line-height: 1.4;
+        }
+
+        .apqp-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .apqp-table tr:hover td {
+            background: #f8fafc;
+        }
+
+        .severity-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 10px;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* Control Plan Button */
+        .cp-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            width: 64px;
+            height: 64px;
+            background: #6366f1;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .cp-btn:hover {
+            background: #4f46e5;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .cp-btn i { font-size: 18px; }
+        .cp-btn span { font-size: 8px; font-weight: 800; text-transform: uppercase; }
+
         /* Main Container */
         .main-container {
             padding: 16px 20px;
@@ -792,9 +881,78 @@
                 transform: rotate(360deg);
             }
         }
-
         .loading-indicator.hidden {
             display: none;
+        }
+
+        .content-section {
+            border-right: 2px solid #000;
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            position: relative;
+        }
+
+        .what-section {
+            padding: 16px;
+            background: #fffbeb; /* Amber background for WHAT */
+            border-bottom: 2px solid #000;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .what-section strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #92400e;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+
+        .how-why-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            min-height: 100px;
+        }
+
+        .how-section {
+            padding: 16px;
+            border-right: 2px solid #000;
+            background: #eff6ff; /* Blue background for HOW */
+            font-size: 13.5px;
+        }
+
+        .how-section strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #1e40af;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+
+        .why-section {
+            padding: 16px;
+            background: #f0fdf4; /* Green background for WHY */
+            font-size: 13.5px;
+        }
+
+        .why-section strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #166534;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+
+        .process-number {
+            border-right: 2px solid #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 0;
+            background: #f8fafc;
         }
 
         /* ── Full-page loading overlay ────────────── */
@@ -1220,7 +1378,7 @@
         .content-section {
             border-right: 1px solid #000;
             display: grid;
-            grid-template-rows: auto 1fr;
+            grid-template-rows: auto 1fr auto;
         }
 
         .what-section {
@@ -2299,6 +2457,19 @@
     <script src="/static/auth.js"></script>
 <script></script>
 <script></script>
+    <!-- APQP / FMEA MODAL -->
+    <div id="apqpModal" class="modal" style="display:none;">
+        <div class="modal-content" style="width: 70%; max-width: 800px; padding: 0;">
+            <div style="background: #1e293b; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin:0; font-size: 16px;">🛡️ APQP / Control Plan Data</h3>
+                <button onclick="document.getElementById('apqpModal').style.display='none'" style="background:none; border:none; color:white; font-size: 24px; cursor:pointer;">&times;</button>
+            </div>
+            <div id="apqpModalBody" style="padding: 24px; max-height: 70vh; overflow-y: auto;">
+                <!-- Table injected via JS -->
+            </div>
+        </div>
+    </div>
+
     <!-- HISTORY MODAL -->
     <div id="historyModal" class="modal" style="display:none;">
         <div class="modal-content"

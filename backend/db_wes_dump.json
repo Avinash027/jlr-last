@@ -1,0 +1,27 @@
+{
+  "video_wes": {
+    "_id": "699613845ef3d036a13e5316",
+    "filename": "WES-01-01.mp4",
+    "wes_number": "WES-01-01",
+    "element_id": "699613845ef3d036a13e5314",
+    "station_id": "699613835ef3d036a13e52a8",
+    "station_number": "ST-001",
+    "description": "Door Panel Trim \u2014 Component Placement",
+    "video_path": "uploads/WES-01-01.mp4",
+    "vtt_path": "uploads/WES-01-01.vtt",
+    "transcript": "This video covers the Component Placement process at Door Panel Trim.",
+    "transcript_translations": {
+      "en": "[en] Component Placement process at Door Panel Trim",
+      "hi": "[hi] Component Placement process at Door Panel Trim",
+      "mr": "[mr] Component Placement process at Door Panel Trim",
+      "sk": "[sk] Component Placement process at Door Panel Trim",
+      "ta": "[ta] Component Placement process at Door Panel Trim",
+      "te": "[te] Component Placement process at Door Panel Trim"
+    },
+    "detected_language": "en",
+    "uploaded_by": "699613825ef3d036a13e529d",
+    "uploaded_at": "2026-02-18T19:31:16.139000",
+    "is_corrected": true,
+    "review_status": "pending"
+  }
+}
