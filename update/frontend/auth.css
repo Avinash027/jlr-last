@@ -1,0 +1,304 @@
+/* ===== JLR PROFESSIONAL BRANDING SYSTEM ===== */
+:root {
+    --jlr-green: #004225;
+    /* Official British Racing Green vibe */
+    --jlr-green-light: #005a32;
+    --jlr-silver: #e5e7eb;
+    /* Aluminum / Silver accents */
+    --jlr-black: #0a0c0b;
+    /* Stealth Black */
+    --jlr-gold-muted: #8e795d;
+    /* Sophisticated Champagne highlight */
+
+    --auth-bg-overlay: radial-gradient(circle at center, rgba(0, 66, 37, 0.3) 0%, rgba(10, 12, 11, 0.95) 100%);
+    --glass-bg: rgba(15, 20, 18, 0.85);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --input-bg: rgba(255, 255, 255, 0.03);
+}
+
+/* ===== GLOBAL RESET ===== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--jlr-silver);
+    background: var(--auth-bg-overlay), url('background.png');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+}
+
+/* Subtle breathing background animation */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(0, 66, 37, 0.2) 0%, transparent 60%);
+    animation: pulseGlow 10s ease-in-out infinite alternate;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes pulseGlow {
+    from {
+        opacity: 0.4;
+        transform: scale(1);
+    }
+
+    to {
+        opacity: 0.8;
+        transform: scale(1.1);
+    }
+}
+
+/* ===== AUTH CONTAINER ===== */
+.auth-container {
+    width: 100%;
+    max-width: 460px;
+    z-index: 1;
+    perspective: 1000px;
+}
+
+/* ===== AUTH CARD (GLASSMORPHISM) ===== */
+.auth-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+    border-radius: 20px;
+    padding: 50px 40px;
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8);
+    position: relative;
+    overflow: hidden;
+    animation: cardReveal 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cardReveal {
+    from {
+        opacity: 0;
+        transform: translateY(30px) rotateX(-5deg);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) rotateX(0);
+    }
+}
+
+.auth-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.auth-header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffffff;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+
+.auth-header p {
+    font-size: 15px;
+    color: rgba(229, 231, 235, 0.6);
+    font-weight: 400;
+    letter-spacing: 0.5px;
+}
+
+/* ===== FORM STYLES ===== */
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.8);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+.form-group input,
+.form-group select {
+    padding: 15px 20px;
+    background: var(--input-bg);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    font-size: 15px;
+    color: white;
+    transition: all 0.3s ease;
+    outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--jlr-green);
+    box-shadow: 0 0 0 1px var(--jlr-green);
+}
+
+.form-group input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.form-group select option {
+    background: #1a1e1c;
+    color: white;
+}
+
+/* ===== BUTTONS ===== */
+.btn-primary {
+    margin-top: 10px;
+    padding: 18px;
+    background: var(--jlr-green);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 66, 37, 0.4);
+}
+
+.btn-primary:hover {
+    background: var(--jlr-green-light);
+    transform: translateY(-2px);
+    box-shadow: 0 15px 40px rgba(0, 66, 37, 0.6);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+}
+
+/* Shine Effect */
+.btn-primary::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -60%;
+    width: 20%;
+    height: 200%;
+    background: rgba(255, 255, 255, 0.1);
+    transform: rotate(30deg);
+    transition: all 0.6s ease;
+}
+
+.btn-primary:hover::after {
+    left: 120%;
+}
+
+/* ===== MESSAGES ===== */
+.error-message {
+    display: none;
+    padding: 15px;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 8px;
+    color: #fca5a5;
+    font-size: 13px;
+    text-align: center;
+}
+
+.error-message.show {
+    display: block;
+}
+
+.success-message {
+    display: none;
+    padding: 15px;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    border-radius: 8px;
+    color: #6ee7b7;
+    font-size: 13px;
+    text-align: center;
+}
+
+.success-message.show {
+    display: block;
+}
+
+/* ===== FOOTER ===== */
+.auth-footer {
+    text-align: center;
+    margin-top: 35px;
+    padding-top: 25px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.auth-footer p {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.4);
+    letter-spacing: 0.5px;
+}
+
+.auth-footer a {
+    color: var(--jlr-silver);
+    text-decoration: none;
+    font-weight: 600;
+    margin-left: 5px;
+    transition: color 0.3s ease;
+    border-bottom: 1px solid transparent;
+}
+
+.auth-footer a:hover {
+    color: white;
+    border-bottom-color: rgba(255, 255, 255, 0.5);
+}
+
+/* ===== DEFAULT CREDENTIALS (STEALTH BOX) ===== */
+.default-credentials {
+    margin-top: 30px;
+    padding: 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+}
+
+.default-credentials p {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+    margin-bottom: 5px;
+}
+
+.default-credentials code {
+    color: var(--jlr-green-light);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 40px 25px;
+        margin: 10px;
+    }
+}

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WES - Work Experience Sheet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=10">
+</head>
+
+
+<body>
+    <!-- TOP HEADER SECTION (GSPS, Operator, WES, QPS) -->
+    <div class="top-header">
+        <div class="header-field">
+            <label>GSPS</label>
+            <input type="text" id="gspsNo" placeholder="Enter GSPS Number">
+        </div>
+        <div class="header-field">
+            <label>Operator</label>
+            <input type="text" id="operatorName" placeholder="Enter Operator Name">
+        </div>
+        <div class="header-field">
+            <label>WES</label>
+            <input type="text" id="wesNo" placeholder="Enter WES Number">
+        </div>
+        <div class="header-field">
+            <label>QPS</label>
+            <input type="text" id="qpsNo" placeholder="Enter QPS Number">
+        </div>
+    </div>
+
+    <!-- CONTROL BAR (Upload, Progress, View Full Video, Print, Language) -->
+    <div class="control-bar">
+        <div class="control-left">
+            <input type="file" id="videoFile" accept="video/*" style="display:none;">
+            <button class="upload-btn" onclick="document.getElementById('videoFile').click()">
+                📁 Upload Video
+            </button>
+            <div class="progress-container" id="progressContainer" style="display:none;">
+                <div class="progress-bar" id="progressBar"></div>
+                <span class="progress-text" id="progressText">Processing...</span>
+            </div>
+        </div>
+
+        <div class="control-right">
+            <button class="icon-btn" id="viewFullVideoBtn" title="View Full Video" style="display:none;">
+                ▶️ View Full Video
+            </button>
+            <button class="icon-btn" id="printBtn" title="Print WES Sheet">
+                🖨️ Print WES
+            </button>
+            <select id="languageDropdown" class="language-select">
+                <option value="en">English</option>
+                <option value="hi">हिंदी</option>
+                <option value="mr">मराठी</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- SCROLLABLE WES TABLE -->
+    <div class="wes-container" id="wesContainer">
+        <div id="wesRows">
+            <!-- Rows will be dynamically inserted here -->
+        </div>
+    </div>
+
+    <!-- EMPTY STATE (Before upload) -->
+    <div class="empty-state" id="emptyState">
+        <div class="empty-icon">📹</div>
+        <h2>No Video Uploaded</h2>
+        <p>Click "Upload Video" to start processing and generate WES sheet</p>
+    </div>
+
+    <!-- CENTER MODAL VIDEO PLAYER -->
+    <div id="videoModal" class="video-modal">
+        <div class="modal-backdrop">
+            <div class="modal-content">
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+                <video id="modalVideo" controls autoplay>
+                    <source id="modalSource" src="" type="video/mp4">
+                </video>
+                <div class="modal-controls">
+                    <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+                    <button onclick="popoutVideo()">↗️ Pop Out</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FULL VIDEO MODAL -->
+    <div id="fullVideoModal" class="video-modal">
+        <div class="modal-backdrop">
+            <div class="modal-content">
+                <button class="modal-close" onclick="closeFullVideoModal()">&times;</button>
+                <video id="fullVideo" controls autoplay>
+                    <track id="captionTrack" kind="subtitles" srclang="en" label="English">
+                </video>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=10"></script>
+</body>
+
+</html>

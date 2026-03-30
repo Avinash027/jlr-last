@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production / QA Dashboard — JLR WES</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* ── reuse all WES-table styles from user.html inline block ── */
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        .status-completed {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-in-progress {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-not-started {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .main-container {
+            padding: 12px 16px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .section-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .section-header {
+            font-size: 16px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .collapse-icon {
+            color: #6366f1;
+            font-size: 20px;
+            transition: transform 0.3s;
+        }
+
+        .collapse-icon.collapsed {
+            transform: rotate(-90deg);
+        }
+
+        .collapsible-content {
+            max-height: 5000px;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .collapsible-content.hidden {
+            max-height: 0;
+        }
+
+        /* ── NEW / FETCH toggle ─────────────────────────── */
+        .mode-toggle {
+            display: flex;
+            background: #f3f4f6;
+            border-radius: 8px;
+            padding: 3px;
+            gap: 2px;
+        }
+
+        .mode-toggle-btn {
+            padding: 5px 18px;
+            border: none;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .6px;
+            text-transform: uppercase;
+            cursor: pointer;
+            background: transparent;
+            color: #6b7280;
+            transition: all .18s;
+        }
+
+        .mode-toggle-btn.active {
+            background: #fff;
+            color: #111827;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+        }
+
+        .mode-toggle-btn.active.fetch-active {
+            background: #4f46e5;
+            color: #fff;
+        }
+
+        /* ── CORRECTIONS LIST ─────────────────────────── */
+        .corrections-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1.5px solid #f3f4f6;
+            border-radius: 12px;
+            padding: 15px;
+            background: #f9fafb;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .correction-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: white;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 12px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .correction-item:hover {
+            border-color: #ef4444;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+
+        .correction-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .correction-wes {
+            font-weight: 800;
+            color: #b91c1c;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .correction-desc {
+            font-size: 12px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .correction-date {
+            font-size: 10px;
+            color: #9ca3af;
+        }
+
+        .btn-view-correction {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.2);
+        }
+
+        .btn-view-correction:hover {
+            background: #dc2626;
+            box-shadow: 0 6px 10px -1px rgba(239, 68, 68, 0.3);
+        }
+
+        .mode-toggle-btn.corrections-active {
+            background: #ef4444 !important;
+            color: white !important;
+        }
+
+        /* ── Fetch panel ─────────────────────────────────── */
+        .fetch-panel {
+            display: none;
+            gap: 16px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            padding: 4px 0 8px;
+        }
+
+        .fetch-panel.visible {
+            display: flex;
+        }
+
+        .fetch-select {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .fetch-select label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            color: #6b7280;
+        }
+
+        .fetch-select select {
+            padding: 9px 12px;
+            border: 1.5px solid #d1d5db;
+            border-radius: 7px;
+            font-size: 13px;
+            font-family: inherit;
+            background: #fff;
+            color: #111827;
+            cursor: pointer;
+            transition: border-color .2s;
+        }
+
+        .fetch-select select:focus {
+            outline: none;
+            border-color: #6366f1;
+        }
+
+        .fetch-select select:disabled {
+            background: #f9fafb;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .btn-fetch-load {
+            padding: 10px 26px;
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all .2s;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, .3);
+            align-self: flex-end;
+            margin-bottom: 1px;
+        }
+
+        .btn-fetch-load:hover {
+            background: #4338ca;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(79, 70, 229, .4);
+        }
+
+        .btn-fetch-load:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .fetch-status {
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: 6px;
+            min-height: 18px;
+        }
+
+        /* mode badge */
+        .mode-badge {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .creator-badge {
+            background: #ede9fe;
+            color: #6d28d9;
+            border: 2px solid #8b5cf6;
+        }
+
+        /* ── Creator form inputs ── */
+        .creator-fields {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .creator-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .creator-field label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #374151;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .creator-field input,
+        .creator-field textarea {
+            padding: 9px 12px;
+            border: 1.5px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+            background: #fff;
+            transition: border-color 0.2s;
+        }
+
+        .creator-field input:focus,
+        .creator-field textarea:focus {
+            outline: none;
+            border-color: #6366f1;
+            background: #f5f3ff;
+        }
+
+        .creator-field input.wide {
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+        }
+
+        .creator-field textarea {
+            resize: vertical;
+            min-height: 54px;
+        }
+
+        /* save button */
+        .btn-save-wes {
+            padding: 10px 28px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+        }
+
+        .btn-save-wes:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
+        }
+
+        .btn-save-wes:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ── WES container (copy from user.html inline block) ── */
+        .wes-container {
+            width: 100%;
+            margin: 12px 0;
+            background: #fff;
+            border: 2px solid #000;
+            padding: 4px;
+            box-sizing: border-box;
+        }
+
+        .wes-container .bold {
+            font-weight: bold;
+        }
+
+        .wes-container .center {
+            text-align: center;
+        }
+
+        .wes-container .gray {
+            background: #f0f0f0;
+        }
+
+        .wes-container .f10 {
+            font-size: 11px;
+        }
+
+        .wes-container .f11 {
+            font-size: 12px;
+        }
+
+        .wes-container .f12 {
+            font-size: 14px;
+        }
+
+        .wes-container .brand-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 10px;
+            border-bottom: 2px solid #000;
+            margin-bottom: 4px;
+        }
+
+        .wes-container .brand-title {
+            font-size: 32px;
+            font-weight: bold;
+            flex-grow: 1;
+            text-align: center;
+            margin-left: 120px;
+            color: #000;
+        }
+
+        .wes-container .master-wrapper {
+            display: flex;
+            width: 100%;
+            border: 2px solid #000;
+        }
+
+        .wes-container .left-half {
+            width: 60%;
+            border-right: 1px solid #000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .wes-container .right-half {
+            width: 40%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .wes-container table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin: 0;
+        }
+
+        .wes-container td {
+            padding: 6px 8px;
+            vertical-align: top;
+            color: #000;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 13px;
+        }
+
+        .wes-container .left-half td {
+            border-bottom: 1px solid #000;
+            border-right: 1px solid #000;
+        }
+
+        .wes-container .left-half td:last-child {
+            border-right: none;
+        }
+
+        .wes-container .right-half td {
+            border-bottom: 1px solid #000;
+            border-right: 1px solid #000;
+        }
+
+        .wes-container .right-half td:last-child {
+            border-right: none;
+        }
+
+        .wes-container .left-half tr:last-child td,
+        .wes-container .right-half tr:last-child td {
+            border-bottom: none;
+        }
+
+        .wes-container .row-h1 {
+            height: 35px;
+        }
+
+        .wes-container .row-h2 {
+            height: 80px;
+        }
+
+        .wes-container .row-h3 {
+            height: 48px;
+        }
+
+        .wes-container .row-h4 {
+            height: 48px;
+        }
+
+        .wes-container .row-h5 {
+            height: 48px;
+        }
+
+        /* icons */
+        .wes-container .icon-oval {
+            border: 1.5px solid #000;
+            border-radius: 50%;
+            width: 22px;
+            height: 10px;
+            display: inline-block;
+            vertical-align: middle;
+            margin-top: -2px;
+        }
+
+        .wes-container .diamond {
+            transform: rotate(45deg);
+            width: 10px;
+            height: 10px;
+            border: 1px solid #000;
+            display: inline-block;
+            background: #FF9900;
+            vertical-align: middle;
+            margin: 0 4px;
+            margin-top: -2px;
+        }
+
+        .wes-container .cross {
+            color: #00B050;
+            font-weight: bold;
+            font-size: 16px;
+            vertical-align: middle;
+            line-height: 10px;
+        }
+
+        .wes-container .icon-box {
+            border: 1.5px solid #000;
+            padding: 0 4px;
+            font-weight: bold;
+            display: inline-block;
+            vertical-align: middle;
+            line-height: 12px;
+        }
+
+        .wes-container .icon-tri {
+            border: 1.5px solid #000;
+            padding: 0 3px;
+            font-size: 10px;
+            display: inline-block;
+            vertical-align: middle;
+            position: relative;
+            line-height: 12px;
+        }
+
+        /* ── Upload zone ── */
+        .upload-zone {
+            border: 3px dashed #a5b4fc;
+            border-radius: 16px;
+            padding: 48px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: linear-gradient(135deg, #f5f3ff, #ede9fe);
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: #6366f1;
+            background: linear-gradient(135deg, #ede9fe, #ddd6fe);
+        }
+
+        .upload-zone h3 {
+            font-size: 20px;
+            color: #4f46e5;
+            margin-bottom: 8px;
+        }
+
+        .upload-zone p {
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .upload-zone .upload-icon {
+            font-size: 52px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        /* processing bar */
+        .processing-bar-wrap {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .processing-bar-outer {
+            background: #e5e7eb;
+            border-radius: 10px;
+            height: 18px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .processing-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
+            border-radius: 10px;
+            transition: width 0.4s ease;
+        }
+
+        .processing-label {
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #6366f1;
+            margin-top: 8px;
+        }
+
+        /* ── WES step rows ── */
+        .wes-rows-container {
+            border-top: 2px solid #000;
+            margin-top: 10px;
+        }
+
+        .wes-column-headers {
+            display: grid;
+            grid-template-columns: 150px 1fr 350px;
+            background: #003366;
+            color: white;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .col-header {
+            padding: 8px 12px;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+        }
+
+        .col-header:last-child {
+            border-right: none;
+        }
+
+        .wes-row {
+            display: grid;
+            grid-template-columns: 150px 1fr 350px;
+            border-bottom: 1px solid #ccc;
+            min-height: 140px;
+            animation: fadeInRow 0.3s ease forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeInRow {
+            from {
+                opacity: 0;
+                transform: translateY(10px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .wes-row.step-completed {
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+            border-left: 4px solid #10b981;
+        }
+
+        /* Process Number — vertical column */
+        .process-number {
+            border-right: 1px solid #000;
+            font-size: 13px;
+            font-weight: bold;
+            color: #003366;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            text-align: center;
+            background: #f8faff;
+            overflow: hidden;
+            min-width: 80px;
+        }
+
+        .process-step-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 4px 6px;
+            border-bottom: 1px solid #d1d5db;
+            font-size: 13px;
+            font-weight: 700;
+            color: #003366;
+            line-height: 1.3;
+        }
+
+        /* small EDIT button row */
+        .edit-btn-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 5px 4px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .edit-btn {
+            padding: 4px 12px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 6px rgba(245, 158, 11, .4);
+        }
+
+        .edit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(245, 158, 11, .5);
+        }
+
+        /* Icon selector area */
+        .step-icon-picker {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 6px 4px;
+            align-items: center;
+            flex: 1;
+        }
+
+        .icon-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 3px 6px;
+            border-radius: 5px;
+            border: 1.5px solid #d1d5db;
+            background: #fff;
+            cursor: pointer;
+            transition: all .15s;
+            width: 100%;
+            font-size: 10px;
+            color: #374151;
+            user-select: none;
+        }
+
+        .icon-chip:hover {
+            border-color: #6366f1;
+            background: #f0f0ff;
+        }
+
+        .icon-chip.selected-safety {
+            background: #d1fae5;
+            border-color: #00B050;
+        }
+
+        .icon-chip.selected-quality {
+            background: #fef3c7;
+            border-color: #FF9900;
+        }
+
+        .icon-chip.selected-knack {
+            background: #ede9fe;
+            border-color: #7c3aed;
+        }
+
+        .icon-chip.selected-env {
+            background: #dbeafe;
+            border-color: #2563eb;
+        }
+
+        .icon-chip.selected-critical {
+            background: #fee2e2;
+            border-color: #dc2626;
+        }
+
+        /* Selected icons display (read-only in normal mode) */
+        .step-icons-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 4px;
+            flex: 1;
+        }
+
+        .process-step-icon-col {
+            display: none;
+            /* replaced by step-icon-picker */
+        }
+
+        .wes-icon-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .content-section {
+            border-right: 1px solid #000;
+            display: grid;
+            grid-template-rows: auto 1fr;
+        }
+
+        .what-section {
+            padding: 8px 12px;
+            border-bottom: 1px solid #ccc;
+            background: #fffbeb;
+        }
+
+        .what-section strong {
+            display: block;
+            font-size: 11px;
+            color: #92400e;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .what-section p {
+            font-size: 13px;
+            color: #1f2937;
+            line-height: 1.5;
+        }
+
+        .how-why-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .how-section {
+            padding: 8px 12px;
+            border-right: 1px solid #ccc;
+            background: #f0f9ff;
+        }
+
+        .how-section strong {
+            display: block;
+            font-size: 11px;
+            color: #1e40af;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .how-section p {
+            font-size: 13px;
+            color: #1f2937;
+            line-height: 1.5;
+        }
+
+        .why-section {
+            padding: 8px 12px;
+            background: #f0fdf4;
+        }
+
+        .why-section strong {
+            display: block;
+            font-size: 11px;
+            color: #166534;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .why-section p {
+            font-size: 13px;
+            color: #1f2937;
+            line-height: 1.5;
+        }
+
+        .video-thumbnail-container {
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1f2937;
+            transition: all 0.3s;
+        }
+
+        .video-thumbnail-container:hover .play-overlay {
+            opacity: 1;
+        }
+
+        .video-thumbnail-container:hover {
+            background: #111827;
+        }
+
+        .video-thumbnail {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.8;
+        }
+
+        .play-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.7;
+            transition: opacity 0.3s;
+        }
+
+        .play-icon {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: #6366f1;
+            padding-left: 4px;
+        }
+
+        .thumbnail-caption {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        /* ── Edit mode ── */
+        .edit-mode .what-section,
+        .edit-mode .how-section,
+        .edit-mode .why-section {
+            background: linear-gradient(135deg, #fffbeb, #fef3c7) !important;
+            border: 2px dashed #f59e0b !important;
+        }
+
+        .edit-textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #f59e0b;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 70px;
+        }
+
+        .edit-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            justify-content: flex-end;
+        }
+
+        .btn-edit-save {
+            padding: 8px 18px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-edit-cancel {
+            padding: 8px 18px;
+            background: #64748b;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* ── Comments ── */
+        .comments-section {
+            margin-top: 12px;
+            padding: 14px;
+            background: #fffbeb;
+            border-left: 4px solid #f59e0b;
+            border-radius: 8px;
+        }
+
+        .comments-section h4 {
+            color: #92400e;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .comment-item {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+        }
+
+        .comment-item.flagged {
+            border-left: 4px solid #ef4444;
+        }
+
+        .comment-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .comment-author {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 12px;
+        }
+
+        .comment-time {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .comment-text {
+            font-size: 12px;
+            color: #334155;
+            line-height: 1.5;
+        }
+
+        .flag-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #fee2e2;
+            color: #dc2626;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 6px;
+        }
+
+        /* ── Video Modal ── */
+        .video-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            animation: fadeIn 0.3s;
+        }
+
+        .video-modal-content {
+            position: relative;
+            margin: 3% auto;
+            width: 90%;
+            max-width: 900px;
+        }
+
+        .video-modal-close {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            color: white;
+            font-size: 36px;
+            cursor: pointer;
+            background: none;
+            border: none;
+            transition: transform 0.2s;
+        }
+
+        .video-modal-close:hover {
+            transform: scale(1.2);
+        }
+
+        .video-modal-content video {
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        /* empty state */
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #9ca3af;
+        }
+
+        .empty-state-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        /* ── NAVBAR ─────────────────────────────────────── */
+        .creator-navbar {
+            background: #111827;
+            padding: 0 28px;
+            height: 58px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .creator-nav-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .creator-nav-logo {
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            /* white logo on dark bg */
+            opacity: .92;
+        }
+
+        .creator-nav-divider {
+            width: 1px;
+            height: 22px;
+            background: rgba(255, 255, 255, .15);
+        }
+
+        .creator-nav-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e5e7eb;
+            letter-spacing: .3px;
+        }
+
+        .creator-nav-center {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .creator-mode-pill {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            padding: 5px 16px;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(99, 102, 241, .4);
+        }
+
+        .creator-nav-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .creator-user-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, .07);
+            border: 1px solid rgba(255, 255, 255, .1);
+            border-radius: 30px;
+            padding: 5px 14px 5px 6px;
+            cursor: default;
+        }
+
+        .creator-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #4f46e5;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .5px;
+        }
+
+        .creator-username {
+            font-size: 12px;
+            font-weight: 600;
+            color: #d1d5db;
+        }
+
+        .creator-role-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+
+        .creator-logout-btn {
+            padding: 7px 18px;
+            background: transparent;
+            border: 1.5px solid rgba(255, 255, 255, .2);
+            border-radius: 8px;
+            color: #9ca3af;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+        .creator-logout-btn:hover {
+            background: rgba(239, 68, 68, .15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+    
+        /* ── Loading Indicator — animated spinner ─── */
+        .loading-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            color: #6366f1;
+            font-weight: 600;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        }
+        .loading-indicator::before {
+            content: '';
+            width: 22px;
+            height: 22px;
+            border: 3px solid #e0e7ff;
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-indicator.hidden { display: none; }
+        /* ── Full-page loading overlay ────────────── */
+        #pageLoadingOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255,255,255,0.78);
+            backdrop-filter: blur(4px);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        #pageLoadingOverlay.visible { opacity: 1; pointer-events: all; }
+        .overlay-spinner {
+            width: 52px;
+            height: 52px;
+            border: 5px solid #e0e7ff;
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .overlay-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            color: #4f46e5;
+            letter-spacing: 0.3px;
+        }
+        /* ── Button spinner ──────────────────────── */
+        .btn-loading {
+            position: relative;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        .btn-loading::after {
+            content: '';
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255,255,255,0.4);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        /* ── Card animations ─────────────────────── */
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        </style>
+</head>
+
+<body>
+
+    <!-- ══ NAVBAR ══ -->
+    
+    <!-- PAGE LOADING OVERLAY -->
+    <div id="pageLoadingOverlay">
+        <div class="overlay-spinner"></div>
+        <div class="overlay-text" id="overlayText">Loading WES data&#x2026;</div>
+    </div>
+
+    <!-- CENTRE-SCREEN MODAL ALERT -->
+    <div id="jlrAlertOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);z-index:99999;align-items:center;justify-content:center;">
+        <div id="jlrAlertBox" style="background:#fff;border-radius:20px;width:100%;max-width:420px;margin:20px;box-shadow:0 24px 64px rgba(15,23,42,0.22);overflow:hidden;animation:slideUp .25s ease;">
+            <div id="jlrAlertHeader" style="padding:24px 28px 0;display:flex;align-items:flex-start;gap:14px;">
+                <div id="jlrAlertIcon" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;"></div>
+                <div style="flex:1;">
+                    <div id="jlrAlertTitle" style="font-family:'Inter',sans-serif;font-size:16px;font-weight:700;color:#0f172a;"></div>
+                    <div id="jlrAlertMsg" style="font-family:'Inter',sans-serif;font-size:13px;color:#475569;margin-top:4px;line-height:1.5;"></div>
+                </div>
+            </div>
+            <div id="jlrAlertBtns" style="padding:20px 28px 24px;display:flex;justify-content:flex-end;gap:10px;margin-top:8px;"></div>
+        </div>
+    </div>
+
+<nav class="creator-navbar">
+        <!-- Left: Logo + page title -->
+        <div class="creator-nav-left">
+            <img src="/static/image.png" alt="JLR" class="creator-nav-logo">
+            <div class="creator-nav-divider"></div>
+            <span class="creator-nav-title">WES Content Studio</span>
+        </div>
+
+        <!-- Centre: Mode pill -->
+        <div class="creator-nav-center">
+            <span class="creator-mode-pill">✦ Creator Mode</span>
+        </div>
+
+        <!-- Right: User pill + logout -->
+        <div class="creator-nav-right">
+            <div class="creator-user-pill">
+                <div class="creator-avatar" id="userAvatar"></div>
+                <span class="creator-username" id="creatorUsername">Creator</span>
+                <div class="creator-role-dot" title="Online"></div>
+            </div>
+            <button class="creator-logout-btn" onclick="handleLogout()">Log out</button>
+        </div>
+    </nav>
+
+    <div class="main-container">
+
+        <!-- ══ SECTION 1: WES Details Form ══ -->
+        <div class="section-card">
+            <div class="section-header" id="detailsHeaderToggle">
+                <div style="display:flex;align-items:center;gap:14px;">
+                    <span style="font-size:16px;font-weight:700;color:#1f2937;">WES DETAILS</span>
+                    <!-- NEW / FETCH toggle -->
+                    <div class="mode-toggle" onclick="event.stopPropagation()">
+                        <button class="mode-toggle-btn active" id="toggleNew" onclick="setCreatorMode('new')">+
+                            New</button>
+                        <button class="mode-toggle-btn" id="toggleFetch" onclick="setCreatorMode('fetch')">↓
+                            Fetch</button>
+                        <button class="mode-toggle-btn" id="toggleCorrections" onclick="setCreatorMode('corrections')">⚠
+                            Corrections</button>
+                        <button class="mode-toggle-btn" id="toggleQPS" onclick="setCreatorMode('qps')">👷
+                            QPS Allotment</button>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;" onclick="event.stopPropagation()">
+                    <span class="mode-badge creator-badge">CREATOR MODE</span>
+                    <span class="collapse-icon" id="detailsCollapseIcon">▼</span>
+                </div>
+            </div>
+
+            <!-- FETCH PANEL (hidden by default) -->
+            <div class="fetch-panel" id="fetchPanel">
+                <div class="fetch-select">
+                    <label>Line</label>
+                    <select id="f_line" onchange="onFetchLineChange()">
+                        <option value="">Loading lines...</option>
+                    </select>
+                </div>
+                <div class="fetch-select">
+                    <label>Station</label>
+                    <select id="f_station" onchange="onFetchStationChange()" disabled>
+                        <option value="">Select line first</option>
+                    </select>
+                </div>
+                <div class="fetch-select">
+                    <label>Operator / QPS</label>
+                    <select id="f_qps" onchange="onFetchQPSChange()" disabled>
+                        <option value="">Select station first</option>
+                    </select>
+                </div>
+                <div class="fetch-select">
+                    <label>WES</label>
+                    <select id="f_wes" disabled>
+                        <option value="">Select QPS first</option>
+                    </select>
+                </div>
+                <button class="btn-fetch-load" id="fetchLoadBtn" onclick="fetchAndLoadWES()" disabled>Load WES</button>
+            </div>
+
+            <!-- CORRECTIONS PANEL -->
+            <div class="fetch-panel" id="correctionsPanel"
+                style="display:none; flex-direction: column; gap: 15px; width: 100%;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+                    <div style="font-size: 14px; font-weight: 700; color: #374151;">Flagged for Review</div>
+                    <button onclick="loadCorrections()"
+                        style="background:none; border:none; color:#6366f1; font-size:12px; font-weight:600; cursor:pointer; display: flex; align-items:center; gap:4px;">
+                        <span>↻ Refresh List</span>
+                    </button>
+                </div>
+                <div id="correctionsList" class="corrections-list">
+                    <div style="text-align:center; padding: 20px; color:#9ca3af; font-size:13px;">Click Refresh to load
+                        flagged records</div>
+                </div>
+            </div>
+
+            <!-- QPS ALLOTMENT PANEL -->
+            <div id="qpsPanel" style="display:none; flex-direction: column; gap: 15px; width: 100%; margin-top: 10px; border-top: 1px solid #e5e7eb; padding-top: 15px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+                    <div style="font-size: 14px; font-weight: 700; color: #374151;">Allot QPS (Qualified Personnel)</div>
+                    <button onclick="loadQualifiedPersonnel()"
+                        style="background:none; border:none; color:#6366f1; font-size:12px; font-weight:600; cursor:pointer; display: flex; align-items:center; gap:4px;">
+                        <span>↻ Refresh Operators</span>
+                    </button>
+                </div>
+                <div class="md-table-wrap" style="border: 1.5px solid #f3f4f6; border-radius: 12px; overflow: hidden; background: #f9fafb;">
+                    <table class="md-table" style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                        <thead style="background: #f3f4f6; border-bottom: 1px solid #e5e7eb;">
+                            <tr>
+                                <th style="padding: 10px; text-align: left; color: #4b5563;">Operator Name</th>
+                                <th style="padding: 10px; text-align: center; color: #4b5563;">Assigned Stations</th>
+                                <th style="padding: 10px; text-align: center; color: #4b5563;">WES Count</th>
+                                <th style="padding: 10px; text-align: center; color: #4b5563;">Status</th>
+                                <th style="padding: 10px; text-align: center; color: #4b5563;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="qps-tbody">
+                            <tr><td colspan="5" style="padding: 30px; text-align: center; color: #9ca3af;">Click Refresh to load</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="fetch-status" id="fetchStatus"></div>
+
+            <div class="collapsible-content" id="detailsContent">
+                <!-- Row 1: Core identifiers -->
+                <div class="creator-fields" style="margin-bottom:14px;">
+                    <div class="creator-field">
+                        <label>Line <span style="color:red">*</span></label>
+                        <select id="c_line" class="wide" onchange="onLineSelectChange()">
+                            <option value="">Loading lines...</option>
+                        </select>
+                    </div>
+                    <div class="creator-field">
+                        <label>Station <span style="color:red">*</span></label>
+                        <select id="c_station" class="wide" onchange="onStationSelectChange()" disabled>
+                            <option value="">Select line first</option>
+                        </select>
+                    </div>
+                    <div class="creator-field">
+                        <label>Operator / QPS <span style="color:red">*</span></label>
+                        <select id="c_qps" class="wide" onchange="onQPSSelectChange()" disabled>
+                            <option value="">Select station first</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 2: WES + GSPAS + Description -->
+                <div class="creator-fields" style="margin-bottom:14px;">
+                    <div class="creator-field">
+                        <label>WES Number <span style="font-weight:400;color:#9ca3af;">(auto-generated)</span></label>
+                        <input type="text" id="c_wesNo" placeholder="WES-01-01" class="wide">
+                    </div>
+                    <div class="creator-field" style="grid-column: span 2;">
+                        <label>GSPAS Selection <span style="color:red">*</span></label>
+                        <div style="display:flex;gap:8px">
+                            <select id="c_gspas_select" onchange="onGspasSelectChange()" disabled style="flex:1;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;background:#fff;cursor:pointer">
+                                <option value="">— Select QPS first —</option>
+                            </select>
+                            <button type="button" id="btn-upload-gspas" style="display:none;padding:0 12px;background:#6366f1;color:white;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer" onclick="document.getElementById('c_gspas_file').click()">+ UPLOAD EXCEL</button>
+                            <input type="file" id="c_gspas_file" accept=".xlsx,.xls" style="display:none" onchange="handleGspasUpload(this)">
+                        </div>
+                    </div>
+                    
+                    <div class="creator-field" style="grid-column: 1/-1">
+                        <label>Process Heading / Description <span style="color:#6b7280;font-size:11px">— If blank, Gemini will auto-fill</span></label>
+                        <input type="text" id="c_desc" placeholder="e.g. Door Panel Trim — Torque Tightening">
+                    </div>
+                    
+                    <!-- Element Preview Table -->
+                    <div id="gspas-elem-preview" style="display:none;grid-column:1/-1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;margin-top:10px">
+                        <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📋 GSPAS Elements — Detected from Excel</div>
+                        <div style="overflow-x:auto">
+                        <table style="width:100%;border-collapse:collapse;font-size:11px">
+                            <thead><tr style="background:#dcfce7">
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">#</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Elem No</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Element Text (WHAT)</th>
+                                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #bbf7d0">Tools / Parts</th>
+                            </tr></thead>
+                            <tbody id="gspas-elem-tbody"></tbody>
+                        </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Dept / Area / Model / Spec + Tool info -->
+                <div class="creator-fields" style="margin-bottom:14px; grid-template-columns:repeat(4,1fr);">
+                    <div class="creator-field">
+                        <label>Dept</label>
+                        <input type="text" id="c_dept" placeholder="Assembly">
+                    </div>
+                    <div class="creator-field">
+                        <label>Area</label>
+                        <input type="text" id="c_area" placeholder="Body">
+                    </div>
+                    <div class="creator-field">
+                        <label>Model</label>
+                        <input type="text" id="c_model" placeholder="XF">
+                    </div>
+                    <div class="creator-field">
+                        <label>Spec</label>
+                        <input type="text" id="c_spec" placeholder="All">
+                    </div>
+                </div>
+                <div class="creator-fields" style="margin-bottom:18px; grid-template-columns:1fr 1fr 80px 80px;">
+                    <div class="creator-field">
+                        <label>Tool</label>
+                        <input type="text" id="c_tool" placeholder="e.g. Torque Wrench 25Nm">
+                    </div>
+                    <div class="creator-field">
+                        <label>Attachment</label>
+                        <input type="text" id="c_attachment" placeholder="e.g. Standard Bit">
+                    </div>
+                    <div class="creator-field">
+                        <label>NOM</label>
+                        <input type="text" id="c_nom" placeholder="25">
+                    </div>
+                    <div class="creator-field">
+                        <label>VAR</label>
+                        <input type="text" id="c_var" placeholder="±2">
+                    </div>
+                </div>
+
+                <!-- Care Points + Save -->
+                <div style="display:flex;gap:14px;align-items:flex-end;">
+                    <div class="creator-field" style="flex:1;">
+                        <label>Safety / Quality / Ergonomic Care Points</label>
+                        <textarea id="c_care"
+                            placeholder="e.g. Ensure correct torque and orientation for component placement"></textarea>
+                    </div>
+                    <button class="btn-save-wes" id="saveDetailsBtn" onclick="handleSaveDetails()">
+                        💾 SAVE &amp; CONTINUE
+                    </button>
+                </div>
+
+                <div id="detailsError" style="color:#ef4444;font-size:13px;margin-top:8px;display:none;"></div>
+            </div>
+        </div>
+
+        <!-- ══ SECTION 2: WES Sheet Header (shown after save) ══ -->
+        <div class="section-card" id="wesHeaderCard" style="display:none;">
+            <div class="section-header" id="wesSheetHeaderToggle">
+                <span>WES HEADER (COLLAPSEABLE)</span>
+                <div style="display:flex;align-items:center;gap:12px;" onclick="event.stopPropagation()">
+                    <select id="languageSelectCreator" onchange="updateCreatorLanguage(this.value)"
+                        style="padding:5px 8px;border:1.5px solid #d1d5db;border-radius:6px;font-size:12px;background:white;cursor:pointer;">
+                        <option value="en">🇬🇧 English</option>
+                        <option value="hi">🇮🇳 Hindi</option>
+                        <option value="mr">🇮🇳 Marathi</option>
+                        <option value="sk">🇸🇰 Slovak</option>
+                        <option value="ta">🇮🇳 Tamil</option>
+                        <option value="te">🇮🇳 Telugu</option>
+                    </select>
+                    <button id="viewTranscriptBtn" onclick="viewTranscript()"
+                        style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">
+                        📄 Transcript
+                    </button>
+                    <span class="mode-badge creator-badge">CREATOR MODE</span>
+                    <span class="collapse-icon">▼</span>
+                </div>
+            </div>
+
+            <div class="collapsible-content" id="wesSheetContent">
+                <div class="wes-container">
+                    <!-- Brand Header -->
+                    <div class="brand-header">
+                        <div class="brand-title">Work Element Sheet</div>
+                        <div style="display:flex;align-items:center;">
+                            <img src="/static/image.png" alt="Jaguar Land Rover"
+                                style="height:36px;object-fit:contain;">
+                        </div>
+                    </div>
+
+                    <!-- Master Left/Right split -->
+                    <div class="master-wrapper">
+                        <!-- LEFT HALF -->
+                        <div class="left-half">
+                            <table>
+                                <tr class="row-h1 gray center bold f12">
+                                    <td style="width:10%;">WES No.</td>
+                                    <td style="width:12%;">QPS No.</td>
+                                    <td style="width:38%;">Element Description</td>
+                                    <td style="width:6%;">VA</td>
+                                    <td style="width:6%;">ENVA</td>
+                                    <td style="width:6%;">NVA</td>
+                                    <td style="width:12%;">Date</td>
+                                </tr>
+                                <tr class="row-h2">
+                                    <td id="wesNo"></td>
+                                    <td id="qpsNo"></td>
+                                    <td class="f12" id="elementDesc"></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td class="center f12" id="wesDate"></td>
+                                </tr>
+                                <tr class="row-h3">
+                                    <td colspan="7" class="bold gray f12">GSPAS No.:
+                                        <span style="font-weight:normal;" id="gspasNo"></span>
+                                    </td>
+                                </tr>
+                                <tr class="row-h4 gray center bold f12">
+                                    <td colspan="2" style="width:22%;">Tool</td>
+                                    <td colspan="3" style="width:50%;">Attachment</td>
+                                    <td class="f10">NOM</td>
+                                    <td class="f10">VAR</td>
+                                </tr>
+                                <tr class="row-h5">
+                                    <td colspan="2" class="f11" id="toolContent"></td>
+                                    <td colspan="3" class="f11" id="attachmentContent"></td>
+                                    <td id="nomContent"></td>
+                                    <td id="varContent"></td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- RIGHT HALF -->
+                        <div class="right-half">
+                            <table style="height:100%;">
+                                <tr class="row-h1 bold f11 center gray" style="background:#fff;">
+                                    <td colspan="2" style="padding-top:8px;">
+                                        WES Icons &nbsp;
+                                        Knack <div class="icon-oval"></div> &nbsp;
+                                        Quality <div class="diamond"></div> &nbsp;
+                                        Safety <span class="cross">+</span> &nbsp;
+                                        Env <span class="icon-box">E</span> &nbsp;
+                                        Critical <div class="icon-tri">▽<span
+                                                style="font-size:7px;position:absolute;top:3px;left:4px;">c</span></div>
+                                    </td>
+                                </tr>
+                                <tr class="row-h2">
+                                    <td style="width:65%;vertical-align:middle;" class="gray bold center f12">
+                                        Safety / Quality / Ergonomic Care Points
+                                    </td>
+                                    <td style="width:35%;padding:0;">
+                                        <table style="height:100%;">
+                                            <tr>
+                                                <td style="width:35%;border-right:1px solid #000;border-bottom:none;vertical-align:middle;"
+                                                    class="gray bold center f11">Dept</td>
+                                                <td style="border-bottom:none;" id="department"></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                <tr class="row-h3">
+                                    <td rowspan="3" style="padding:0;">
+                                        <div style="display:flex;height:100%;">
+                                            <div style="width:10%;border-right:1px solid #000;"></div>
+                                            <div style="width:80%;padding:4px;font-size:11px;" id="carePoint"></div>
+                                            <div style="width:10%;border-left:1px solid #000;"></div>
+                                        </div>
+                                    </td>
+                                    <td style="padding:0;">
+                                        <table style="height:100%;">
+                                            <tr>
+                                                <td style="width:35%;border-right:1px solid #000;border-bottom:none;vertical-align:middle;"
+                                                    class="gray bold center f11">Area</td>
+                                                <td style="border-bottom:none;" id="area"></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                <tr class="row-h4">
+                                    <td style="padding:0;">
+                                        <table style="height:100%;">
+                                            <tr>
+                                                <td style="width:35%;border-right:1px solid #000;border-bottom:none;vertical-align:middle;"
+                                                    class="gray bold center f11">Model</td>
+                                                <td style="border-bottom:none;vertical-align:middle;padding-left:4px;"
+                                                    class="f11" id="model"></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                <tr class="row-h5">
+                                    <td style="padding:0;">
+                                        <table style="height:100%;">
+                                            <tr>
+                                                <td style="width:35%;border-right:1px solid #000;border-bottom:none;vertical-align:middle;"
+                                                    class="gray bold center f11">Spec</td>
+                                                <td style="border-bottom:none;vertical-align:middle;padding-left:4px;"
+                                                    class="f11" id="spec"></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Layout Controls -->
+                    <div class="layout-toolbar" id="layoutToolbar"
+                        style="display:none; padding:12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; gap:12px; align-items:center;">
+                        <button id="btnEditLayout"
+                            style="padding:8px 16px; background:#f59e0b; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;"
+                            onclick="toggleEditLayout()">⠿ Edit Layout</button>
+                        <button id="btnAddStep"
+                            style="padding:8px 16px; background:#3b82f6; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; display:none;"
+                            onclick="openAddStepModal()">➕ Add Step</button>
+                        <button id="btnUpdateWES"
+                            style="padding:8px 16px; background:#10b981; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; display:none;"
+                            onclick="updateWESLayout()">💾 Update WES</button>
+                    </div>
+
+                    <!-- Step Rows -->
+                    <div class="wes-column-headers">
+                        <div class="col-header">Step</div>
+                        <div class="col-header">WHAT / HOW / WHY</div>
+                        <div class="col-header">Video</div>
+                    </div>
+                    <div class="wes-rows-container" id="wesRowsCreator">
+                        <div class="empty-state" id="emptyStateCreator">
+                            <span class="empty-state-icon">📹</span>
+                            <p>Upload a training video below to generate WES steps</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ SECTION 3: Video Upload (shown after save) ══ -->
+        <div class="section-card" id="uploadCard" style="display:none;">
+            <div class="section-header">
+                <span>UPLOAD TRAINING VIDEO</span>
+            </div>
+
+            <!-- Upload zone -->
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('videoFile').click()"
+                ondragover="event.preventDefault();this.classList.add('drag-over')"
+                ondragleave="this.classList.remove('drag-over')" ondrop="handleDrop(event)">
+                <span class="upload-icon">📤</span>
+                <h3>Drag &amp; Drop or Click to Upload</h3>
+                <p>Supports MP4, AVI, MOV, MKV — video will be auto-split into steps &amp; translated</p>
+                <input type="file" id="videoFile" accept="video/*" style="display:none;">
+            </div>
+
+            <!-- Processing bar -->
+            <div class="processing-bar-wrap" id="processingBarWrap">
+                <div class="processing-bar-outer">
+                    <div class="processing-bar-fill" id="processingBarFill"></div>
+                </div>
+                <div class="processing-label" id="processingLabel">Processing… 0%</div>
+            </div>
+        </div>
+
+    </div><!-- /main-container -->
+
+    <!-- ══ VIDEO MODAL ══ -->
+    <div class="video-modal" id="videoModal" onclick="if(event.target===this)closeVideoModal()">
+        <div class="video-modal-content">
+            <button class="video-modal-close" onclick="closeVideoModal()">&times;</button>
+            <video id="modalVideo" controls></video>
+            <div style="color:white;text-align:center;margin-top:10px;">
+                <strong id="modalStepTitle">—</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ TRANSCRIPT MODAL ══ -->
+    <div class="video-modal" id="transcriptModal" onclick="if(event.target===this)closeTranscriptModal()">
+        <div class="video-modal-content"
+            style="background:white;border-radius:12px;padding:30px;max-height:85vh;overflow-y:auto;">
+            <div
+                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:15px;border-bottom:2px solid #e5e7eb;">
+                <h3 style="margin:0;color:#1f2937;">📄 Video Transcript</h3>
+                <button onclick="closeTranscriptModal()"
+                    style="font-size:28px;background:none;border:none;cursor:pointer;color:#374151;">&times;</button>
+            </div>
+            <div id="transcriptContent" style="font-size:14px;line-height:1.8;color:#374151;"></div>
+            <div style="margin-top:20px;display:flex;gap:10px;">
+                <button onclick="downloadTranscript()"
+                    style="padding:10px 20px;background:#6366f1;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer;">
+                    ⬇ Download
+                </button>
+                <button onclick="closeTranscriptModal()"
+                    style="padding:10px 20px;background:#6b7280;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer;">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ ADD STEP MODAL ══ -->
+    <div class="video-modal" id="addStepModal" style="display:none;"
+        onclick="if(event.target===this)closeAddStepModal()">
+        <div class="video-modal-content"
+            style="background:#fff;border-radius:12px;padding:30px;max-width:500px;margin:10% auto;overflow-y:auto;max-height:80vh;">
+            <div
+                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;border-bottom:2px solid #e5e7eb;padding-bottom:10px;">
+                <h3 style="margin:0;color:#1f2937;">➕ Add New Step</h3>
+                <button onclick="closeAddStepModal()"
+                    style="font-size:24px;background:none;border:none;cursor:pointer;">&times;</button>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:15px;">
+                <div>
+                    <label style="font-size:12px;font-weight:bold;color:#374151;">Step Number</label>
+                    <input type="number" id="newStepNumber" value="1"
+                        style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;margin-top:5px;">
+                </div>
+
+                <div>
+                    <label style="font-size:12px;font-weight:bold;color:#374151;">Select Icons</label>
+                    <div style="display:flex;gap:10px;margin-top:5px;flex-wrap:wrap;">
+                        <label><input type="checkbox" class="new-step-icon" value="safety"> Safety</label>
+                        <label><input type="checkbox" class="new-step-icon" value="quality"> Quality</label>
+                        <label><input type="checkbox" class="new-step-icon" value="knack"> Knack</label>
+                        <label><input type="checkbox" class="new-step-icon" value="env"> Env</label>
+                        <label><input type="checkbox" class="new-step-icon" value="critical"> Critical</label>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size:12px;font-weight:bold;color:#374151;">Upload Video Segment</label>
+                    <input type="file" id="newStepVideo" accept="video/*"
+                        style="width:100%;margin-top:5px;padding:10px;border:1px dashed #a5b4fc;border-radius:6px;">
+                </div>
+
+                <div id="addStepStatus" style="font-size:12px;font-weight:bold;color:#4f46e5;display:none;"></div>
+
+                <button id="btnSubmitAddStep" onclick="submitNewStep()"
+                    style="padding:12px;background:#6366f1;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;">
+                    Upload &amp; Generate Step
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ APQP RISK DATA MODAL ══ -->
+    <div id="apqpModal" class="video-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
+        <div class="video-modal-content" style="max-width:1300px; background:#f8fafc; border-radius:16px; overflow:hidden; padding:0; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
+            <div style="background:linear-gradient(135deg, #1e293b, #0f172a); padding:24px 32px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
+                <div>
+                    <h2 id="apqpModalTitle" style="margin:0; color:#fff; font-size:24px; font-weight:800; letter-spacing:-0.025em; display:flex; align-items:center; gap:12px;">
+                        ⚠️ Process Safety & Risk Data (PFMEA)
+                    </h2>
+                    <p id="apqpModalSub" style="margin:4px 0 0; color:#94a3b8; font-size:14px; font-weight:500;"></p>
+                </div>
+                <button onclick="document.getElementById('apqpModal').style.display='none'" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; width:36px; height:36px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s;">
+                    &times;
+                </button>
+            </div>
+            <div id="apqpModalBody" style="padding:32px; max-height:calc(85vh - 100px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#cbd5e1 transparent;">
+                <!-- Content injected via JS -->
+            </div>
+            <div style="background:#fff; padding:16px 32px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:12px;">
+                <button onclick="document.getElementById('apqpModal').style.display='none'" style="padding:10px 24px; background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; transition:all 0.2s;">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/auth.js"></script>
+<script></script>
+<script></script>
+    <script src="/static/production.js"></script>
+</body>
+
+</html>
