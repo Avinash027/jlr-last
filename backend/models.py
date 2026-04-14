@@ -241,3 +241,65 @@ class PFMEABuilderSaveRequest(BaseModel):
     wes_number: str
     rows: List[PFMEARow]
 
+# =============== ROUTING AND ASSIGNMENT MODELS ===============
+class AssignGspasBody(BaseModel):
+    gspas_id: str
+    station_id: str
+    sequence: int = 1
+    operator_id: Optional[str] = None
+
+class AssignElementsBody(BaseModel):
+    gspas_id: str
+    station_id: str
+    element_ids: List[str]
+    sequences: Optional[List[int]] = None
+
+class MoveElementBody(BaseModel):
+    element_id: str
+    from_station_id: str
+    to_station_id: str
+    gspas_id: str
+    new_sequence: int = 1
+
+class ReorderBody(BaseModel):
+    map_ids: List[str]
+
+class ApprovalQueueSubmit(BaseModel):
+    entity_type: str      # "gspas_routing" | "wes_version" | "gspas_version" | "gspas_change"
+    entity_id: str
+    change_summary: dict  = {}
+    notes: Optional[str] = None
+
+class ApprovalDecision(BaseModel):
+    comments: Optional[str] = None
+    effective_date: Optional[str] = None
+
+# =============== PROACTIVE CHANGE MANAGEMENT MODELS ===============
+class ChangeRequest(BaseModel):
+    gspas_id: str
+    old_version: int
+    new_version: int
+    changes: dict          # details about additions, deletions, modifications
+    status: str            # 'pending', 'approved', 'rejected'
+    submitted_by: str
+    submitted_at: datetime
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+
+class OperatorTask(BaseModel):
+    operator_id: str
+    station_id: str
+    gspas_id: str
+    type: str              # 'video_upload', 'review'
+    description: str
+    status: str            # 'pending', 'completed'
+    created_at: datetime
+    completed_at: Optional[datetime] = None
+
+class WESVersionHistory(BaseModel):
+    wes_number: str
+    version: int
+    data: dict             # full snapshot of WES at this version
+    created_at: datetime
+    created_by: str
+    status: str            # 'active', 'archived'

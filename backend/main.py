@@ -2799,3 +2799,284 @@ if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8005)
 
+
+
+# ==============================================================================
+# PROACTIVE CHANGE MANAGEMENT SYSTEM ENDPOINTS
+# ==============================================================================
+from database import get_change_requests_collection, get_operator_tasks_collection, get_wes_versions_collection
+from models import ChangeRequest, OperatorTask, WESVersionHistory
+
+async def diff_gspas(old_gid: str, new_gid: str):
+    from database import get_database
+    db = get_database()
+    
+    old_elems = await db.gspas_elements_v2.find({"gspas_id": str(old_gid)}).sort("sort_no", 1).to_list(1000)
+    new_elems = await db.gspas_elements_v2.find({"gspas_id": str(new_gid)}).sort("sort_no", 1).to_list(1000)
+    
+    old_dict = {e.get("elem_no"): e for e in old_elems}
+    new_dict = {e.get("elem_no"): e for e in new_elems}
+    
+    added = [k for k in new_dict if k not in old_dict]
+    removed = [k for k in old_dict if k not in new_dict]
+    modified = []
+    
+    for k in new_dict:
+        if k in old_dict:
+            # check if text changed
+            if old_dict[k].get("elem_text") != new_dict[k].get("elem_text"):
+                modified.append(k)
+                
+    return {
+        "added": [{"elem_no": i, "text": new_dict[i].get("elem_text")} for i in added],
+        "removed": [{"elem_no": i, "text": old_dict[i].get("elem_text")} for i in removed],
+        "modified": [{"elem_no": i, "old_text": old_dict[i].get("elem_text"), "new_text": new_dict[i].get("elem_text")} for i in modified]
+    }
+
+@app.post("/erp/gspas/{gspas_id}/trigger-change")
+async def trigger_gspas_change(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    
+    # 1. Duplicate existing GSPAS to create a Draft
+    old_doc = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+    if not old_doc:
+        raise HTTPException(status_code=404, detail="GSPAS not found")
+        
+    new_doc = dict(old_doc)
+    new_doc.pop("_id", None)
+    new_doc["version"] = old_doc.get("version", 1) + 1
+    new_doc["status"] = "draft"
+    new_doc["updated_at"] = datetime.utcnow()
+    
+    res = await db.gspas.insert_one(new_doc)
+    new_gid = str(res.inserted_id)
+    
+    # Clone Elements (Assuming the draft will then be modified in UI - here we simulate the modification detection)
+    old_elems = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).to_list(1000)
+    for elem in old_elems:
+        new_elem = dict(elem)
+        new_elem.pop("_id", None)
+        new_elem["gspas_id"] = new_gid
+        await db.gspas_elements_v2.insert_one(new_elem)
+        
+    return {"status": "success", "new_draft_id": new_gid, "message": "Draft created for modifications"}
+
+@app.post("/erp/gspas/{old_gid}/submit-change/{new_gid}")
+async def submit_gspas_change(old_gid: str, new_gid: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    
+    # Create diff
+    diff = await diff_gspas(old_gid, new_gid)
+    
+    cr_col = get_change_requests_collection()
+    
+    cr = {
+        "gspas_id": old_gid, # The original GSPAS being changed
+        "draft_gspas_id": new_gid,
+        "old_version": 1,
+        "new_version": 2,
+        "changes": diff,
+        "status": "pending",
+        "submitted_by": current_user.get("username"),
+        "submitted_at": datetime.utcnow()
+    }
+    await cr_col.insert_one(cr)
+    
+    # Also push to approval queue
+    app_q = get_approval_queue_collection()
+    await app_q.insert_one({
+        "entity_type": "gspas_change",
+        "entity_id": str(cr["gspas_id"]),
+        "draft_id": str(new_gid),
+        "change_summary": diff,
+        "status": "pending",
+        "submitted_at": datetime.utcnow(),
+        "submitted_by": current_user.get("username")
+    })
+    
+    # Generate operator tasks for 'added' elements
+    from database import get_database
+    db = get_database()
+    tasks_col = get_operator_tasks_collection()
+    
+    # Find all stations where this GSPAS is mapped
+    maps = await db.gspas_station_map.find({"gspas_id": old_gid}).to_list(1000)
+    for m in maps:
+        station_id = str(m.get("station_id"))
+        # find operators in this station
+        ops = await db.operators.find({"station_id": station_id}).to_list(1000)
+        for op in ops:
+            for item in diff.get("added", []):
+                await tasks_col.insert_one({
+                    "operator_id": str(op["_id"]),
+                    "station_id": station_id,
+                    "gspas_id": old_gid,
+                    "type": "video_upload",
+                    "description": f"Upload video for new step {item['elem_no']} in GSPAS {old_doc.get('gspas_number')}",
+                    "status": "pending",
+                    "created_at": datetime.utcnow()
+                })
+    
+    # Set existing WES to pending_update status
+    v_col = db.videos
+    await v_col.update_many(
+        {"gspas_id": old_gid}, 
+        {"$set": {"status": "pending_update", "update_reason": "GSPAS modified"}}
+    )
+    
+    return {"status": "success", "message": "Change request submitted to Approver"}
+
+@app.get("/erp/approval-queue/differential")
+async def get_differential_approvals(current_user: dict = Depends(get_current_user)):
+    app_q = get_approval_queue_collection()
+    q_items = await app_q.find({"entity_type": "gspas_change", "status": "pending"}).to_list(200)
+    return [serialize_doc(q) for q in q_items]
+    
+@app.post("/erp/approval-queue/{queue_id}/decision")
+async def differential_approval_decision(queue_id: str, decision: dict, current_user: dict = Depends(get_current_user)):
+    # decision: {"status": "approved" | "rejected"}
+    if current_user["role"] not in ["approver", "admin", "CME"]:
+        raise HTTPException(403, "Approvers only")
+        
+    app_q = get_approval_queue_collection()
+    await app_q.update_one(
+        {"_id": ObjectId(queue_id)},
+        {"$set": {
+            "status": decision.get("status"), 
+            "reviewed_by": current_user["username"], 
+            "reviewed_at": datetime.utcnow()
+        }}
+    )
+    
+    # If approved, swap active versions
+    if decision.get("status") == "approved":
+        item = await app_q.find_one({"_id": ObjectId(queue_id)})
+        from database import get_database
+        db = get_database()
+        
+        old_gid = item.get("entity_id")
+        draft_gid = item.get("draft_id")
+        
+        # Mark old as archived, draft as active
+        if ObjectId.is_valid(old_gid):
+             await db.gspas.update_one({"_id": ObjectId(old_gid)}, {"$set": {"status": "archived"}})
+        if ObjectId.is_valid(draft_gid):
+             await db.gspas.update_one({"_id": ObjectId(draft_gid)}, {"$set": {"status": "active"}})
+             
+        # Increment WES versions
+        wes_ver_col = get_wes_versions_collection()
+        v_col = db.videos
+        vids = await v_col.find({"gspas_id": old_gid}).to_list(1000)
+        for v in vids:
+             # Archive old version
+             await wes_ver_col.insert_one({
+                 "wes_number": v.get("wes_number"),
+                 "version": v.get("version", 1),
+                 "data": dict(v),
+                 "created_at": v.get("updated_at", v.get("uploaded_at")),
+                 "created_by": v.get("uploaded_by"),
+                 "status": "archived"
+             })
+             # Remove pending_update tag
+             await v_col.update_one({"_id": v["_id"]}, {"$set": {"status": "active", "version": v.get("version", 1) + 1}, "$unset": {"update_reason": ""}})
+             
+    return {"status": "success"}
+
+@app.post("/erp/wes/{wes_id}/rollback")
+async def rollback_wes(wes_id: str, target_version: int, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    
+    # Get current video
+    v_col = db.videos
+    current_vid = await v_col.find_one({"_id": ObjectId(wes_id)})
+    if not current_vid:
+        raise HTTPException(404, "WES not found")
+        
+    wes_number = current_vid.get("wes_number")
+    
+    # Find the target version in history
+    wes_ver_col = get_wes_versions_collection()
+    history_record = await wes_ver_col.find_one({"wes_number": wes_number, "version": target_version})
+    
+    if not history_record:
+        raise HTTPException(404, "Version not found")
+        
+    # Archive current version
+    await wes_ver_col.insert_one({
+         "wes_number": wes_number,
+         "version": current_vid.get("version", 1),
+         "data": dict(current_vid),
+         "created_at": datetime.utcnow(),
+         "created_by": current_user["username"],
+         "status": "archived",
+         "note": "Replaced by rollback"
+    })
+    
+    # Apply rollback
+    new_data = dict(history_record["data"])
+    new_data.pop("_id", None)
+    new_data["version"] = current_vid.get("version", 1) + 1 # Next version number for linear history
+    new_data["updated_at"] = datetime.utcnow()
+    new_data["status"] = "active"
+    
+    await v_col.replace_one({"_id": ObjectId(wes_id)}, new_data)
+    
+    # We must also reassign the _id of the document back? 
+    # replace_one preserves _id as we passed string/dict without _id, actually replace_one will use the ObjectId of query if not specified in new document!
+    
+    return {"status": "success", "message": f"Rolled back to version {target_version}"}
+    
+@app.get("/operator/tasks")
+async def get_operator_tasks(current_user: dict = Depends(get_current_user)):
+    tasks_col = get_operator_tasks_collection()
+    
+    # find operators matching this user
+    from database import get_database
+    db = get_database()
+    
+    # A real implementation might map straight to operator ID 
+    user_name = current_user.get("username")
+    
+    # Just return all for now or filter by user association
+    # For demo we'll return all pending tasks
+    tasks = await tasks_col.find({"status": "pending"}).to_list(200)
+    return [serialize_doc(t) for t in tasks]
+
+@app.post("/operator/tasks/{task_id}/complete")
+async def complete_operator_task(task_id: str, current_user: dict = Depends(get_current_user)):
+    tasks_col = get_operator_tasks_collection()
+    await tasks_col.update_one({"_id": ObjectId(task_id)}, {"$set": {"status": "completed", "completed_at": datetime.utcnow()}})
+    return {"status": "success"}
+    
+@app.get("/admin/analytics/volatility")
+async def get_volatility_analytics(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    # Group changes by GSPAS
+    cr_col = get_change_requests_collection()
+    pipeline = [
+        {"$group": {"_id": "$gspas_id", "change_count": {"$sum": 1}, "last_change": {"$max": "$submitted_at"}}}
+    ]
+    results = await cr_col.aggregate(pipeline).to_list(100)
+    
+    # Merge with GSPAS numbers
+    from database import get_database
+    db = get_database()
+    
+    report = []
+    for r in results:
+        gid = r["_id"]
+        if ObjectId.is_valid(gid):
+            g = await db.gspas.find_one({"_id": ObjectId(gid)})
+            if g:
+                report.append({
+                    "gspas_id": gid,
+                    "gspas_number": g.get("gspas_number"),
+                    "process_title": g.get("process_title"),
+                    "change_count": r["change_count"],
+                    "last_change": r["last_change"]
+                })
+    return sorted(report, key=lambda x: x["change_count"], reverse=True)

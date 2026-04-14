@@ -1738,3 +1738,70 @@ async function loadOrphans() {
         tbElems.innerHTML = `<tr><td colspan="4" style="color:red">Error: ${e.message}</td></tr>`;
     }
 }
+
+
+// ==========================================
+// VOLATILITY HEATMAP (PROACTIVE CHANGE)
+// ==========================================
+async function loadVolatilityHeatmap() {
+    try {
+        const res = await fetch('/admin/analytics/volatility', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if(res.ok) {
+            const data = await res.json();
+            renderVolatility(data);
+        }
+    } catch(err) {
+        console.error("Volatility error", err);
+    }
+}
+
+function renderVolatility(data) {
+    let container = document.getElementById('volatilityContainer');
+    if(!container) {
+        container = document.createElement('div');
+        container.id = 'volatilityContainer';
+        container.style.cssText = `grid-column: 1 / -1; margin-top: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);`;
+        
+        const ovGrid = document.querySelector('.overview-grid') || document.getElementById('panel-overview');
+        if(ovGrid) ovGrid.appendChild(container);
+    }
+    
+    if(data.length === 0) {
+        container.innerHTML = `<h3>Process Volatility Heatmap</h3><div style="opacity:0.6; margin-top:10px;">No change requests tracked yet.</div>`;
+        return;
+    }
+    
+    let html = `<h3 style="margin-bottom:15px; font-weight:600; color:var(--text-main);">Process Volatility Heatmap</h3>`;
+    html += `<table style="width:100%; border-collapse: collapse; text-align: left; font-size: 13px;">`;
+    html += `<tr style="border-bottom: 1px solid var(--border); color: var(--text-muted);">
+                <th style="padding: 10px;">GSPAS Number</th>
+                <th style="padding: 10px;">Process Title</th>
+                <th style="padding: 10px;">Change Count (Volatility)</th>
+                <th style="padding: 10px;">Last Changed</th>
+             </tr>`;
+             
+    data.forEach((row, i) => {
+        const heatmapColor = row.change_count > 5 ? '#fee2e2' : (row.change_count > 2 ? '#fef9c3' : '#f8fafc');
+        const countColor = row.change_count > 5 ? '#b91c1c' : (row.change_count > 2 ? '#a16207' : '#1e293b');
+        
+        html += `
+        <tr style="border-bottom: 1px solid #f1f5f9; background: ${heatmapColor};">
+            <td style="padding: 10px; font-weight: 500;">${row.gspas_number}</td>
+            <td style="padding: 10px;">${row.process_title || 'Unknown'}</td>
+            <td style="padding: 10px;"><span style="color: ${countColor}; font-weight: 700; font-size: 14px;">${row.change_count}</span></td>
+            <td style="padding: 10px;">${new Date(row.last_change).toLocaleDateString()}</td>
+        </tr>`;
+    });
+    
+    html += `</table>`;
+    container.innerHTML = html;
+}
+
+// Hook into init flow
+const origInitOverview3 = window.loadOverview;
+window.loadOverview = async function() {
+    if(origInitOverview3) await origInitOverview3();
+    loadVolatilityHeatmap();
+};

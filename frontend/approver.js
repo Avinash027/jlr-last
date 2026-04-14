@@ -1822,3 +1822,106 @@ window.openAPQPControls = async function (failureId, stepNum) {
     } catch (e) { body.innerHTML = 'Error loading control plan.'; }
 }
 
+
+
+// ==========================================
+// PROACTIVE CHANGE UI (DIFFERENTIAL VIEW)
+// ==========================================
+// [CODE INJECTED CORRECTLY]
+async function loadDifferentialApprovals() {
+    try {
+        const res = await fetch('/erp/approval-queue/differential', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if(res.ok) {
+            const items = await res.json();
+            renderDifferentialQueue(items);
+        }
+    } catch(err) {
+        console.error("Diff queue error", err);
+    }
+}
+
+function renderDifferentialQueue(items) {
+    let container = document.getElementById('diffQueueContainer');
+    if(!container) {
+        container = document.createElement('div');
+        container.id = 'diffQueueContainer';
+        container.style.cssText = `margin: 20px; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);`;
+        
+        const mainPanel = document.querySelector('.main-panel') || document.body;
+        mainPanel.insertBefore(container, mainPanel.firstChild);
+    }
+    
+    if(items.length === 0) {
+        container.innerHTML = `<h3 style="color:#64748b; font-weight: 500; font-size:16px;">GSPAS Change Approvals (0)</h3>`;
+        return;
+    }
+    
+    let html = `<h3 style="font-weight: 600; margin-bottom: 15px; color: var(--text-main); font-size:16px;">?? Engineering Changes (GSPAS) needing Approval (${items.length})</h3><div style="display:flex; flex-direction:column; gap:15px;">`;
+    
+    items.forEach(item => {
+        const diff = item.change_summary || {};
+        const added = diff.added || [];
+        const removed = diff.removed || [];
+        const modified = diff.modified || [];
+        
+        let diffHtml = '';
+        added.forEach(a => diffHtml += `<div style="background: #dcfce7; color: #166534; padding:5px; margin:2px; border-radius:3px;">+ [${a.elem_no}] ${a.text}</div>`);
+        removed.forEach(r => diffHtml += `<div style="background: #fee2e2; color: #991b1b; padding:5px; margin:2px; border-radius:3px;">- [${r.elem_no}] ${r.text}</div>`);
+        modified.forEach(m => diffHtml += `<div style="background: #fef9c3; color: #854d0e; padding:5px; margin:2px; border-radius:3px;">~ [${m.elem_no}]<br>  OLD: ${m.old_text}<br>  NEW: ${m.new_text}</div>`);
+        
+        html += `
+        <div style="border: 1px solid var(--border); border-radius: 6px; padding: 15px;">
+            <div style="display:flex; justify-content: space-between; margin-bottom: 10px;">
+                <div style="font-weight:600;">WES Update Draft (Source GSPAS ID: ${item.entity_id})</div>
+                <div style="font-size:12px; color:var(--text-muted);">Submitted: ${new Date(item.submitted_at).toLocaleString()}</div>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr; gap: 10px; background: #f8fafc; padding: 10px; border-radius:4px; font-family: monospace; font-size: 13px; margin-bottom: 15px;">
+                ${diffHtml || '<i>No element changes detected.</i>'}
+            </div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button onclick="submitDiffDecision('${item._id}', 'rejected', this)" style="background: white; border: 1px solid #ef4444; color: #ef4444; padding: 6px 12px; border-radius: 4px; cursor: pointer;">Reject</button>
+                <button onclick="submitDiffDecision('${item._id}', 'approved', this)" style="background: #10b981; border: none; color: white; padding: 6px 12px; border-radius: 4px; cursor: pointer;">Approve & Activate</button>
+            </div>
+        </div>`;
+    });
+    
+    html += `</div>`;
+    container.innerHTML = html;
+}
+
+window.submitDiffDecision = async function(queueId, status, btnEl) {
+    const origText = btnEl.textContent;
+    btnEl.textContent = "Saving...";
+    try {
+        const res = await fetch(`/erp/approval-queue/${queueId}/decision`, {
+            method: 'POST',
+            headers: { 
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status: status })
+        });
+        if(res.ok) {
+            alert(`Draft ${status} successfully.`);
+            loadDifferentialApprovals();
+        } else {
+            const err = await res.json();
+            alert("Error: " + err.detail);
+            btnEl.textContent = origText;
+        }
+    } catch(err) {
+        console.error(err);
+        btnEl.textContent = origText;
+    }
+};
+
+// Hook into init flow
+const origInitApprover = window.onload;
+window.onload = function() {
+    if(origInitApprover) origInitApprover();
+    loadDifferentialApprovals();
+};

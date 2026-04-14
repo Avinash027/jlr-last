@@ -1854,3 +1854,95 @@ window.closeAPQPModal = function() {
     if(modal) modal.style.display = 'none';
 }
 
+
+
+// ==========================================
+// OPERATOR TASK CENTER
+// ==========================================
+async function loadOperatorTasks() {
+    try {
+        const res = await fetch('/operator/tasks', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if(res.ok) {
+            const tasks = await res.json();
+            renderTaskCenter(tasks);
+        }
+    } catch(err) {
+        console.error("Task fetch error", err);
+    }
+}
+
+function renderTaskCenter(tasks) {
+    let container = document.getElementById('taskCenterContainer');
+    if(!container) {
+        container = document.createElement('div');
+        container.id = 'taskCenterContainer';
+        container.style.cssText = `
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            width: 320px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        `;
+        document.body.appendChild(container);
+    }
+    
+    if(tasks.length === 0) {
+        container.style.display = 'none';
+        return;
+    }
+    container.style.display = 'flex';
+    
+    let html = `
+        <div style="background: #ef4444; color: white; padding: 10px 15px; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between;">
+            <span><i class="fa-solid fa-bell"></i> Pending Tasks (${tasks.length})</span>
+            <span style="cursor:pointer;" onclick="document.getElementById('taskCenterContainer').style.display='none'">?</span>
+        </div>
+        <div style="padding: 10px; max-height: 300px; overflow-y: auto;">
+    `;
+    
+    tasks.forEach(t => {
+        html += `
+        <div style="border-left: 3px solid #ef4444; background: var(--bg); padding: 10px; margin-bottom: 8px; border-radius: 4px; font-size: 12px;">
+            <div style="font-weight: 600; color: var(--text-main); margin-bottom: 4px;">?? ${t.description}</div>
+            <div style="color: var(--text-muted); margin-bottom: 8px;">Action: ${t.type.replace('_', ' ')}</div>
+            <button onclick="completeTask('${t._id}', this)" style="background: var(--accent); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; width: 100%;">Mark as Done</button>
+        </div>`;
+    });
+    
+    html += `</div>`;
+    container.innerHTML = html;
+}
+
+window.completeTask = async function(taskId, btnEl) {
+    btnEl.textContent = "Completing...";
+    try {
+        const res = await fetch(`/operator/tasks/${taskId}/complete`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if(res.ok) {
+            btnEl.parentElement.remove();
+            loadOperatorTasks();
+            alert("Task completed successfully");
+        }
+    } catch(err) {
+        alert("Failed to complete task");
+        btnEl.textContent = "Mark as Done";
+    }
+};
+
+// Hook into init flow
+const origInitUser = window.onload;
+window.onload = function() {
+    if(origInitUser) origInitUser();
+    loadOperatorTasks();
+};

@@ -110,6 +110,11 @@ def get_wes_versions_collection():
 def get_ai_suggestions_collection():
     return get_database().ai_suggestions
 
+def get_change_requests_collection():
+    return get_database().change_requests
+
+def get_operator_tasks_collection():
+    return get_database().operator_tasks
 # =============== HELPER FUNCTIONS ===============
 def serialize_doc(doc):
     if doc is None:
