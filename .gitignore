@@ -20,3 +20,18 @@ frontend/uploads/
 
 # Environment variables (Docker reads .env directly)
 .env
+
+# Temporary and Scratch files
+scratch/
+tmp/
+*.txt
+*.log
+fix_*.py
+seed_*.py
+debug_*.py
+tmp_*.py
+patch_*.py
+api_check_output.txt
+api_check_output_utf8.txt
+export_*.json
+db_*.json
