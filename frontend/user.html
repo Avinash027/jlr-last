@@ -44,7 +44,7 @@
         }
 
         
-        /* ── Navigation Bar ─────────────────────────────── */
+        /* -- Navigation Bar ------------------------------- */
         .navbar {
             background: #ffffff;
             padding: 0 32px;
@@ -258,7 +258,7 @@
             background: #fca5a5;
         }
 
-        /* ── Profile Modal ─────────────────────────────── */
+        /* -- Profile Modal ------------------------------- */
         @keyframes fadeIn {
             from {
                 opacity: 0
@@ -722,7 +722,7 @@
         }
 
         
-        /* ── Loading Indicator — animated spinner ─── */
+        /* -- Loading Indicator � animated spinner --- */
         .loading-indicator {
             display: flex;
             align-items: center;
@@ -746,7 +746,7 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
         .loading-indicator.hidden { display: none; }
-        /* ── Full-page loading overlay ────────────── */
+        /* -- Full-page loading overlay -------------- */
         #pageLoadingOverlay {
             position: fixed;
             inset: 0;
@@ -778,7 +778,7 @@
             color: #4f46e5;
             letter-spacing: 0.3px;
         }
-        /* ── Button spinner ──────────────────────── */
+        /* -- Button spinner ------------------------ */
         .btn-loading {
             position: relative;
             pointer-events: none;
@@ -797,7 +797,7 @@
             border-radius: 50%;
             animation: spin 0.7s linear infinite;
         }
-        /* ── Card animations ─────────────────────── */
+        /* -- Card animations ----------------------- */
         @keyframes cardIn {
             from { opacity: 0; transform: translateY(12px); }
             to   { opacity: 1; transform: translateY(0); }
@@ -1120,7 +1120,7 @@
             border-left: 4px solid #10b981;
         }
 
-        /* Process Number — 70% step label | 30% icon col */
+        /* Process Number � 70% step label | 30% icon col */
         .process-number {
             border-right: 1px solid #000;
             font-size: 13px;
@@ -1846,23 +1846,23 @@
                 <!-- LEFT SIDEBAR -->
                 <div class="pm-sidebar">
                     <div class="profile-avatar-large" id="profileAvatarLarge">AS</div>
-                    <div class="pm-name" id="profileName">Loading…</div>
+                    <div class="pm-name" id="profileName">Loading�</div>
                     <div class="pm-role">Operator</div>
 
                     <div class="pm-meta">
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">QPS / PNO</span>
-                            <span class="pm-meta-value" id="profilePNO">—</span>
+                            <span class="pm-meta-value" id="profilePNO">�</span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Blood Group</span>
                             <span class="pm-meta-value">
-                                <span class="blood-group" id="profileBloodGroup">—</span>
+                                <span class="blood-group" id="profileBloodGroup">�</span>
                             </span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Today</span>
-                            <span class="pm-meta-value" id="profileDate">—</span>
+                            <span class="pm-meta-value" id="profileDate">�</span>
                         </div>
                     </div>
                 </div>
@@ -1923,7 +1923,7 @@
                 Your browser does not support the video tag.
             </video>
             <div style="color:white;text-align:center;margin-top:10px;">
-                <strong id="modalStepTitle">—</strong>
+                <strong id="modalStepTitle">�</strong>
             </div>
         </div>
     </div>
@@ -1931,12 +1931,12 @@
     <div class="transcript-modal" id="transcriptModal" onclick="if(event.target===this)closeTranscriptModal()">
         <div class="transcript-content">
             <div class="transcript-header">
-                <h3>📄 Video Transcript</h3>
+                <h3>?? Video Transcript</h3>
                 <button class="close-btn" onclick="closeTranscriptModal()" style="color:#1f2937;">&times;</button>
             </div>
             <div class="transcript-body" id="transcriptContent"></div>
             <div class="transcript-actions">
-                <button class="video-btn" onclick="downloadTranscript()">⬇ Download</button>
+                <button class="video-btn" onclick="downloadTranscript()">? Download</button>
                 <button class="video-btn" style="background:#6b7280;" onclick="closeTranscriptModal()">Close</button>
             </div>
         </div>
@@ -1977,7 +1977,7 @@
             <button id="themeToggle" onclick="toggleTheme()" class="nav-btn" title="Toggle Light/Dark" style="padding:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
                 <i class="fa-solid fa-moon" id="themeIcon"></i>
             </button>
-            <span class="nav-role-badge">👤 User</span>
+            <span class="nav-role-badge">?? User</span>
             <div class="user-avatar" id="userAvatar" onclick="openProfileModal()">U</div>
             <button class="logout-btn" id="logoutBtn" onclick="handleLogout()">&#x1F6AA; Logout</button>
         </div>
@@ -1991,26 +1991,26 @@
                 <div style="display:flex;align-items:center;gap:12px;">
                     <!-- Language + Transcript moved here, next to mode badge -->
                     <div style="display:flex;align-items:center;gap:8px;" onclick="event.stopPropagation()">
-                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">🌐
+                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">??
                             Language:</label>
                         <select id="languageSelectTraining" onchange="updateLanguage(this.value, 'training')"
                             style="padding:5px 8px;border:1.5px solid #d1d5db;border-radius:6px;font-size:12px;background:white;cursor:pointer;">
-                            <option value="en">🇬🇧 English</option>
-                            <option value="hi">🇮🇳 Hindi</option>
-                            <option value="mr">🇮🇳 Marathi</option>
-                            <option value="sk">🇸🇰 Slovak</option>
-                            <option value="ta">🇮🇳 Tamil</option>
-                            <option value="te">🇮🇳 Telugu</option>
+                            <option value="en">???? English</option>
+                            <option value="hi">???? Hindi</option>
+                            <option value="mr">???? Marathi</option>
+                            <option value="sk">???? Slovak</option>
+                            <option value="ta">???? Tamil</option>
+                            <option value="te">???? Telugu</option>
                         </select>
                         <button id="viewTranscriptBtn" onclick="viewTranscript()"
-                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">📄
+                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">??
                             Transcript</button>
                         <button id="printWesBtn" onclick="generatePrintPDF()"
-                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">🖨️
+                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">???
                             Print PDF</button>
                     </div>
                     <span class="mode-badge training-badge" id="modeBadge">TRAINING MODE</span>
-                    <span class="collapse-icon">▼</span>
+                    <span class="collapse-icon">?</span>
                 </div>
             </div>
 
@@ -2056,7 +2056,7 @@
                     <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px">
                         <div>
                             <div style="font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:1px">My Station</div>
-                            <div id="opStationCode" style="font-size:18px;font-weight:800;color:#1e293b;margin-top:2px">—</div>
+                            <div id="opStationCode" style="font-size:18px;font-weight:800;color:#1e293b;margin-top:2px">�</div>
                         </div>
                         <div style="font-size:12px;color:#0284c7;font-weight:600;background:#e0f2fe;padding:4px 10px;border-radius:6px" id="opProcessCount">0 Processes</div>
                     </div>
@@ -2067,7 +2067,7 @@
 
 
                 <div class="loading-indicator hidden" id="loadingIndicator">
-                    ⏳ Loading WES data...
+                    ? Loading WES data...
                 </div>
 
                 <div id="wesTemplate" style="display: none;">
@@ -2104,7 +2104,7 @@
                                         <td class="center f12" id="wesDate"></td>
                                     </tr>
                                     <tr class="row-h3">
-                                        <td colspan="7" class="bold gray f12">GSPAS No.: <span
+                                        <td colspan="7" class="bold gray f12">gspas No.: <span
                                                 style="font-weight: normal;" id="gspasNo"></span></td>
                                     </tr>
                                     <tr class="row-h4 gray center bold f12">
@@ -2132,7 +2132,7 @@
                                             Quality <div class="diamond"></div> &nbsp;
                                             Safety <span class="cross">+</span> &nbsp;
                                             Env <span class="icon-box">E</span> &nbsp;
-                                            Critical <div class="icon-tri">▽<span
+                                            Critical <div class="icon-tri">?<span
                                                     style="font-size:7px; position:absolute; top:3px; left:4px;">c</span>
                                             </div>
                                         </td>
@@ -2207,7 +2207,7 @@
 
                         <div class="wes-rows-container" id="wesRowsTraining">
                             <div class="empty-state" id="emptyStateTraining" style="display:none;">
-                                <span class="empty-state-icon">📋</span>
+                                <span class="empty-state-icon">??</span>
                                 <p>No steps found for this WES</p>
                             </div>
                         </div>
@@ -2219,13 +2219,13 @@
         <div class="section-card" id="progressCard">
             <div class="section-header" id="progressHeaderToggle">
                 <span>COURSE PROGRESS BAR (COLLAPSABLE WITH WES)</span>
-                <span class="collapse-icon">▼</span>
+                <span class="collapse-icon">?</span>
             </div>
 
             <div class="collapsible-content" id="progressContent">
 
                 <div class="progress-section">
-                    <div class="progress-label">⚡ TRAINING PROGRESS</div>
+                    <div class="progress-label">? TRAINING PROGRESS</div>
                     <div class="progress-bar">
                         <div class="progress-fill" id="progressFill" style="width:0%;"></div>
                         <div class="progress-text" id="progressText">0%</div>
@@ -2234,7 +2234,7 @@
 
                 <div class="video-section" id="videoSection" style="display: none;">
 
-                    <!-- Hidden language select — still wired to updateLanguage() -->
+                    <!-- Hidden language select � still wired to updateLanguage() -->
                     <select id="languageSelectViewing" onchange="updateLanguage(this.value, 'viewing')"
                         style="display:none;">
                         <option value="en">en</option>
@@ -2250,8 +2250,8 @@
                         <!-- Collapsible step sidebar -->
                         <div class="step-sidebar" id="stepSidebar">
                             <div class="sidebar-header" onclick="toggleStepSidebar()">
-                                <span>📋 Steps</span>
-                                <span class="sidebar-toggle-icon" id="sidebarToggleIcon">◀</span>
+                                <span>?? Steps</span>
+                                <span class="sidebar-toggle-icon" id="sidebarToggleIcon">?</span>
                             </div>
                             <div class="sidebar-steps" id="sidebarStepsList"></div>
                         </div>
@@ -2280,19 +2280,19 @@
         </div>
         <div class="section-card" id="viewingSection" style="display:none;">
             <div class="section-header">
-                <span>VIEWING MODE — ALL STEPS</span>
+                <span>VIEWING MODE � ALL STEPS</span>
                 <span class="mode-badge viewing-badge">VIEWING MODE</span>
             </div>
 
             <div class="language-selector">
-                <label>🌐 Language:</label>
+                <label>?? Language:</label>
                 <select id="languageSelectViewingMode" onchange="updateLanguage(this.value, 'viewingMode')">
-                    <option value="en">🇬🇧 English</option>
-                    <option value="hi">🇮🇳 Hindi</option>
-                    <option value="mr">🇮🇳 Marathi</option>
-                    <option value="sk">🇸🇰 Slovak</option>
-                    <option value="ta">🇮🇳 Tamil</option>
-                    <option value="te">🇮🇳 Telugu</option>
+                    <option value="en">???? English</option>
+                    <option value="hi">???? Hindi</option>
+                    <option value="mr">???? Marathi</option>
+                    <option value="sk">???? Slovak</option>
+                    <option value="ta">???? Tamil</option>
+                    <option value="te">???? Telugu</option>
                 </select>
             </div>
 
@@ -2304,24 +2304,24 @@
 
             <div class="wes-rows-container" id="wesRowsViewing">
                 <div class="empty-state" id="emptyStateViewing">
-                    <span class="empty-state-icon">📺</span>
-                    <p>Select a Station → Operator → WES to view steps</p>
+                    <span class="empty-state-icon">??</span>
+                    <p>Select a Station ? Operator ? WES to view steps</p>
                 </div>
             </div>
         </div>
 
     </div>
-    <!-- 🔴 APQP CONTROL PLAN POPUP MODAL -->
+    <!-- ?? APQP CONTROL PLAN POPUP MODAL -->
     <div id="apqpModal" class="dashboard-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; overflow-y:auto; padding:40px 16px; font-family:Inter,sans-serif;">
         <div class="modal-content" style="background:#fff; width:100%; max-width:1120px; margin:0 auto; border-radius:12px; box-shadow:0 10px 40px rgba(0,0,0,0.2); display:flex; flex-direction:column; overflow:hidden;">
             <!-- Modal Header -->
             <div style="background:#1e3a5f; color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08);">
                 <div>
-                    <h3 id="apqpModalTitle" style="font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;">⚠️ Failure Modes (PFMEA)</h3>
+                    <h3 id="apqpModalTitle" style="font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;">?? Failure Modes (PFMEA)</h3>
                     <p id="apqpModalSub" style="font-size:12px; opacity:0.8; margin-top:2px;">Step x</p>
                 </div>
                 <button onclick="closeAPQPModal()" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; cursor:pointer; font-size:14px; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
-                    ✕
+                    ?
                 </button>
             </div>
 

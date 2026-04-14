@@ -214,3 +214,67 @@ class GspasMapRequest(BaseModel):
     station_id: str
     gspas_id: str
     operator_id: Optional[str] = None
+
+# =============== PFMEA BUILDER MODELS ===============
+class FailureModeSuggestionRequest(BaseModel):
+    element_text: str
+    station_name: Optional[str] = ""
+    process_description: Optional[str] = ""
+    tools: Optional[List[str]] = []
+    refresh: Optional[bool] = False
+
+class CauseSuggestionRequest(BaseModel):
+    element_text: str
+    failure_mode: str
+    refresh: Optional[bool] = False
+
+class ControlSuggestionRequest(BaseModel):
+    element_text: str
+    failure_mode: str
+    cause: str
+    refresh: Optional[bool] = False
+
+class PFMEARow(BaseModel):
+    failure_mode: str
+    effect: str
+    cause: str
+    prevention: str
+    detection: str
+    severity: int
+    occurrence: int
+    detection_rating: int 
+    rpn: int
+
+class PFMEABuilderSaveRequest(BaseModel):
+    element_id: str
+    wes_number: str
+    rows: List[PFMEARow]
+
+# =============== VIDEO PROCESSING MODELS ===============
+class VideoStep(BaseModel):
+    number: int
+    start_time: float
+    end_time: float
+    text: str
+    title: str
+    segment_video_path: str
+    thumbnail_path: str
+
+class ProcessingResult(BaseModel):
+    video_path: str
+    vtt_path: str
+    steps: List[VideoStep]
+    transcript: str
+    video_id: str
+    detected_language: str
+
+class TranslateRequest(BaseModel):
+    text: str
+    target_language: str
+
+class TranslateResponse(BaseModel):
+    translated_text: str
+
+class BulkAssignmentPayload(BaseModel):
+    assignments: List[dict]
+

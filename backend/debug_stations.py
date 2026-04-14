@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 from dotenv import load_dotenv
@@ -16,3 +16,4 @@ async def debug_stats():
 
 if __name__ == "__main__":
     asyncio.run(debug_stats())
+

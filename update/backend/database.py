@@ -107,6 +107,10 @@ def get_approval_queue_collection():
 def get_wes_versions_collection():
     return get_database().wes_versions
 
+def get_ai_suggestions_collection():
+    return get_database().ai_suggestions
+
+
 # =============== HELPER FUNCTIONS ===============
 def serialize_doc(doc):
     if doc is None:

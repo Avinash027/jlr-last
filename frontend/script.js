@@ -1,4 +1,4 @@
-// Global state
+﻿// Global state
 let wesSteps = [];
 let currentLanguage = 'en';
 let processingResult = null;
@@ -244,3 +244,4 @@ style.textContent = `
     .progress-bar::after { width: var(--progress, 0%); }
 `;
 document.head.appendChild(style);
+

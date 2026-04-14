@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
 
 URL = "mongodb://localhost:27017"
@@ -24,3 +24,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+

@@ -1,11 +1,11 @@
 /* ================================================================
-   ADMIN COMMAND CENTER — admin.js
+   ADMIN COMMAND CENTER � admin.js
    Super Admin Dashboard Logic
 ================================================================ */
 
 const API = '';
 
-// ── Auth guard ──────────────────────────────────────────────────
+// -- Auth guard --------------------------------------------------
 (function () {
     const token = localStorage.getItem('token');
     const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -15,7 +15,7 @@ const API = '';
     }
 })();
 
-// ── State ────────────────────────────────────────────────────────
+// -- State --------------------------------------------------------
 const state = {
     users: {},   // { creator: [], approver: [], auditor: [], user: [] }
     editLogs: [],
@@ -24,7 +24,7 @@ const state = {
     currentUser: JSON.parse(localStorage.getItem('user') || '{}'),
 };
 
-// ── API helper ────────────────────────────────────────────────────
+// -- API helper ----------------------------------------------------
 async function api(path, opts = {}) {
     const token = localStorage.getItem('token');
     opts.headers = Object.assign(
@@ -39,7 +39,7 @@ async function api(path, opts = {}) {
     return res.json();
 }
 
-// ── Clock ─────────────────────────────────────────────────────────
+// -- Clock ---------------------------------------------------------
 function startClock() {
     const el = document.getElementById('clockDisplay');
     function tick() {
@@ -50,17 +50,17 @@ function startClock() {
     setInterval(tick, 1000);
 }
 
-// ── Panel navigation ──────────────────────────────────────────────
+// -- Panel navigation ----------------------------------------------
 const panelTitles = {
-    overview: { title: 'Admin Dashboard', breadcrumb: 'JLR WES › Super Admin › Overview' },
-    creator: { title: 'Creators', breadcrumb: 'JLR WES › Super Admin › Creators' },
-    approver: { title: 'Approvers', breadcrumb: 'JLR WES › Super Admin › Approvers' },
-    auditor: { title: 'Auditors', breadcrumb: 'JLR WES › Super Admin › Auditors' },
-    operators: { title: 'Operators', breadcrumb: 'JLR WES › Super Admin › Operators' },
-    workers: { title: 'Workers', breadcrumb: 'JLR WES › Super Admin › Workers' },
-    logs: { title: 'Activity Logs', breadcrumb: 'JLR WES › Super Admin › System Logs' },
-    videos: { title: 'All WES Videos', breadcrumb: 'JLR WES › Super Admin › Videos' },
-    stations: { title: 'Station Intelligence', breadcrumb: 'JLR WES › Super Admin › Stations' },
+    overview: { title: 'Admin Dashboard', breadcrumb: 'JLR WES � Super Admin � Overview' },
+    creator: { title: 'Creators', breadcrumb: 'JLR WES � Super Admin � Creators' },
+    approver: { title: 'Approvers', breadcrumb: 'JLR WES � Super Admin � Approvers' },
+    auditor: { title: 'Auditors', breadcrumb: 'JLR WES � Super Admin � Auditors' },
+    operators: { title: 'Operators', breadcrumb: 'JLR WES � Super Admin � Operators' },
+    workers: { title: 'Workers', breadcrumb: 'JLR WES � Super Admin � Workers' },
+    logs: { title: 'Activity Logs', breadcrumb: 'JLR WES � Super Admin � System Logs' },
+    videos: { title: 'All WES Videos', breadcrumb: 'JLR WES � Super Admin � Videos' },
+    stations: { title: 'Station Intelligence', breadcrumb: 'JLR WES � Super Admin � Stations' },
 };
 
 function showPanel(name) {
@@ -71,7 +71,7 @@ function showPanel(name) {
     panelEl.classList.add('active');
     const navEl = document.getElementById(`nav-${name}`);
     if (navEl) navEl.classList.add('active');
-    const meta = panelTitles[name] || { title: name, breadcrumb: `JLR WES › ${name}` };
+    const meta = panelTitles[name] || { title: name, breadcrumb: `JLR WES � ${name}` };
     document.getElementById('topBarTitle').textContent = meta.title;
     document.getElementById('topBarBreadcrumb').textContent = meta.breadcrumb;
     const roles = ['creator', 'approver', 'auditor'];
@@ -83,25 +83,24 @@ function showPanel(name) {
     if (name === 'stations' && !state.loaded.stations) loadStationsGrid();
 }
 
-// ── Toast ─────────────────────────────────────────────────────────
-function showToast(msg, icon = '✅') {
+// -- Toast ---------------------------------------------------------
+function showToast(msg, icon = '?') {
     const el = document.getElementById('toast');
     el.innerHTML = `${icon} ${msg}`;
     el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 3000);
 }
 
-// ── Logout ────────────────────────────────────────────────────────
+// -- Logout --------------------------------------------------------
 async function adminLogout() {
-    try { await api('/logout', { method: 'POST' }); } catch (_) { }
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.location.href = '/login';
+    if (confirm('Are you sure you want to logout?')) {
+        if (typeof logout === 'function') logout();
+    }
 }
 
-// ── Helpers ───────────────────────────────────────────────────────
+// -- Helpers -------------------------------------------------------
 function fmtDate(iso) {
-    if (!iso) return '—';
+    if (!iso) return '�';
     try {
         return new Date(iso).toLocaleString('en-GB', {
             day: '2-digit', month: 'short', year: 'numeric',
@@ -140,9 +139,9 @@ function roleCardClass(role) {
     return map[role] || 'role-user';
 }
 
-// ── Activity icon ─────────────────────────────────────────────────
+// -- Activity icon -------------------------------------------------
 function activityIconFor(action) {
-    if (!action) return { icon: '📌', cls: 'icon-viewed' };
+    if (!action) return { icon: '??', cls: 'icon-viewed' };
     const a = action.toLowerCase();
     if (a.includes('creat') || a.includes('upload') || a.includes('process')) return { icon: '<i class="fa-solid fa-clapperboard"></i>', cls: 'icon-created' };
     if (a.includes('edit') || a.includes('update') || a.includes('modif')) return { icon: '<i class="fa-solid fa-pen"></i>', cls: 'icon-edited' };
@@ -152,13 +151,13 @@ function activityIconFor(action) {
     return { icon: '<i class="fa-solid fa-thumbtack"></i>', cls: 'icon-viewed' };
 }
 
-// ── Truncate text ─────────────────────────────────────────────────
+// -- Truncate text -------------------------------------------------
 function truncate(str, n = 80) {
-    if (!str) return '—';
-    return str.length > n ? str.substring(0, n) + '…' : str;
+    if (!str) return '�';
+    return str.length > n ? str.substring(0, n) + '�' : str;
 }
 
-// ── Build activity item for role timeline ─────────────────────────
+// -- Build activity item for role timeline -------------------------
 function buildActivityItem(log, clickable = false) {
     const { icon, cls } = activityIconFor(log.action || log.description || '');
     const when = timeAgo(log.edited_at || log.created_at || log.timestamp);
@@ -175,13 +174,13 @@ function buildActivityItem(log, clickable = false) {
     // Build detail snippet for quick preview
     let detailSnippet = '';
     if (log.comment) {
-        const flagIcon = log.is_flagged ? '🚩 ' : '💬 ';
+        const flagIcon = log.is_flagged ? '?? ' : '?? ';
         detailSnippet = `<div class="activity-snippet">${flagIcon}"${truncate(log.comment, 100)}"</div>`;
     } else if (log.changes && Object.keys(log.changes).length > 0) {
         const fieldNames = Object.keys(log.changes).join(', ');
-        detailSnippet = `<div class="activity-snippet">✏️ Changed: <strong>${fieldNames}</strong></div>`;
+        detailSnippet = `<div class="activity-snippet">?? Changed: <strong>${fieldNames}</strong></div>`;
     } else if (log.step_title) {
-        detailSnippet = `<div class="activity-snippet">📋 ${truncate(log.step_title, 100)}</div>`;
+        detailSnippet = `<div class="activity-snippet">?? ${truncate(log.step_title, 100)}</div>`;
     }
 
     const clickAttr = clickable ? `onclick="expandActivity(this, ${JSON.stringify(JSON.stringify(log))})" style="cursor:pointer;"` : '';
@@ -198,7 +197,7 @@ function buildActivityItem(log, clickable = false) {
     </div>`;
 }
 
-// ── Expand activity item (inline) ─────────────────────────────────
+// -- Expand activity item (inline) ---------------------------------
 function expandActivity(el, logJson) {
     const log = JSON.parse(logJson);
     // Toggle existing expansion
@@ -210,7 +209,7 @@ function expandActivity(el, logJson) {
     if (log.comment) {
         html += `
         <div class="exp-section">
-            <div class="exp-label">${log.is_flagged ? '🚩 Flagged Comment' : '💬 Comment'}</div>
+            <div class="exp-label">${log.is_flagged ? '?? Flagged Comment' : '?? Comment'}</div>
             <div class="exp-content">${log.comment}</div>
             ${log.step_id ? `<div class="exp-meta">Step ID: ${log.step_id}</div>` : ''}
         </div>`;
@@ -227,7 +226,7 @@ function expandActivity(el, logJson) {
                         <div class="exp-diff-label">BEFORE</div>
                         <div class="exp-diff-text">${change.old || '<em style="opacity:0.4">empty</em>'}</div>
                     </div>
-                    <div class="exp-arrow">→</div>
+                    <div class="exp-arrow">?</div>
                     <div class="exp-diff exp-new">
                         <div class="exp-diff-label">AFTER</div>
                         <div class="exp-diff-text">${change.new || '<em style="opacity:0.4">empty</em>'}</div>
@@ -241,7 +240,7 @@ function expandActivity(el, logJson) {
     if (log.wes_number && !log.changes && !log.comment) {
         html += `<div class="exp-section">
             <div class="exp-label">WES</div>
-            <div class="exp-content">${log.wes_number}${log.description ? ' — ' + log.description : ''}</div>
+            <div class="exp-content">${log.wes_number}${log.description ? ' � ' + log.description : ''}</div>
         </div>`;
     }
 
@@ -253,24 +252,24 @@ function expandActivity(el, logJson) {
     el.insertAdjacentHTML('beforeend', html);
 }
 
-// ── Build operator card (2 buttons: View Activity | Assign) ────────
+// -- Build operator card (2 buttons: View Activity | Assign) --------
 function buildOperatorCard(op) {
     const initials = avatarLetter(op.full_name || op.username);
     const assignedLabel = op.assignment_count > 0
-        ? `▣ ${op.assignment_count} assigned`
-        : '□ Not assigned';
+        ? `? ${op.assignment_count} assigned`
+        : '? Not assigned';
     const trainedLabel = op.trained_wes > 0
-        ? `✓ ${op.trained_wes} trained`
+        ? `? ${op.trained_wes} trained`
         : '0 trained';
-    const stNum = op.station_number || '—';
+    const stNum = op.station_number || '�';
 
     return `
     <div class="user-card role-user" id="card-${op._id}" data-name="${(op.full_name || op.username).toLowerCase()}">
         <div class="user-card-header">
             <div class="user-avatar avatar-user">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${op.full_name || '—'}</div>
-                <div class="user-username">@${op.username} · ${op.qps_id || ''}</div>
+                <div class="user-fullname">${op.full_name || '�'}</div>
+                <div class="user-username">@${op.username} � ${op.qps_id || ''}</div>
             </div>
             <span class="user-role-badge badge-user" style="font-size:9px;background:rgba(245,158,11,.15);color:#fcd34d;border-color:rgba(245,158,11,.3)">${stNum}</span>
         </div>
@@ -295,7 +294,7 @@ function buildOperatorCard(op) {
     </div>`;
 }
 
-// ── Build worker card (same as before, just View Activity) ────────
+// -- Build worker card (same as before, just View Activity) --------
 function buildWorkerCard(user, roleStats) {
     const initials = avatarLetter(user.full_name || user.username);
     return `
@@ -303,7 +302,7 @@ function buildWorkerCard(user, roleStats) {
         <div class="user-card-header">
             <div class="user-avatar avatar-user">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${user.full_name || '—'}</div>
+                <div class="user-fullname">${user.full_name || '�'}</div>
                 <div class="user-username">@${user.username}</div>
             </div>
             <span class="user-role-badge badge-user">Worker</span>
@@ -320,7 +319,7 @@ function buildWorkerCard(user, roleStats) {
     </div>`;
 }
 
-// ── Build generic role card (creator/approver/auditor) ────────
+// -- Build generic role card (creator/approver/auditor) --------
 function buildUserCard(user, roleStats) {
     const initials = avatarLetter(user.full_name || user.username);
     const role = user.role || 'user';
@@ -333,7 +332,7 @@ function buildUserCard(user, roleStats) {
         <div class="user-card-header">
             <div class="user-avatar ${roleAvatarClass(role)}">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${user.full_name || '—'}</div>
+                <div class="user-fullname">${user.full_name || '�'}</div>
                 <div class="user-username">@${user.username}</div>
             </div>
             <span class="user-role-badge ${roleBadgeClass(role)}">${role}</span>
@@ -349,29 +348,29 @@ function buildUserCard(user, roleStats) {
     </div>`;
 }
 
-// ── OVERVIEW LOAD ─────────────────────────────────────────────────
+// -- OVERVIEW LOAD -------------------------------------------------
 async function loadOverview() {
     try {
         const data = await api('/admin/overview');
 
-        document.getElementById('ov-total-users').textContent = data.total_users ?? '—';
-        document.getElementById('ov-total-videos').textContent = data.total_videos ?? '—';
-        document.getElementById('ov-total-edits').textContent = data.total_edits ?? '—';
-        document.getElementById('ov-total-comments').textContent = data.total_comments ?? '—';
-        document.getElementById('ov-flagged').textContent = data.flagged_issues ?? '—';
-        document.getElementById('ov-stations').textContent = data.total_stations ?? '—';
+        document.getElementById('ov-total-users').textContent = data.total_users ?? '�';
+        document.getElementById('ov-total-videos').textContent = data.total_videos ?? '�';
+        document.getElementById('ov-total-edits').textContent = data.total_edits ?? '�';
+        document.getElementById('ov-total-comments').textContent = data.total_comments ?? '�';
+        document.getElementById('ov-flagged').textContent = data.flagged_issues ?? '�';
+        document.getElementById('ov-stations').textContent = data.total_stations ?? '�';
 
         const roles = ['creator', 'approver', 'auditor'];
         roles.forEach(r => {
             const el = document.getElementById(`cnt-${r}`);
-            if (el) el.textContent = data.role_counts?.[r] ?? '—';
+            if (el) el.textContent = data.role_counts?.[r] ?? '�';
         });
         const logsEl = document.getElementById('cnt-logs');
-        if (logsEl) logsEl.textContent = data.total_edits ?? '—';
+        if (logsEl) logsEl.textContent = data.total_edits ?? '�';
         const vidsEl = document.getElementById('cnt-videos');
-        if (vidsEl) vidsEl.textContent = data.total_videos ?? '—';
+        if (vidsEl) vidsEl.textContent = data.total_videos ?? '�';
 
-        document.getElementById('ov-users-change').textContent = `Roles: ${roles.map(r => data.role_counts?.[r] ?? 0).join(' · ')}`;
+        document.getElementById('ov-users-change').textContent = `Roles: ${roles.map(r => data.role_counts?.[r] ?? 0).join(' � ')}`;
         document.getElementById('ov-videos-change').textContent = `WES: ${data.total_videos ?? 0}`;
 
 
@@ -392,12 +391,12 @@ async function loadOverview() {
     }
 }
 
-// ── OPERATORS PANEL ────────────────────────────────────────────
+// -- OPERATORS PANEL --------------------------------------------
 async function loadOperatorsPanel(force = false) {
     if (state.loaded.operators && !force) return;
     const grid = document.getElementById('grid-operators');
     if (!grid) return;
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading operators…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading operators�</span></div>`;
 
     try {
         const data = await api('/admin/operators-list');
@@ -411,21 +410,21 @@ async function loadOperatorsPanel(force = false) {
         if (tc) tc.textContent = ops.length;
 
         if (ops.length === 0) {
-            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">👷</span><div class="empty-title">No operators found</div><div class="empty-desc">Run the migration script first</div></div>`;
+            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">No operators found</div><div class="empty-desc">Run the migration script first</div></div>`;
             return;
         }
         grid.innerHTML = ops.map(op => buildOperatorCard(op)).join('');
     } catch (err) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">⚠️</span><div class="empty-title">Failed to load operators</div><div class="empty-desc">${err.message}</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">Failed to load operators</div><div class="empty-desc">${err.message}</div></div>`;
     }
 }
 
-// ── WORKERS PANEL ─────────────────────────────────────────────
+// -- WORKERS PANEL ---------------------------------------------
 async function loadWorkersPanel(force = false) {
     if (state.loaded.workers && !force) return;
     const grid = document.getElementById('grid-workers');
     if (!grid) return;
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading workers…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading workers�</span></div>`;
 
     try {
         const data = await api('/admin/workers-list');
@@ -439,19 +438,19 @@ async function loadWorkersPanel(force = false) {
         if (tc) tc.textContent = workers.length;
 
         if (workers.length === 0) {
-            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">👤</span><div class="empty-title">No workers found</div></div>`;
+            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">No workers found</div></div>`;
             return;
         }
         grid.innerHTML = workers.map(w => buildWorkerCard(w, {})).join('');
     } catch (err) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">⚠️</span><div class="empty-title">Failed</div><div class="empty-desc">${err.message}</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">Failed</div><div class="empty-desc">${err.message}</div></div>`;
     }
 }
 
-// ── ROLE PANEL (creator/approver/auditor) ─────────────────────────
+// -- ROLE PANEL (creator/approver/auditor) -------------------------
 async function loadRolePanel(role) {
     const grid = document.getElementById(`grid-${role}`);
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading ${role}s…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading ${role}s�</span></div>`;
 
     try {
         const data = await api(`/admin/users?role=${role}`);
@@ -469,7 +468,7 @@ async function loadRolePanel(role) {
         if (users.length === 0) {
             grid.innerHTML = `
             <div class="empty-state" style="grid-column:1/-1">
-                <span class="empty-icon">👤</span>
+                <span class="empty-icon">??</span>
                 <div class="empty-title">No ${role}s found</div>
                 <div class="empty-desc">No users registered with this role yet</div>
             </div>`;
@@ -482,14 +481,14 @@ async function loadRolePanel(role) {
         console.error(`Role panel load error [${role}]:`, err);
         grid.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1">
-            <span class="empty-icon">⚠️</span>
+            <span class="empty-icon">??</span>
             <div class="empty-title">Failed to load ${role}s</div>
             <div class="empty-desc">${err.message}</div>
         </div>`;
     }
 }
 
-// ── Filter cards ─────────────────────────────────────────────────
+// -- Filter cards -------------------------------------------------
 function filterCards(panelName, query) {
     const q = query.toLowerCase().trim();
     const cards = document.querySelectorAll(`#grid-${panelName} .user-card`);
@@ -499,7 +498,7 @@ function filterCards(panelName, query) {
     });
 }
 
-// ── USER DETAIL MODAL ─────────────────────────────────────────────
+// -- USER DETAIL MODAL ---------------------------------------------
 async function openUserDetail(userId, role) {
     document.getElementById('detailOverlay').classList.add('open');
     document.getElementById('detailActivityList').innerHTML =
@@ -537,27 +536,27 @@ async function openUserDetail(userId, role) {
         edits.forEach(e => timeline.push({
             ...e,
             action: `Edited WES step${e.step_number ? ' #' + e.step_number : ''}`,
-            description: `Edited step — WES: ${e.wes_number || '—'}`,
+            description: `Edited step � WES: ${e.wes_number || '�'}`,
             sort_time: e.edited_at
         }));
 
         comments.forEach(c => timeline.push({
             ...c,
-            action: c.is_flagged ? '🚩 Flagged a step with comment' : '💬 Added comment',
+            action: c.is_flagged ? '?? Flagged a step with comment' : '?? Added comment',
             description: `WES step comment${c.is_flagged ? ' (FLAGGED)' : ''}`,
             sort_time: c.created_at
         }));
 
         videos.forEach(v => timeline.push({
             ...v,
-            action: '🎬 Uploaded / Created WES video',
-            description: `WES video created — ${v.wes_number || v.filename || '—'}`,
+            action: '?? Uploaded / Created WES video',
+            description: `WES video created � ${v.wes_number || v.filename || '�'}`,
             sort_time: v.uploaded_at
         }));
 
         progress.forEach(p => timeline.push({
             ...p,
-            action: '👁 Viewed WES content',
+            action: '?? Viewed WES content',
             description: `Progress tracked`,
             sort_time: p.updated_at || p.created_at
         }));
@@ -566,14 +565,14 @@ async function openUserDetail(userId, role) {
 
         const listEl = document.getElementById('detailActivityList');
         if (timeline.length === 0) {
-            listEl.innerHTML = `<div class="no-activity"><span class="no-activity-icon">📭</span>No activity recorded for this user yet.</div>`;
+            listEl.innerHTML = `<div class="no-activity"><span class="no-activity-icon">??</span>No activity recorded for this user yet.</div>`;
         } else {
             listEl.innerHTML = timeline.map(l => buildActivityItem(l, true)).join('');
         }
 
     } catch (err) {
         document.getElementById('detailActivityList').innerHTML =
-            `<div class="no-activity"><span class="no-activity-icon">⚠️</span>Failed to load activity: ${err.message}</div>`;
+            `<div class="no-activity"><span class="no-activity-icon">??</span>Failed to load activity: ${err.message}</div>`;
     }
 }
 
@@ -583,10 +582,10 @@ function closeDetail(event) {
     }
 }
 
-// ── LOGS PANEL ────────────────────────────────────────────────────
+// -- LOGS PANEL ----------------------------------------------------
 async function loadLogsPanel() {
     const container = document.getElementById('logs-container');
-    container.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading all activity logs…</span></div>`;
+    container.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading all activity logs�</span></div>`;
 
     try {
         const data = await api('/admin/edit-logs?limit=200');
@@ -603,25 +602,25 @@ async function loadLogsPanel() {
 
     } catch (err) {
         container.innerHTML =
-            `<div class="empty-state"><span class="empty-icon">⚠️</span><div class="empty-title">Failed to load logs</div><div class="empty-desc">${err.message}</div></div>`;
+            `<div class="empty-state"><span class="empty-icon">??</span><div class="empty-title">Failed to load logs</div><div class="empty-desc">${err.message}</div></div>`;
     }
 }
 
 function renderLogs(logs, container) {
     if (logs.length === 0) {
-        container.innerHTML = `<div class="empty-state"><span class="empty-icon">📭</span><div class="empty-title">No logs found</div></div>`;
+        container.innerHTML = `<div class="empty-state"><span class="empty-icon">??</span><div class="empty-title">No logs found</div></div>`;
         return;
     }
 
     const rows = logs.map((l, i) => {
         const { icon } = activityIconFor(l.action || 'edit');
-        const wes = l.wes_number || '—';
-        const stepNum = l.step_number ? `Step ${l.step_number}` : '—';
-        const who = l.editor_name || l.username || '—';
+        const wes = l.wes_number || '�';
+        const stepNum = l.step_number ? `Step ${l.step_number}` : '�';
+        const who = l.editor_name || l.username || '�';
         const when = timeAgo(l.edited_at || l.created_at);
 
         // Changed fields summary
-        let changedFields = '—';
+        let changedFields = '�';
         if (l.changes && Object.keys(l.changes).length > 0) {
             changedFields = Object.keys(l.changes).map(k => `<span class="chip-field">${k}</span>`).join(' ');
         }
@@ -679,8 +678,8 @@ function openLogDetail(rowEl, idx) {
 
     // Header
     html += `<div class="log-detail-title">
-        <span>📋 Edit Details</span>
-        <button class="log-close-btn" onclick="event.stopPropagation(); document.getElementById('log-detail-${idx}').style.display='none'; document.querySelectorAll('.log-row-active').forEach(r=>r.classList.remove('log-row-active'))">✕</button>
+        <span>?? Edit Details</span>
+        <button class="log-close-btn" onclick="event.stopPropagation(); document.getElementById('log-detail-${idx}').style.display='none'; document.querySelectorAll('.log-row-active').forEach(r=>r.classList.remove('log-row-active'))">?</button>
     </div>`;
 
     // Meta row
@@ -689,13 +688,13 @@ function openLogDetail(rowEl, idx) {
     if (log.step_number) html += `<div class="log-meta-item"><span class="log-meta-lbl">Step</span><span class="log-meta-val">#${log.step_number}</span></div>`;
     if (log.step_title) html += `<div class="log-meta-item"><span class="log-meta-lbl">Step Title</span><span class="log-meta-val">${truncate(log.step_title, 60)}</span></div>`;
     if (log.description) html += `<div class="log-meta-item"><span class="log-meta-lbl">Description</span><span class="log-meta-val">${truncate(log.description, 60)}</span></div>`;
-    html += `<div class="log-meta-item"><span class="log-meta-lbl">Edited by</span><span class="log-meta-val">${log.editor_name || log.username || '—'}</span></div>`;
+    html += `<div class="log-meta-item"><span class="log-meta-lbl">Edited by</span><span class="log-meta-val">${log.editor_name || log.username || '�'}</span></div>`;
     html += `<div class="log-meta-item"><span class="log-meta-lbl">When</span><span class="log-meta-val">${fmtDate(log.edited_at)}</span></div>`;
     html += '</div>';
 
     // Changes diff
     if (log.changes && Object.keys(log.changes).length > 0) {
-        html += '<div class="log-changes-title">📝 What Changed</div>';
+        html += '<div class="log-changes-title">?? What Changed</div>';
         for (const [field, change] of Object.entries(log.changes)) {
             html += `
             <div class="log-change-block">
@@ -705,11 +704,11 @@ function openLogDetail(rowEl, idx) {
                 </div>
                 <div class="log-diff-grid">
                     <div class="log-diff log-diff-old">
-                        <div class="log-diff-label">⬅ BEFORE</div>
+                        <div class="log-diff-label">? BEFORE</div>
                         <div class="log-diff-content">${change.old || '<em style="opacity:0.4">was empty</em>'}</div>
                     </div>
                     <div class="log-diff log-diff-new">
-                        <div class="log-diff-label">✅ AFTER</div>
+                        <div class="log-diff-label">? AFTER</div>
                         <div class="log-diff-content">${change.new || '<em style="opacity:0.4">now empty</em>'}</div>
                     </div>
                 </div>
@@ -736,7 +735,7 @@ function filterLogs(q) {
     renderLogs(filtered, document.getElementById('logs-container'));
 }
 
-// ── VIDEOS PANEL ─────────────────────────────────────────────────
+// -- VIDEOS PANEL -------------------------------------------------
 async function loadVideosPanel() {
     const grid = document.getElementById('grid-videos');
     grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div></div>`;
@@ -755,34 +754,34 @@ async function loadVideosPanel() {
         renderVideoGrid(videos);
 
     } catch (err) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">⚠️</span><div class="empty-title">Failed to load videos</div><div class="empty-desc">${err.message}</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">Failed to load videos</div><div class="empty-desc">${err.message}</div></div>`;
     }
 }
 
 function renderVideoGrid(videos) {
     const grid = document.getElementById('grid-videos');
     if (videos.length === 0) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">🎥</span><div class="empty-title">No WES videos found</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">No WES videos found</div></div>`;
         return;
     }
 
     const statusColor = { approved: '#10b981', pending: '#f59e0b', flagged: '#ef4444' };
-    const statusIcon = { approved: '✅', pending: '⏳', flagged: '🚩' };
+    const statusIcon = { approved: '?', pending: '?', flagged: '??' };
 
     grid.innerHTML = videos.map(v => {
         const status = v.review_status || 'pending';
         const sc = statusColor[status] || '#64748b';
-        const si = statusIcon[status] || '⏳';
+        const si = statusIcon[status] || '?';
         const steps = v.step_count ?? (v.steps || []).length;
         const station = v.station_number ? `<span class="meta-chip chip-station" style="font-size:10px">${v.station_number}</span>` : '';
 
         return `
     <div class="user-card role-creator video-card" data-name="${(v.wes_number || v.filename || '').toLowerCase()}">
         <div class="user-card-header">
-            <div class="user-avatar avatar-creator" style="font-size:20px">🎥</div>
+            <div class="user-avatar avatar-creator" style="font-size:20px">??</div>
             <div class="user-card-info">
                 <div class="user-fullname">${v.wes_number || 'No WES #'}</div>
-                <div class="user-username" style="font-size:10px">${v.filename || '—'}</div>
+                <div class="user-username" style="font-size:10px">${v.filename || '�'}</div>
             </div>
             <span style="font-size:11px;color:${sc};font-weight:700">${si} ${status}</span>
         </div>
@@ -802,10 +801,10 @@ function renderVideoGrid(videos) {
         </div>
         <div style="margin: 8px 0 6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap">
             ${station}
-            <span style="font-size:10px;color:#475569">by <span style="color:#a5b4fc">${v.uploaded_by || '—'}</span></span>
+            <span style="font-size:10px;color:#475569">by <span style="color:#a5b4fc">${v.uploaded_by || '�'}</span></span>
         </div>
         <button class="view-detail-btn" style="margin-top:6px" onclick="openWESViewer('${v._id}', '${v.wes_number || 'WES'}')">
-            📋 View Full WES
+            ?? View Full WES
         </button>
     </div>`;
     }).join('');
@@ -820,19 +819,19 @@ function filterVideos(q) {
     });
 }
 
-// ── WES VIEWER MODAL ─────────────────────────────────────────────
+// -- WES VIEWER MODAL ---------------------------------------------
 async function openWESViewer(videoId, wesNumber) {
     const overlay = document.getElementById('wesViewerOverlay');
     const body = document.getElementById('wesViewerBody');
     overlay.classList.add('open');
-    document.getElementById('wesViewerTitle').textContent = `📋 ${wesNumber}`;
-    body.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading WES data…</span></div>`;
+    document.getElementById('wesViewerTitle').textContent = `?? ${wesNumber}`;
+    body.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading WES data�</span></div>`;
 
     try {
         const wes = await api(`/admin/video-detail/${videoId}`);
         renderWESViewer(wes, body);
     } catch (err) {
-        body.innerHTML = `<div class="no-activity"><span class="no-activity-icon">⚠️</span>Failed to load WES: ${err.message}</div>`;
+        body.innerHTML = `<div class="no-activity"><span class="no-activity-icon">??</span>Failed to load WES: ${err.message}</div>`;
     }
 }
 
@@ -849,39 +848,39 @@ function renderWESViewer(wes, container) {
     let html = `
     <div class="wes-meta-header">
         <div class="wes-meta-grid">
-            <div class="wes-meta-item"><span class="wes-meta-lbl">WES Number</span><span class="wes-meta-val wes-num-big">${wes.wes_number || '—'}</span></div>
-            <div class="wes-meta-item"><span class="wes-meta-lbl">Station</span><span class="wes-meta-val">${wes.station_number || '—'}${wes.station_name ? ' · ' + wes.station_name : ''}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">WES Number</span><span class="wes-meta-val wes-num-big">${wes.wes_number || '�'}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">Station</span><span class="wes-meta-val">${wes.station_number || '�'}${wes.station_name ? ' � ' + wes.station_name : ''}</span></div>
             <div class="wes-meta-item"><span class="wes-meta-lbl">Language</span><span class="wes-meta-val">${wes.detected_language || 'multilingual'}</span></div>
-            <div class="wes-meta-item"><span class="wes-meta-lbl">Status</span><span class="wes-meta-val" style="color:${sc}">● ${wes.review_status || 'pending'}</span></div>
-            <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded By</span><span class="wes-meta-val">${wes.uploaded_by || '—'}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">Status</span><span class="wes-meta-val" style="color:${sc}">? ${wes.review_status || 'pending'}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded By</span><span class="wes-meta-val">${wes.uploaded_by || '�'}</span></div>
             <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded At</span><span class="wes-meta-val">${fmtDate(wes.uploaded_at)}</span></div>
-            <div class="wes-meta-item" style="grid-column:1/-1"><span class="wes-meta-lbl">Description</span><span class="wes-meta-val" style="color:#e2e8f0">${wes.description || '—'}</span></div>
+            <div class="wes-meta-item" style="grid-column:1/-1"><span class="wes-meta-lbl">Description</span><span class="wes-meta-val" style="color:#e2e8f0">${wes.description || '�'}</span></div>
         </div>
         <div class="wes-step-count-badge">${wes.step_count} Steps</div>
     </div>`;
 
     if (!wes.steps || wes.steps.length === 0) {
-        html += `<div class="no-activity" style="padding:40px"><span class="no-activity-icon">📭</span>No steps found for this WES.</div>`;
+        html += `<div class="no-activity" style="padding:40px"><span class="no-activity-icon">??</span>No steps found for this WES.</div>`;
     } else {
         html += '<div class="wes-steps-list">';
         wes.steps.forEach(step => {
             const auditBadge = step.audit_status === 'approved'
-                ? `<span class="step-audit-badge audit-approved">✅ Audited by ${step.audited_by || '?'}</span>`
-                : `<span class="step-audit-badge audit-pending">⏳ Pending Audit</span>`;
+                ? `<span class="step-audit-badge audit-approved">? Audited by ${step.audited_by || '?'}</span>`
+                : `<span class="step-audit-badge audit-pending">? Pending Audit</span>`;
 
             const editBadge = step.edit_count > 0
-                ? `<span class="step-edit-badge">✏️ ${step.edit_count} edit${step.edit_count > 1 ? 's' : ''}</span>`
+                ? `<span class="step-edit-badge">?? ${step.edit_count} edit${step.edit_count > 1 ? 's' : ''}</span>`
                 : '';
 
             const commentsHtml = step.comments && step.comments.length > 0
                 ? `<div class="step-comments-section">
-                    <div class="step-comments-title">💬 ${step.comments.length} Comment${step.comments.length > 1 ? 's' : ''}</div>
+                    <div class="step-comments-title">?? ${step.comments.length} Comment${step.comments.length > 1 ? 's' : ''}</div>
                     ${step.comments.map(c => `
                     <div class="step-comment-item ${c.is_flagged ? 'comment-flagged' : ''}">
-                        <span class="comment-flag">${c.is_flagged ? '🚩' : '💬'}</span>
+                        <span class="comment-flag">${c.is_flagged ? '??' : '??'}</span>
                         <div>
                             <div class="comment-text">"${c.comment}"</div>
-                            <div class="comment-meta">by ${c.by} · ${fmtDate(c.created_at)}</div>
+                            <div class="comment-meta">by ${c.by} � ${fmtDate(c.created_at)}</div>
                         </div>
                     </div>`).join('')}
                 </div>`
@@ -898,13 +897,13 @@ function renderWESViewer(wes, container) {
                     <div class="wes-step-badges">
                         ${auditBadge}
                         ${editBadge}
-                        ${durStr ? `<span class="step-dur-badge">⏱ ${durStr}</span>` : ''}
+                        ${durStr ? `<span class="step-dur-badge">? ${durStr}</span>` : ''}
                     </div>
                 </div>
                 <div class="wes-step-langs">
-                    ${renderLangBlock(step, 'en', '🇬🇧 English')}
-                    ${renderLangBlock(step, 'hi', '🇮🇳 Hindi')}
-                    ${renderLangBlock(step, 'mr', '📍 Marathi')}
+                    ${renderLangBlock(step, 'en', '???? English')}
+                    ${renderLangBlock(step, 'hi', '???? Hindi')}
+                    ${renderLangBlock(step, 'mr', '?? Marathi')}
                 </div>
                 ${commentsHtml}
             </div>`;
@@ -929,31 +928,27 @@ function renderLangBlock(step, lang, label) {
     </div>`;
 }
 
-// ── INIT ──────────────────────────────────────────────────────────
+// -- INIT ----------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
     startClock();
     loadOverview();
 });
 
 function handleLogout() {
-    if (confirm('Are you sure you want to logout?')) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/login.html';
-    }
+    adminLogout();
 }
 
 // ================================================================
 //  STATION INTELLIGENCE
 // ================================================================
 
-const healthIcon = { healthy: '✅', warning: '🚨', 'in-progress': '🟡', pending: '⏳', empty: '○' };
+const healthIcon = { healthy: '?', warning: '??', 'in-progress': '??', pending: '?', empty: '?' };
 const healthBarColor = { healthy: '#10b981', warning: '#ef4444', 'in-progress': '#f59e0b', pending: '#6366f1', empty: '#334155' };
 
 async function loadStationsGrid(force = false) {
     if (state.loaded.stations && !force) return;
     const grid = document.getElementById('stationGrid');
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading station intelligence…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading station intelligence�</span></div>`;
     document.getElementById('stationDetailPane').style.display = 'none';
 
     try {
@@ -964,21 +959,21 @@ async function loadStationsGrid(force = false) {
         if (cnt) cnt.textContent = state.allStations.length;
         renderStationGrid(state.allStations);
     } catch (err) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">⚠️</span><div class="empty-title">Failed to load stations</div><div class="empty-desc">${err.message}</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">Failed to load stations</div><div class="empty-desc">${err.message}</div></div>`;
     }
 }
 
 function renderStationGrid(stations) {
     const grid = document.getElementById('stationGrid');
     if (!stations.length) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">🏭</span><div class="empty-title">No stations found</div></div>`;
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="empty-icon">??</span><div class="empty-title">No stations found</div></div>`;
         return;
     }
 
     grid.innerHTML = stations.map(st => {
         const pct = st.total_processes > 0 ? Math.round(st.wes_done / st.total_processes * 100) : 0;
         const barColor = healthBarColor[st.health] || '#6366f1';
-        const icon = healthIcon[st.health] || '⏳';
+        const icon = healthIcon[st.health] || '?';
 
         return `
         <div class="station-tile health-${st.health}" id="tile-${st.id}" onclick="openStationDetail('${st.id}', '${st.station_number}')">
@@ -1029,7 +1024,7 @@ async function openStationDetail(stationId, stationNum) {
 
     const pane = document.getElementById('stationDetailPane');
     pane.style.display = 'block';
-    pane.innerHTML = `<div class="station-detail-pane"><div class="loading-state" style="padding:30px"><div class="spinner"></div><span class="loading-text">Loading ${stationNum} intelligence…</span></div></div>`;
+    pane.innerHTML = `<div class="station-detail-pane"><div class="loading-state" style="padding:30px"><div class="spinner"></div><span class="loading-text">Loading ${stationNum} intelligence�</span></div></div>`;
 
     // Scroll to detail pane
     setTimeout(() => pane.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
@@ -1038,7 +1033,7 @@ async function openStationDetail(stationId, stationNum) {
         const data = await api(`/admin/station-intelligence/${stationId}`);
         pane.innerHTML = renderStationDetail(data);
     } catch (err) {
-        pane.innerHTML = `<div class="station-detail-pane"><div class="no-activity" style="padding:30px"><span class="no-activity-icon">⚠️</span>Failed: ${err.message}</div></div>`;
+        pane.innerHTML = `<div class="station-detail-pane"><div class="no-activity" style="padding:30px"><span class="no-activity-icon">??</span>Failed: ${err.message}</div></div>`;
     }
 }
 
@@ -1048,50 +1043,50 @@ function renderStationDetail(data) {
     const tree = data.gspas_tree || [];
 
     const flagChip = sm.wes_flagged > 0
-        ? `<span class="ssum-chip ssum-flag">🚩 ${sm.wes_flagged} Flagged</span>`
+        ? `<span class="ssum-chip ssum-flag">?? ${sm.wes_flagged} Flagged</span>`
         : '';
 
     let html = `
     <div class="station-detail-pane">
         <div class="station-detail-header">
             <div>
-                <div class="station-detail-title">🏭 ${st.station_number} — ${st.station_name}</div>
-                <div class="station-detail-sub">${st.line} · ${st.area} · ${st.status}</div>
+                <div class="station-detail-title">?? ${st.station_number} � ${st.station_name}</div>
+                <div class="station-detail-sub">${st.line} � ${st.area} � ${st.status}</div>
             </div>
             <div class="station-summary-chips">
-                <span class="ssum-chip ssum-total">📌 ${sm.total_processes} Total WES</span>
-                <span class="ssum-chip ssum-done">🎥 ${sm.wes_done} Done</span>
-                <span class="ssum-chip ssum-approv">✅ ${sm.wes_approved} Approved</span>
+                <span class="ssum-chip ssum-total">?? ${sm.total_processes} Total WES</span>
+                <span class="ssum-chip ssum-done">?? ${sm.wes_done} Done</span>
+                <span class="ssum-chip ssum-approv">? ${sm.wes_approved} Approved</span>
                 ${flagChip}
-                <span class="ssum-chip ssum-ops">👷 ${sm.operator_count} Operators</span>
+                <span class="ssum-chip ssum-ops">?? ${sm.operator_count} Operators</span>
             </div>
         </div>`;
 
     if (tree.length === 0) {
-        html += `<div class="no-ops-msg">No GSPAS / process data found for this station.</div>`;
+        html += `<div class="no-ops-msg">No gspas / process data found for this station.</div>`;
     } else {
         tree.forEach((gspas, gi) => {
             const gspasId = `gspas-${gi}`;
             html += `
             <div class="gspas-block">
-                <div class="gspas-header" id="${gspasId}-hdr" onclick="toggleGspas('${gspasId}')">
+                <div class="gspas-header" id="${gspasId}-hdr" onclick="togglegspas('${gspasId}')">
                     <div class="gspas-left">
-                        <div class="gspas-icon">📄</div>
+                        <div class="gspas-icon">??</div>
                         <div>
                             <div class="gspas-label">${gspas.gspas_number}</div>
-                            <div class="gspas-meta">${gspas.model} ${gspas.variant} · ${gspas.revision}</div>
+                            <div class="gspas-meta">${gspas.model} ${gspas.variant} � ${gspas.revision}</div>
                         </div>
                     </div>
                     <div class="gspas-right">
                         <span class="gspas-badge">${gspas.wes_done}/${gspas.total_wes} WES done</span>
-                        <span class="gspas-badge" style="background:rgba(16,185,129,0.12);color:#6ee7b7;border-color:rgba(16,185,129,0.2)">✅ ${gspas.wes_approved} approved</span>
-                        <span class="gspas-chevron">▶</span>
+                        <span class="gspas-badge" style="background:rgba(16,185,129,0.12);color:#6ee7b7;border-color:rgba(16,185,129,0.2)">? ${gspas.wes_approved} approved</span>
+                        <span class="gspas-chevron">?</span>
                     </div>
                 </div>
                 <div class="gspas-body" id="${gspasId}-body">`;
 
             if (!gspas.qps_list || gspas.qps_list.length === 0) {
-                html += `<div class="no-ops-msg">No operators assigned to this GSPAS.</div>`;
+                html += `<div class="no-ops-msg">No operators assigned to this gspas.</div>`;
             } else {
                 gspas.qps_list.forEach((qps, qi) => {
                     const qpsId = `${gspasId}-qps-${qi}`;
@@ -1101,16 +1096,16 @@ function renderStationDetail(data) {
                     <div class="qps-block">
                         <div class="qps-header" id="${qpsId}-hdr" onclick="toggleQps('${qpsId}')">
                             <div class="qps-left">
-                                <div class="qps-icon">👷</div>
+                                <div class="qps-icon">??</div>
                                 <div>
                                     <div class="qps-id-label">${qps.qps_id}</div>
-                                    <div class="qps-name">${qps.operator_name} · ${qps.qualification_level}</div>
+                                    <div class="qps-name">${qps.operator_name} � ${qps.qualification_level}</div>
                                 </div>
                             </div>
                             <div class="qps-right">
                                 <span class="qps-wes-badge">${qps.wes_done}/${qps.total_wes} WES done</span>
-                                <span class="qps-train-badge">📚 ${trainedLabel}</span>
-                                <span class="qps-chevron">▶</span>
+                                <span class="qps-train-badge">?? ${trainedLabel}</span>
+                                <span class="qps-chevron">?</span>
                             </div>
                         </div>
                         <div class="qps-body" id="${qpsId}-body">`;
@@ -1134,13 +1129,13 @@ function renderStationDetail(data) {
                             const trainPct = wes.training_pct || 0;
                             const trainLabel = wes.has_video
                                 ? `${wes.trained_users}/${wes.total_users}`
-                                : `—`;
+                                : `�`;
 
                             const auditCell = wes.has_video
-                                ? (wes.audit_status === 'fully_audited' ? '✅ Audited'
-                                    : wes.audit_status === 'partially_audited' ? '🔍 Partial'
-                                        : '⏳ Not audited')
-                                : '—';
+                                ? (wes.audit_status === 'fully_audited' ? '? Audited'
+                                    : wes.audit_status === 'partially_audited' ? '?? Partial'
+                                        : '? Not audited')
+                                : '�';
 
                             const auditStyle = wes.audit_status === 'fully_audited'
                                 ? 'color:#10b981'
@@ -1148,11 +1143,11 @@ function renderStationDetail(data) {
                                     ? 'color:#f59e0b' : '';
 
                             const flagCell = wes.flagged_count > 0
-                                ? `🚩 ${wes.flagged_count}`
-                                : `<span style="color:#334155">—</span>`;
+                                ? `?? ${wes.flagged_count}`
+                                : `<span style="color:#334155">�</span>`;
 
                             const opTrainIcon = wes.op_trained
-                                ? `<span title="This operator trained" style="color:#10b981;margin-left:3px;font-size:10px">✓</span>`
+                                ? `<span title="This operator trained" style="color:#10b981;margin-left:3px;font-size:10px">?</span>`
                                 : '';
 
                             html += `
@@ -1165,7 +1160,7 @@ function renderStationDetail(data) {
                                 <div class="wes-training-cell">
                                     ${wes.has_video ? `
                                     <div class="train-bar"><div class="train-bar-fill" style="width:${trainPct}%"></div></div>
-                                    <span class="train-pct">${trainLabel}</span>` : `<span class="train-pct">—</span>`}
+                                    <span class="train-pct">${trainLabel}</span>` : `<span class="train-pct">�</span>`}
                                 </div>
                                 <div class="wes-audit-cell" style="${auditStyle}">${auditCell}</div>
                                 <div class="wes-flag-cell">${flagCell}</div>
@@ -1185,7 +1180,7 @@ function renderStationDetail(data) {
     return html;
 }
 
-function toggleGspas(id) {
+function togglegspas(id) {
     const hdr = document.getElementById(`${id}-hdr`);
     const body = document.getElementById(`${id}-body`);
     if (!hdr || !body) return;
@@ -1203,9 +1198,9 @@ function toggleQps(id) {
     hdr.classList.toggle('open', !isOpen);
 }
 
-// ═══════════════════════════════════════════════════════════
-//  ASSIGN MODAL — 3-step wizard
-// ═══════════════════════════════════════════════════════════
+// -----------------------------------------------------------
+//  ASSIGN MODAL � 3-step wizard
+// -----------------------------------------------------------
 let _assignModalOperatorId = null;
 let _assignModalOperatorName = '';
 let _assignAllStations = [];           // [{id, station_number, station_name, qps_list}]
@@ -1285,10 +1280,10 @@ function _renderAssignStep1() {
     inner.innerHTML = `
     <div class="assign-modal-header">
         <div>
-            <div class="assign-modal-title">📌 Assign — ${_assignModalOperatorName}</div>
-            <div class="assign-modal-sub">Step 1 of 2 — Select Training Stations</div>
+            <div class="assign-modal-title">?? Assign � ${_assignModalOperatorName}</div>
+            <div class="assign-modal-sub">Step 1 of 2 � Select Training Stations</div>
         </div>
-        <button onclick="closeAssignModal()" class="assign-close-btn">✕</button>
+        <button onclick="closeAssignModal()" class="assign-close-btn">?</button>
     </div>
     <div class="assign-step-body">
         <div class="assign-section-label">Select stations to assign for training</div>
@@ -1296,7 +1291,7 @@ function _renderAssignStep1() {
     </div>
     <div class="assign-modal-footer">
         <button onclick="closeAssignModal()" class="assign-btn-cancel">Cancel</button>
-        <button onclick="_renderAssignStep2()" class="assign-btn-next">Next →</button>
+        <button onclick="_renderAssignStep2()" class="assign-btn-next">Next ?</button>
     </div>`;
 }
 
@@ -1322,7 +1317,7 @@ function _renderAssignStep2() {
     let qpsHtml = '';
     selectedStObjs.forEach(st => {
         qpsHtml += `<div class="assign-sub-section">
-            <div class="assign-sub-label">${st.station_number} — ${st.station_name}</div>
+            <div class="assign-sub-label">${st.station_number} � ${st.station_name}</div>
             <div class="assign-check-grid">
             ${(st.qps_list || []).map(q => {
             const key = `${st.id}||${q.qps_id}`;
@@ -1354,25 +1349,25 @@ function _renderAssignStep2() {
     inner.innerHTML = `
     <div class="assign-modal-header">
         <div>
-            <div class="assign-modal-title">📌 Assign — ${_assignModalOperatorName}</div>
-            <div class="assign-modal-sub">Step 2 of 2 — Select QPS, Working Station & Deadline</div>
+            <div class="assign-modal-title">?? Assign � ${_assignModalOperatorName}</div>
+            <div class="assign-modal-sub">Step 2 of 2 � Select QPS, Working Station & Deadline</div>
         </div>
-        <button onclick="closeAssignModal()" class="assign-close-btn">✕</button>
+        <button onclick="closeAssignModal()" class="assign-close-btn">?</button>
     </div>
     <div class="assign-step-body">
         ${selectedStObjs.length === 0
             ? `<div style="color:#f87171;padding:24px;text-align:center">No stations selected. Go back and pick at least one.</div>`
-            : `<div class="assign-section-label">📋 Training QPS (select which QPS to train on)</div>${qpsHtml}`
+            : `<div class="assign-section-label">?? Training QPS (select which QPS to train on)</div>${qpsHtml}`
         }
-        <div class="assign-section-label" style="margin-top:20px">🏭 Working Station (physical work location)</div>
+        <div class="assign-section-label" style="margin-top:20px">?? Working Station (physical work location)</div>
         <div class="assign-check-grid">${workingHtml}</div>
-        <div class="assign-section-label" style="margin-top:20px">📅 Training Deadline <span style="color:#64748b;font-size:10px">(Optional)</span></div>
+        <div class="assign-section-label" style="margin-top:20px">?? Training Deadline <span style="color:#64748b;font-size:10px">(Optional)</span></div>
         <input type="date" id="assignDeadlineInput" class="assign-date-input"
                style="width:220px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#f1f5f9;font-size:13px">
     </div>
     <div class="assign-modal-footer">
-        <button onclick="_renderAssignStep1()" class="assign-btn-cancel">← Back</button>
-        <button onclick="submitAssignment()" class="assign-btn-next" style="background:linear-gradient(135deg,#10b981,#059669)">✓ Assign</button>
+        <button onclick="_renderAssignStep1()" class="assign-btn-cancel">? Back</button>
+        <button onclick="submitAssignment()" class="assign-btn-next" style="background:linear-gradient(135deg,#10b981,#059669)">? Assign</button>
     </div>`;
 }
 
@@ -1393,7 +1388,7 @@ async function submitAssignment() {
     const deadline = deadlineEl && deadlineEl.value ? deadlineEl.value + 'T00:00:00' : null;
 
     const btn = document.querySelector('#assignModal .assign-btn-next');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '? Saving�'; }
 
     try {
         await api('/admin/assign-operator', {
@@ -1406,13 +1401,13 @@ async function submitAssignment() {
             }),
         });
         closeAssignModal();
-        showToast(`✓ Assigned ${qpsSelections.length} QPS to ${_assignModalOperatorName}`, '📌');
+        showToast(`? Assigned ${qpsSelections.length} QPS to ${_assignModalOperatorName}`, '??');
         // Refresh operators panel to show updated counts
         state.loaded.operators = false;
         loadOperatorsPanel(true);
     } catch (e) {
-        showToast(`Failed: ${e.message}`, '❌');
-        if (btn) { btn.disabled = false; btn.textContent = '✓ Assign'; }
+        showToast(`Failed: ${e.message}`, '?');
+        if (btn) { btn.disabled = false; btn.textContent = '? Assign'; }
     }
 }
 
@@ -1421,3 +1416,4 @@ function closeAssignModal(event) {
     const m = document.getElementById('assignModal');
     if (m) m.style.display = 'none';
 }
+

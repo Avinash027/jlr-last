@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Approver Dashboard — JLR WES Portal</title>
+    <title>Approver Dashboard � JLR WES Portal</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
@@ -24,7 +24,7 @@
             background: #f1f5f9;
         }
 
-        /* ── Navigation Bar ──────────────────────────────── */
+        /* -- Navigation Bar -------------------------------- */
         .navbar {
             background: #ffffff;
             padding: 0 32px;
@@ -176,7 +176,7 @@
             box-shadow: 0 4px 12px rgba(225, 29, 72, 0.15);
         }
 
-        /* ── Profile Modal ─────────────────────────────── */
+        /* -- Profile Modal ------------------------------- */
         @keyframes fadeIn {
             from {
                 opacity: 0
@@ -503,7 +503,7 @@
             z-index: 10;
         }
 
-        /* ── APQP / Control Plan Table Styles ─────────────── */
+        /* -- APQP / Control Plan Table Styles --------------- */
         .apqp-table {
             width: 100%;
             border-collapse: collapse;
@@ -577,8 +577,15 @@
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
         }
 
-        .cp-btn i { font-size: 18px; }
-        .cp-btn span { font-size: 8px; font-weight: 800; text-transform: uppercase; }
+        .cp-btn i {
+            font-size: 18px;
+        }
+
+        .cp-btn span {
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
 
         /* Main Container */
         .main-container {
@@ -620,7 +627,7 @@
             transition: transform 0.3s;
         }
 
-        /* ── PENDING APPROVALS LIST ─────────────────────────── */
+        /* -- PENDING APPROVALS LIST --------------------------- */
         .corrections-list {
             display: flex;
             flex-direction: column;
@@ -852,7 +859,7 @@
             color: #6b7280;
         }
 
-        /* ── Loading Indicator — animated spinner ─── */
+        /* -- Loading Indicator � animated spinner --- */
         .loading-indicator {
             display: flex;
             align-items: center;
@@ -881,6 +888,7 @@
                 transform: rotate(360deg);
             }
         }
+
         .loading-indicator.hidden {
             display: none;
         }
@@ -894,7 +902,8 @@
 
         .what-section {
             padding: 16px;
-            background: #fffbeb; /* Amber background for WHAT */
+            background: #fffbeb;
+            /* Amber background for WHAT */
             border-bottom: 2px solid #000;
             font-size: 14px;
             display: flex;
@@ -919,7 +928,8 @@
         .how-section {
             padding: 16px;
             border-right: 2px solid #000;
-            background: #eff6ff; /* Blue background for HOW */
+            background: #eff6ff;
+            /* Blue background for HOW */
             font-size: 13.5px;
         }
 
@@ -933,7 +943,8 @@
 
         .why-section {
             padding: 16px;
-            background: #f0fdf4; /* Green background for WHY */
+            background: #f0fdf4;
+            /* Green background for WHY */
             font-size: 13.5px;
         }
 
@@ -955,7 +966,7 @@
             background: #f8fafc;
         }
 
-        /* ── Full-page loading overlay ────────────── */
+        /* -- Full-page loading overlay -------------- */
         #pageLoadingOverlay {
             position: fixed;
             inset: 0;
@@ -994,7 +1005,7 @@
             letter-spacing: 0.3px;
         }
 
-        /* ── Button with spinner ──────────────────── */
+        /* -- Button with spinner -------------------- */
         .btn-loading {
             position: relative;
             pointer-events: none;
@@ -1331,7 +1342,7 @@
             border-left: 4px solid #10b981;
         }
 
-        /* Process Number — 70% step label | 30% icon col */
+        /* Process Number � 70% step label | 30% icon col */
         .process-number {
             border-right: 1px solid #000;
             font-size: 13px;
@@ -2057,23 +2068,23 @@
                 <!-- LEFT SIDEBAR -->
                 <div class="pm-sidebar">
                     <div class="profile-avatar-large" id="profileAvatarLarge">AS</div>
-                    <div class="pm-name" id="profileName">Loading…</div>
+                    <div class="pm-name" id="profileName">Loading�</div>
                     <div class="pm-role">Operator</div>
 
                     <div class="pm-meta">
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">QPS / PNO</span>
-                            <span class="pm-meta-value" id="profilePNO">—</span>
+                            <span class="pm-meta-value" id="profilePNO">�</span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Blood Group</span>
                             <span class="pm-meta-value">
-                                <span class="blood-group" id="profileBloodGroup">—</span>
+                                <span class="blood-group" id="profileBloodGroup">�</span>
                             </span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Today</span>
-                            <span class="pm-meta-value" id="profileDate">—</span>
+                            <span class="pm-meta-value" id="profileDate">�</span>
                         </div>
                     </div>
                 </div>
@@ -2134,7 +2145,7 @@
                 Your browser does not support the video tag.
             </video>
             <div style="color:white;text-align:center;margin-top:10px;">
-                <strong id="modalStepTitle">—</strong>
+                <strong id="modalStepTitle">�</strong>
             </div>
         </div>
     </div>
@@ -2142,12 +2153,12 @@
     <div class="transcript-modal" id="transcriptModal" onclick="if(event.target===this)closeTranscriptModal()">
         <div class="transcript-content">
             <div class="transcript-header">
-                <h3>📄 Video Transcript</h3>
+                <h3>?? Video Transcript</h3>
                 <button class="close-btn" onclick="closeTranscriptModal()" style="color:#1f2937;">&times;</button>
             </div>
             <div class="transcript-body" id="transcriptContent"></div>
             <div class="transcript-actions">
-                <button class="video-btn" onclick="downloadTranscript()">⬇ Download</button>
+                <button class="video-btn" onclick="downloadTranscript()">? Download</button>
                 <button class="video-btn" style="background:#6b7280;" onclick="closeTranscriptModal()">Close</button>
             </div>
         </div>
@@ -2221,7 +2232,7 @@
                 </div>
                 <button onclick="loadPendingApprovals()"
                     style="background:none; border:none; color:#6366f1; font-size:12px; font-weight:600; cursor:pointer; display: flex; align-items:center; gap:4px;">
-                    <span>↻ Refresh List</span>
+                    <span>? Refresh List</span>
                 </button>
             </div>
             <div id="pendingList" class="corrections-list">
@@ -2236,30 +2247,30 @@
                     <!-- APPROVE BUTTON (Visible when a video is loaded and current user is approver) -->
                     <button id="approveBtn" onclick="approveCurrentVideo()"
                         style="display:none; background:#10b981; color:white; border:none; padding:6px 14px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; align-items:center; gap:6px;">
-                        ✅ APPROVE WES
+                        ? APPROVE WES
                     </button>
                     <!-- Language + Transcript moved here, next to mode badge -->
                     <div style="display:flex;align-items:center;gap:8px;" onclick="event.stopPropagation()">
-                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">🌐
+                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">??
                             Language:</label>
                         <select id="languageSelectTraining" onchange="updateLanguage(this.value, 'training')"
                             style="padding:5px 8px;border:1.5px solid #d1d5db;border-radius:6px;font-size:12px;background:white;cursor:pointer;">
-                            <option value="en">🇬🇧 English</option>
-                            <option value="hi">🇮🇳 Hindi</option>
-                            <option value="mr">🇮🇳 Marathi</option>
-                            <option value="sk">🇸🇰 Slovak</option>
-                            <option value="ta">🇮🇳 Tamil</option>
-                            <option value="te">🇮🇳 Telugu</option>
+                            <option value="en">???? English</option>
+                            <option value="hi">???? Hindi</option>
+                            <option value="mr">???? Marathi</option>
+                            <option value="sk">???? Slovak</option>
+                            <option value="ta">???? Tamil</option>
+                            <option value="te">???? Telugu</option>
                         </select>
                         <button id="viewTranscriptBtn" onclick="viewTranscript()"
-                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">📄
+                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">??
                             Transcript</button>
                         <button id="printWesBtn" onclick="generatePrintPDF()"
-                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">🖨️
+                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">???
                             Print PDF</button>
                     </div>
                     <span class="mode-badge viewing-badge" id="modeBadge">REVIEW MODE</span>
-                    <span class="collapse-icon">▼</span>
+                    <span class="collapse-icon">?</span>
                 </div>
             </div>
 
@@ -2301,7 +2312,7 @@
                 <span id="wesDesc" style="display:none;"></span>
 
                 <div class="loading-indicator hidden" id="loadingIndicator">
-                    Loading WES data…
+                    Loading WES data�
                 </div>
 
                 <div id="wesTemplate" style="display: none;">
@@ -2366,7 +2377,7 @@
                                             Quality <div class="diamond"></div> &nbsp;
                                             Safety <span class="cross">+</span> &nbsp;
                                             Env <span class="icon-box">E</span> &nbsp;
-                                            Critical <div class="icon-tri">▽<span
+                                            Critical <div class="icon-tri">?<span
                                                     style="font-size:7px; position:absolute; top:3px; left:4px;">c</span>
                                             </div>
                                         </td>
@@ -2443,7 +2454,7 @@
                             <div class="empty-state" id="emptyState"
                                 style="text-align:center; padding: 40px; color:#64748b; font-size:16px; display:none;">
                                 <span class="empty-state-icon"
-                                    style="font-size:32px; display:block; margin-bottom:10px;">📋</span>
+                                    style="font-size:32px; display:block; margin-bottom:10px;">??</span>
                                 <p>No videos available for review.</p>
                             </div>
                         </div>
@@ -2455,14 +2466,16 @@
     </div>
     <div id="wesPrintArea"></div>
     <script src="/static/auth.js"></script>
-<script></script>
-<script></script>
+    <script></script>
+    <script></script>
     <!-- APQP / FMEA MODAL -->
     <div id="apqpModal" class="modal" style="display:none;">
         <div class="modal-content" style="width: 70%; max-width: 800px; padding: 0;">
-            <div style="background: #1e293b; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin:0; font-size: 16px;">🛡️ APQP / Control Plan Data</h3>
-                <button onclick="document.getElementById('apqpModal').style.display='none'" style="background:none; border:none; color:white; font-size: 24px; cursor:pointer;">&times;</button>
+            <div
+                style="background: #1e293b; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin:0; font-size: 16px;">??? APQP / Control Plan Data</h3>
+                <button onclick="document.getElementById('apqpModal').style.display='none'"
+                    style="background:none; border:none; color:white; font-size: 24px; cursor:pointer;">&times;</button>
             </div>
             <div id="apqpModalBody" style="padding: 24px; max-height: 70vh; overflow-y: auto;">
                 <!-- Table injected via JS -->
@@ -2494,3 +2507,4 @@
 </body>
 
 </html>
+

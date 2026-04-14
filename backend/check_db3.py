@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 from database import get_database
 
 async def main():
@@ -14,3 +14,4 @@ async def main():
         print("One operator:", all_ops[0] if all_ops else None)
 
 asyncio.run(main())
+

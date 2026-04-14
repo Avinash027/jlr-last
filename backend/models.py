@@ -106,8 +106,8 @@ class StationResponse(BaseModel):
     area: str
     status: str
 
-# =============== GSPAS MODELS ===============
-class GSPASResponse(BaseModel):
+# =============== gspas MODELS ===============
+class gspasResponse(BaseModel):
     id: str
     gspas_number: str
     model: str
@@ -135,6 +135,8 @@ class WESStepDetail(BaseModel):
     end_time: float
     segment_video_path: str
     thumbnail_path: str
+    ai_pfmea: Dict[str, List[Dict[str, str]]] = {} # Language -> [{failure_mode, effect, cause, severity...}]
+    ai_control_plan: Dict[str, List[Dict[str, str]]] = {} # Language -> [{characteristic, tolerance, method...}]
 
 class FMEADetail(BaseModel):
     failure_mode: str
@@ -150,9 +152,10 @@ class ControlPlanDetail(BaseModel):
     characteristic: str
     tolerance: str
     method: str
-    sample_size: int
-    frequency: str
-    reaction_plan: str
+    sample_size: Optional[str] = None
+    frequency: Optional[str] = None
+    control_record: Optional[str] = None
+    reaction_plan: Optional[str] = None
 
 class WESDetailResponse(BaseModel):
     wes_number: str
@@ -201,3 +204,40 @@ class StepOrderUpdate(BaseModel):
 
 class UpdateStepsRequest(BaseModel):
     steps: List[StepOrderUpdate]
+
+
+# =============== PFMEA BUILDER MODELS ===============
+class FailureModeSuggestionRequest(BaseModel):
+    element_text: str
+    station_name: Optional[str] = ""
+    process_description: Optional[str] = ""
+    tools: Optional[List[str]] = []
+    refresh: Optional[bool] = False
+
+class CauseSuggestionRequest(BaseModel):
+    element_text: str
+    failure_mode: str
+    refresh: Optional[bool] = False
+
+class ControlSuggestionRequest(BaseModel):
+    element_text: str
+    failure_mode: str
+    cause: str
+    refresh: Optional[bool] = False
+
+class PFMEARow(BaseModel):
+    failure_mode: str
+    effect: str
+    cause: str
+    prevention: str
+    detection: str
+    severity: int
+    occurrence: int
+    detection_rating: int # 'detection' is a field in detection_rating
+    rpn: int
+
+class PFMEABuilderSaveRequest(BaseModel):
+    element_id: str
+    wes_number: str
+    rows: List[PFMEARow]
+

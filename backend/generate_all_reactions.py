@@ -1,4 +1,4 @@
-import os
+﻿import os
 import asyncio
 import json
 from dotenv import load_dotenv
@@ -57,3 +57,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+

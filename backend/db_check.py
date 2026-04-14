@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-db_check.py  — Run this from your backend folder to inspect all ERP collections.
+db_check.py  � Run this from your backend folder to inspect all ERP collections.
 Usage:  python db_check.py
 """
 import asyncio
@@ -29,9 +29,9 @@ async def check():
         sample = await col.find_one()
 
         if count == 0:
-            status = "❌  EMPTY"
+            status = "?  EMPTY"
         else:
-            status = f"✅  {count} document(s)"
+            status = f"?  {count} document(s)"
 
         print(f"\n[{col_name}]  {status}")
 
@@ -42,7 +42,7 @@ async def check():
 
             # Print one readable sample per collection
             if col_name == "stations":
-                print(f"   Sample : {sample.get('station_number')} — {sample.get('station_name')}")
+                print(f"   Sample : {sample.get('station_number')} � {sample.get('station_name')}")
             elif col_name == "operators":
                 print(f"   Sample : qps_id={sample.get('qps_id')}  user_id={sample.get('user_id')}")
             elif col_name == "users":
@@ -87,3 +87,4 @@ async def check():
 
 if __name__ == "__main__":
     asyncio.run(check())
+

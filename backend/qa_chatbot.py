@@ -1,4 +1,4 @@
-import os
+﻿import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.runnables import RunnablePassthrough
@@ -123,3 +123,4 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Error initializing QA system: {str(e)}")
         sys.exit(1)
+

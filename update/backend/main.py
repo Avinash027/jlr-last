@@ -1,4 +1,6 @@
 import os
+import google.generativeai as genai
+
 import time
 import logging
 import shutil
@@ -28,7 +30,8 @@ from database import (
     get_gspas_collection, get_gspas_elements_v2_collection,
     get_gspas_tools_collection, get_gspas_parts_collection,
     get_gspas_fmea_collection, get_gspas_cp_collection,
-    get_approval_queue_collection, get_wes_versions_collection
+    get_approval_queue_collection, get_wes_versions_collection,
+    get_ai_suggestions_collection
 )
 from models import (
     UserCreate, UserLogin, UserResponse, StepEdit, StepEditResponse,
@@ -36,12 +39,22 @@ from models import (
     VideoResponse, EditLogResponse, WESNumberUpdate, WESNumberResponse,
     VideoByWESResponse, StationResponse, GSPASResponse, ElementResponse,
     WESDetailResponse, OperatorResponse, UpdateStepsRequest,
-    StationAssignRequest, StationUnassignRequest, GspasMapRequest
+    StationAssignRequest, StationUnassignRequest, GspasMapRequest,
+    FailureModeSuggestionRequest, CauseSuggestionRequest, ControlSuggestionRequest, PFMEABuilderSaveRequest
 )
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Configure Gemini API
+from dotenv import load_dotenv
+load_dotenv()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+else:
+    logger.error("CRITICAL: GEMINI_API_KEY is not set in the .env file!")
 
 app = FastAPI(title="WES Production System (WES DB)")
 
@@ -716,6 +729,57 @@ async def get_next_wes_number(station_id: str, qps_id: str, current_user: dict =
     snum = st.get("station_number", "STN").replace(" ", "")
     return { "wes_number": f"WES-{snum}-{qps_id.replace(' ','-')}-{next_seq:03d}", "next_sequence": next_seq }
 
+# ==================== FEATURE 1: MASTER DATA (Lines, Models, Stations) ====================
+
+@app.get("/erp/lines")
+async def erp_get_lines(current_user: dict = Depends(get_current_user)):
+    col = get_lines_collection()
+    lines = await col.find({}).sort("line_code", 1).to_list(100)
+    return [serialize_doc(l) for l in lines]
+
+@app.get("/erp/models")
+async def erp_get_models(current_user: dict = Depends(get_current_user)):
+    col = get_models_collection()
+    models = await col.find({}).sort("model_code", 1).to_list(200)
+    return [serialize_doc(m) for m in models]
+
+@app.get("/erp/stations")
+async def erp_get_stations(line_code: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    col = get_stations_collection()
+    query = {"line_code": line_code} if line_code else {}
+    stations = await col.find(query).sort("station_code", 1).to_list(500)
+    return [serialize_doc(s) for s in stations]
+
+@app.get("/erp/lines/{line_id}/stations")
+async def erp_line_stations(line_id: str, current_user: dict = Depends(get_current_user)):
+    col_lines, col_st = get_lines_collection(), get_stations_collection()
+    if ObjectId.is_valid(line_id):
+        line = await col_lines.find_one({"_id": ObjectId(line_id)})
+        line_code = line["line_code"] if line else None
+    else: line_code = line_id
+    stations = await col_st.find({"line_code": line_code}).sort("station_code", 1).to_list(100)
+    return [serialize_doc(s) for s in stations]
+
+@app.get("/erp/stations/{station_id}/operators")
+async def get_station_operators(station_id: str, current_user: dict = Depends(get_current_user)):
+    col = get_operators_collection()
+    # Accept both ObjectId and string ID
+    query = {"station_id": station_id}
+    if ObjectId.is_valid(station_id):
+        query = {"$or": [ {"station_id": station_id}, {"station_id": ObjectId(station_id)} ]}
+    ops = await col.find(query).to_list(100)
+    return [{"id": str(o["_id"]), "qps_id": o["qps_id"], "name": o.get("name", o.get("operator_name", ""))} for o in ops]
+
+@app.get("/erp/operators/{operator_id}/wes")
+async def get_operator_wes(operator_id: str, current_user: dict = Depends(get_current_user)):
+    col_ops, col_vids = get_operators_collection(), get_videos_collection()
+    op = await col_ops.find_one({"_id": ObjectId(operator_id) if ObjectId.is_valid(operator_id) else operator_id})
+    if not op: raise HTTPException(404, "Operator not found")
+    qps_id, st_id = op["qps_id"], op["station_id"]
+    videos = await col_vids.find({"qps_id": qps_id, "station_id": st_id}).to_list(100)
+    return [{"id": str(v["_id"]), "wes_number": v.get("wes_number", "N/A"), "description": v.get("description", "")} for v in videos]
+
+
 # ==================== VIDEO & STEPS ====================
 
 @app.get("/videos/flagged")
@@ -754,6 +818,23 @@ async def edit_step(step_id: str, edit_data: StepEdit, current_user: dict = Depe
     await col.update_one({"_id": ObjectId(step_id)}, {"$set": {"what.en": edit_data.what, "how.en": edit_data.how, "why.en": edit_data.why}})
     return { "status": "ok" }
 
+@app.post("/translate", response_model=TranslateResponse)
+async def translate_text(request: TranslateRequest, current_user: dict = Depends(get_current_user)):
+    try:
+        from deep_translator import GoogleTranslator
+        translator = GoogleTranslator(source='auto', target=request.target_language)
+        translated = translator.translate(request.text)
+        return TranslateResponse(translated_text=translated)
+    except Exception as e:
+        logger.error(f"Translation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/process-video")
+async def process_video():
+    # Placeholder to prevent 404
+    raise HTTPException(status_code=501, detail="Video processing logic migration in progress.")
+
+
 # ==================== ADMIN & OPERATORS ====================
 
 @app.get("/admin/operators")
@@ -790,6 +871,231 @@ async def audit_page(): return FileResponse(os.path.join(FRONTEND_DIR, "auditor.
 
 @app.get("/user.html")
 async def user_page(): return FileResponse(os.path.join(FRONTEND_DIR, "user.html"))
+
+@app.get("/apqp.html")
+async def apqp_page(): return FileResponse(os.path.join(FRONTEND_DIR, "apqp.html"))
+
+# ==================== APQP MASTER WORKBOOK API ====================
+
+@app.get("/apqp/stations")
+async def get_apqp_stations(current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    cursor = db.wes_master.aggregate([
+        {"$group": {"_id": "$Station", "Station_Name": {"$first": "$Station_Name"}}},
+        {"$sort": {"_id": 1}}
+    ])
+    stations = await cursor.to_list(100)
+    return [{"id": s["_id"], "station_number": s["_id"], "station_name": s.get("Station_Name", "")} for s in stations]
+
+@app.get("/apqp/wes/{station}")
+async def get_apqp_wes_for_station(station: str, operator: Optional[str] = Query(None), language: Optional[str] = Query(None), current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    query = {"Station": station}
+    if operator: query["QPS_No"] = operator
+    if language: query["Language"] = language
+    
+    records = await db.wes_master.find(query).sort("WES_No", 1).to_list(1000)
+    return [{
+        "WES_No": r.get("WES_No"), "Station": r.get("Station"), "Station_Name": r.get("Station_Name"), 
+        "QPS_No": r.get("QPS_No"), "Language": r.get("Language"), "Tool": r.get("Tool"), 
+        "Torque_Nm": r.get("Torque_Nm"), "Num_Steps": r.get("Num_Steps")
+    } for r in records]
+
+@app.get("/apqp/steps/{wes_no}")
+async def get_apqp_steps(wes_no: str, current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    records = await db.gspas_elements.find({"WES_No": wes_no}).sort("Step", 1).to_list(1000)
+    return [{
+        "GSPAS_No": r.get("GSPAS_No"), "WES_No": r.get("WES_No"), "Step": r.get("Step"),
+        "Description": r.get("Description"), "Tool": r.get("Tool"), "Duration_Sec": r.get("Duration_Sec")
+    } for r in records]
+
+@app.get("/apqp/failure-modes/{gspas_no}")
+async def get_apqp_failure_modes(gspas_no: str, current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    records = await db.pfmea.find({"GSPAS_No": gspas_no}).sort("RPN", -1).to_list(1000)
+    return [{
+        "PFMEA_ID": r.get("PFMEA_ID"), "Failure_Mode": r.get("Failure_Mode"), "Effect": r.get("Effect"),
+        "Severity": r.get("Severity"), "RPN": r.get("RPN"), "SC": r.get("SC")
+    } for r in records]
+
+@app.get("/apqp/failure-modes-by-step")
+async def get_apqp_failure_modes_by_step(station_id: str, step: str, current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    st = await db.stations.find_one({"_id": ObjectId(station_id) if ObjectId.is_valid(station_id) else station_id})
+    if not st: return []
+    st_num = st.get("station_number", "")
+    
+    gspas_records = await db.gspas_elements.find({"Station": st_num}).to_list(100)
+    matched_gspas = None
+    for r in gspas_records:
+        if str(r.get("Step")) == str(step) or f"{r.get('Step')}" == f"{float(step):g}" if step.replace('.','',1).isdigit() else False:
+            matched_gspas = r.get("GSPAS_No")
+            break
+            
+    if not matched_gspas: return []
+    records = await db.pfmea.find({"GSPAS_No": matched_gspas}).sort("RPN", -1).to_list(1000)
+    
+    seen = set()
+    deduped = []
+    for r in records:
+        f_mode = str(r.get("Failure_Mode", "")).strip()
+        if f_mode and f_mode not in seen:
+            seen.add(f_mode)
+            deduped.append({
+                "PFMEA_ID": r.get("PFMEA_ID"), "Failure_Mode": f_mode, "Effect": r.get("Effect"),
+                "Severity": r.get("Severity"), "RPN": r.get("RPN"), "SC": r.get("SC")
+            })
+        if len(deduped) >= 7: break
+    return deduped
+
+@app.get("/apqp/controls/{pfmea_id}")
+async def get_apqp_controls(pfmea_id: str, current_user: dict = Depends(get_current_user)):
+    db = get_database()
+    records = await db.control_plan.find({"PFMEA_ID": pfmea_id}).to_list(1000)
+    seen = set()
+    deduped = []
+    for r in records:
+        charact = str(r.get("Characteristic", "")).strip() + " | " + str(r.get("Specification", "")).strip()
+        if charact not in seen:
+            seen.add(charact)
+            deduped.append({
+                "Characteristic": r.get("Characteristic"), "Specification": r.get("Specification"), 
+                "Method": r.get("Method"), "Device": r.get("Device"), "Frequency": r.get("Frequency"), 
+                "Sample_Size": r.get("Sample_Size"), "Reaction": r.get("Reaction"), 
+                "Responsibility": r.get("Responsibility"), "Effectiveness": r.get("Effectiveness")
+            })
+        if len(deduped) >= 8: break
+    return deduped
+
+# ==================== PFMEA & CONTROL PLAN BUILDER AI ====================
+
+@app.post("/apqp/builder/suggest-failure-modes")
+async def suggest_failure_modes(req: FailureModeSuggestionRequest, current_user: dict = Depends(get_current_user)):
+    col = get_ai_suggestions_collection()
+    context_key = req.element_text.strip().lower()
+    history = await col.find({"context_key": context_key, "type": "failure_modes"}).to_list(100)
+    existing_fms = []
+    for h in history:
+        for s in h.get("suggestions", []):
+            existing_fms.append(s.get("failure_mode"))
+
+    if not req.refresh and history:
+        merged = []
+        seen = set()
+        for h in history:
+            for s in h.get("suggestions", []):
+                if s["failure_mode"] not in seen:
+                    merged.append(s); seen.add(s["failure_mode"])
+        return {"suggestions": merged}
+
+    avoid_clause = f"\nDO NOT repeat any of these previously suggested failure modes: {', '.join(existing_fms)}" if existing_fms else ""
+    prompt = f"""
+    You are a Manufacturing Quality Engineer specializing in PFMEA.
+    Given the following manufacturing process element, suggest potential FAILURE MODES and their EFFECTS.
+    Element: {req.element_text}
+    Station: {req.station_name}
+    Process Info: {req.process_description}
+    Tools: {", ".join(req.tools) if req.tools else "Manual"}
+    {avoid_clause}
+    Return a JSON object with a list of objects under "suggestions".
+    Each object should have "failure_mode" and "effect".
+    Return ONLY valid JSON.
+    """
+    try:
+        model = genai.GenerativeModel('gemini-2.0-flash') # Updated to a widely available flash model
+        response = await model.generate_content_async(prompt, generation_config=genai.GenerationConfig(response_mime_type="application/json"))
+        data = json.loads(response.text)
+        await col.insert_one({"context_key": context_key, "type": "failure_modes", "suggestions": data.get("suggestions", []), "created_at": datetime.utcnow()})
+        return data
+    except Exception as e:
+        logger.error(f"Suggest FM Error: {e}")
+        return {"suggestions": []}
+
+@app.post("/apqp/builder/suggest-causes")
+async def suggest_causes(req: CauseSuggestionRequest, current_user: dict = Depends(get_current_user)):
+    col = get_ai_suggestions_collection()
+    context_key = f"{req.element_text.strip().lower()}|FM:{req.failure_mode.strip().lower()}"
+    history = await col.find({"context_key": context_key, "type": "causes"}).to_list(100)
+    existing_causes = []
+    for h in history:
+        for s in h.get("suggestions", []): existing_causes.append(s.get("cause"))
+
+    if not req.refresh and history:
+        merged = []
+        seen = set()
+        for h in history:
+            for s in h.get("suggestions", []):
+                if s["cause"] not in seen: merged.append(s); seen.add(s["cause"])
+        return {"suggestions": merged}
+
+    avoid_clause = f"\nDO NOT repeat these previously suggested causes: {', '.join(existing_causes)}" if existing_causes else ""
+    prompt = f"""
+    For the following failure mode during a manufacturing element, suggest potential root CAUSES and their CATEGORY (Man, Machine, Material, Method).
+    Element: {req.element_text}
+    Failure Mode: {req.failure_mode}
+    {avoid_clause}
+    Return a JSON object with a list under "suggestions".
+    Each object should have "cause" and "category".
+    Return ONLY valid JSON.
+    """
+    try:
+        model = genai.GenerativeModel('gemini-2.0-flash')
+        response = await model.generate_content_async(prompt, generation_config=genai.GenerationConfig(response_mime_type="application/json"))
+        data = json.loads(response.text)
+        await col.insert_one({"context_key": context_key, "type": "causes", "suggestions": data.get("suggestions", []), "created_at": datetime.utcnow()})
+        return data
+    except Exception as e:
+        logger.error(f"Suggest Causes Error: {e}")
+        return {"suggestions": []}
+
+@app.post("/apqp/builder/suggest-controls")
+async def suggest_controls(req: ControlSuggestionRequest, current_user: dict = Depends(get_current_user)):
+    col = get_ai_suggestions_collection()
+    context_key = f"{req.element_text.strip().lower()}|FM:{req.failure_mode.strip().lower()}|CAUSE:{req.cause.strip().lower()}"
+    history = await col.find({"context_key": context_key, "type": "controls"}).to_list(100)
+    existing_p, existing_d = [], []
+    for h in history:
+        for s in h.get("prevention", []): existing_p.append(s)
+        for s in h.get("detection", []): existing_d.append(s)
+
+    if not req.refresh and history:
+        return {"prevention": list(set(existing_p)), "detection": list(set(existing_d))}
+
+    avoid_clause = f"\nSTRICTLY DIFFERENT CONTROL PLANS. DO NOT use these previously suggested prevention/detection methods: {', '.join(existing_p + existing_d)}" if (existing_p or existing_d) else ""
+    prompt = f"""
+    For the following root cause and failure mode in a manufacturing element, suggest potential PREVENTION and DETECTION controls.
+    Element: {req.element_text}; Failure Mode: {req.failure_mode}; Cause: {req.cause}
+    {avoid_clause}
+    Return a JSON object with two lists: "prevention" and "detection".
+    Provide 3-5 high-quality engineering control methods for each.
+    Return ONLY valid JSON.
+    """
+    try:
+        model = genai.GenerativeModel('gemini-2.0-flash')
+        response = await model.generate_content_async(prompt, generation_config=genai.GenerationConfig(response_mime_type="application/json"))
+        data = json.loads(response.text)
+        await col.insert_one({"context_key": context_key, "type": "controls", "prevention": data.get("prevention", []), "detection": data.get("detection", []), "created_at": datetime.utcnow()})
+        return data
+    except Exception as e:
+        logger.error(f"Suggest Controls Error: {e}")
+        return {"prevention": [], "detection": []}
+
+@app.post("/apqp/builder/save")
+async def save_pfmea(req: PFMEABuilderSaveRequest, current_user: dict = Depends(get_current_user)):
+    pfmea_col = get_pfmea_details_collection()
+    cp_col = get_control_plan_details_collection()
+    try:
+        for row in req.rows:
+            pfmea_doc = { "element_id": req.element_id, "wes_number": req.wes_number, "failure_mode": row.failure_mode, "effect": row.effect, "cause": row.cause, "severity": row.severity, "occurrence": row.occurrence, "detection": row.detection_rating, "rpn": row.rpn, "created_at": datetime.utcnow() }
+            res = await pfmea_col.insert_one(pfmea_doc)
+            pfmea_id = str(res.inserted_id)
+            cp_doc = { "pfmea_id": pfmea_id, "element_id": req.element_id, "wes_number": req.wes_number, "prevention": row.prevention, "detection": row.detection, "created_at": datetime.utcnow() }
+            await cp_col.insert_one(cp_doc)
+        return {"status": "success", "message": "PFMEA and Control Plan saved."}
+    except Exception as e:
+        logger.error(f"Save PFMEA Error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Static files and root fallback for CSS/JS/Images
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")

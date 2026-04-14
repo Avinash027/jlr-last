@@ -44,7 +44,7 @@
         }
 
         
-        /* ── Navigation Bar ─────────────────────────────── */
+        /* -- Navigation Bar ------------------------------- */
         .navbar {
             background: #ffffff;
             padding: 0 32px;
@@ -176,7 +176,7 @@
             box-shadow: 0 4px 12px rgba(225,29,72,0.15);
         }
 
-        /* ── Profile Modal ─────────────────────────────── */
+        /* -- Profile Modal ------------------------------- */
         @keyframes fadeIn {
             from {
                 opacity: 0
@@ -640,7 +640,7 @@
         }
 
         
-        /* ── Loading Indicator — animated spinner ─── */
+        /* -- Loading Indicator � animated spinner --- */
         .loading-indicator {
             display: flex;
             align-items: center;
@@ -664,7 +664,7 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
         .loading-indicator.hidden { display: none; }
-        /* ── Full-page loading overlay ────────────── */
+        /* -- Full-page loading overlay -------------- */
         #pageLoadingOverlay {
             position: fixed;
             inset: 0;
@@ -696,7 +696,7 @@
             color: #4f46e5;
             letter-spacing: 0.3px;
         }
-        /* ── Button spinner ──────────────────────── */
+        /* -- Button spinner ------------------------ */
         .btn-loading {
             position: relative;
             pointer-events: none;
@@ -715,7 +715,7 @@
             border-radius: 50%;
             animation: spin 0.7s linear infinite;
         }
-        /* ── Card animations ─────────────────────── */
+        /* -- Card animations ----------------------- */
         @keyframes cardIn {
             from { opacity: 0; transform: translateY(12px); }
             to   { opacity: 1; transform: translateY(0); }
@@ -1038,7 +1038,7 @@
             border-left: 4px solid #10b981;
         }
 
-        /* Process Number — 70% step label | 30% icon col */
+        /* Process Number � 70% step label | 30% icon col */
         .process-number {
             border-right: 1px solid #000;
             font-size: 13px;
@@ -1378,7 +1378,7 @@
             white-space: nowrap;
         }
 
-        /* ── Audit Decision Bar ─────────────── */
+        /* -- Audit Decision Bar --------------- */
         .audit-decision-bar {
             display: flex;
             align-items: center;
@@ -1456,7 +1456,7 @@
             z-index: 10;
         }
 
-        /* ── APQP / Control Plan Table Styles ─────────────── */
+        /* -- APQP / Control Plan Table Styles --------------- */
         .apqp-table {
             width: 100%;
             border-collapse: collapse;
@@ -1927,23 +1927,23 @@
                 <!-- LEFT SIDEBAR -->
                 <div class="pm-sidebar">
                     <div class="profile-avatar-large" id="profileAvatarLarge">AS</div>
-                    <div class="pm-name" id="profileName">Loading…</div>
+                    <div class="pm-name" id="profileName">Loading�</div>
                     <div class="pm-role">Operator</div>
 
                     <div class="pm-meta">
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">QPS / PNO</span>
-                            <span class="pm-meta-value" id="profilePNO">—</span>
+                            <span class="pm-meta-value" id="profilePNO">�</span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Blood Group</span>
                             <span class="pm-meta-value">
-                                <span class="blood-group" id="profileBloodGroup">—</span>
+                                <span class="blood-group" id="profileBloodGroup">�</span>
                             </span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Today</span>
-                            <span class="pm-meta-value" id="profileDate">—</span>
+                            <span class="pm-meta-value" id="profileDate">�</span>
                         </div>
                     </div>
                 </div>
@@ -2004,7 +2004,7 @@
                 Your browser does not support the video tag.
             </video>
             <div style="color:white;text-align:center;margin-top:10px;">
-                <strong id="modalStepTitle">—</strong>
+                <strong id="modalStepTitle">�</strong>
             </div>
         </div>
     </div>
@@ -2012,12 +2012,12 @@
     <div class="transcript-modal" id="transcriptModal" onclick="if(event.target===this)closeTranscriptModal()">
         <div class="transcript-content">
             <div class="transcript-header">
-                <h3>📄 Video Transcript</h3>
+                <h3>?? Video Transcript</h3>
                 <button class="close-btn" onclick="closeTranscriptModal()" style="color:#1f2937;">&times;</button>
             </div>
             <div class="transcript-body" id="transcriptContent"></div>
             <div class="transcript-actions">
-                <button class="video-btn" onclick="downloadTranscript()">⬇ Download</button>
+                <button class="video-btn" onclick="downloadTranscript()">? Download</button>
                 <button class="video-btn" style="background:#6b7280;" onclick="closeTranscriptModal()">Close</button>
             </div>
         </div>
@@ -2057,7 +2057,7 @@
             <button id="themeToggle" onclick="toggleTheme()" class="nav-btn" title="Toggle Light/Dark" style="padding:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:inherit; cursor:pointer;">
                 <i class="fa-solid fa-moon" id="themeIcon"></i>
             </button>
-            <span class="nav-role-badge">🔍 Auditor</span>
+            <span class="nav-role-badge">?? Auditor</span>
             <div class="user-avatar" id="userAvatar" onclick="openProfileModal()">U</div>
             <button class="logout-btn" id="logoutBtn" onclick="handleLogout()">&#x1F6AA; Logout</button>
         </div>
@@ -2071,26 +2071,26 @@
                 <div style="display:flex;align-items:center;gap:12px;">
                     <!-- Language + Transcript moved here, next to mode badge -->
                     <div style="display:flex;align-items:center;gap:8px;" onclick="event.stopPropagation()">
-                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">🌐
+                        <label style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;">??
                             Language:</label>
                         <select id="languageSelectTraining" onchange="updateLanguage(this.value, 'training')"
                             style="padding:5px 8px;border:1.5px solid #d1d5db;border-radius:6px;font-size:12px;background:white;cursor:pointer;">
-                            <option value="en">🇬🇧 English</option>
-                            <option value="hi">🇮🇳 Hindi</option>
-                            <option value="mr">🇮🇳 Marathi</option>
-                            <option value="sk">🇸🇰 Slovak</option>
-                            <option value="ta">🇮🇳 Tamil</option>
-                            <option value="te">🇮🇳 Telugu</option>
+                            <option value="en">???? English</option>
+                            <option value="hi">???? Hindi</option>
+                            <option value="mr">???? Marathi</option>
+                            <option value="sk">???? Slovak</option>
+                            <option value="ta">???? Tamil</option>
+                            <option value="te">???? Telugu</option>
                         </select>
                         <button id="viewTranscriptBtn" onclick="viewTranscript()"
-                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">📄
+                            style="display:none;padding:5px 12px;font-size:12px;font-weight:600;background:#6366f1;color:white;border:none;border-radius:6px;cursor:pointer;">??
                             Transcript</button>
                         <button onclick="generatePrintPDF()"
-                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">🖨️
+                            style="padding:5px 12px;font-size:12px;font-weight:600;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;">???
                             Export Audit Report</button>
                     </div>
                     <span class="mode-badge viewing-badge" id="modeBadge">AUDIT MODE</span>
-                    <span class="collapse-icon">▼</span>
+                    <span class="collapse-icon">?</span>
                 </div>
             </div>
 
@@ -2153,7 +2153,7 @@
                 <span id="wesDesc" style="display:none;"></span>
 
                 <div class="loading-indicator hidden" id="loadingIndicator">
-                    ⏳ Loading WES data...
+                    ? Loading WES data...
                 </div>
 
                 <div id="wesTemplate" style="display: none;">
@@ -2218,7 +2218,7 @@
                                             Quality <div class="diamond"></div> &nbsp;
                                             Safety <span class="cross">+</span> &nbsp;
                                             Env <span class="icon-box">E</span> &nbsp;
-                                            Critical <div class="icon-tri">▽<span
+                                            Critical <div class="icon-tri">?<span
                                                     style="font-size:7px; position:absolute; top:3px; left:4px;">c</span>
                                             </div>
                                         </td>
@@ -2295,7 +2295,7 @@
                             <div class="empty-state" id="emptyState"
                                 style="text-align:center; padding: 40px; color:#64748b; font-size:16px; display:none;">
                                 <span class="empty-state-icon"
-                                    style="font-size:32px; display:block; margin-bottom:10px;">📋</span>
+                                    style="font-size:32px; display:block; margin-bottom:10px;">??</span>
                                 <p>No videos available for audit.</p>
                             </div>
                         </div>
@@ -2314,7 +2314,7 @@
         <div style="background:#fff; border-radius:16px; max-width:1000px; margin:0 auto; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25); overflow:hidden; display:flex; flex-direction:column; max-height:85vh;">
             <div style="background:#1e293b; color:#fff; padding:20px 24px; display:flex; justify-content:space-between; align-items:center;">
                 <div>
-                    <h3 id="apqpModalTitle" style="font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;">⚠️ Failure Modes (PFMEA)</h3>
+                    <h3 id="apqpModalTitle" style="font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;">?? Failure Modes (PFMEA)</h3>
                     <p id="apqpModalSub" style="font-size:12px; opacity:0.8; margin-top:2px;">Step x</p>
                 </div>
                 <button onclick="document.getElementById('apqpModal').style.display='none'" style="background:rgba(255,255,255,0.1); border:none; color:#fff; width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:18px;">&times;</button>
@@ -2352,3 +2352,4 @@
 </body>
 
 </html>
+

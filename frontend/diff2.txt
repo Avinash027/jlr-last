@@ -1,0 +1,1880 @@
+﻿diff --git a/frontend/admin.html b/frontend/admin.html
+index 3a124fc..b242dc2 100644
+--- a/frontend/admin.html
++++ b/frontend/admin.html
+@@ -1769,8 +1769,8 @@
+             background: #0a1628;
+             border: 1px solid rgba(99, 102, 241, 0.25);
+             border-radius: 18px;
+-            width: 100%;
+-            max-width: 1000px;
++            width: 95%;
++            max-width: 1540px;
+             min-height: 300px;
+             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+             overflow: hidden;
+@@ -3535,9 +3535,136 @@
+                     <!-- Dynamic content loads here -->
+                 </div>
+             </div>
+-            <style>
+-                @keyframes paneIn { from { transform: translateX(40px); opacity:0; } to { transform: translateX(0); opacity:1; } }
+-            </style>
++        <style>
++            @keyframes paneIn { from { transform: translateX(40px); opacity:0; } to { transform: translateX(0); opacity:1; } }
++            
++            /* AI BUILDER MODAL STYLES */
++            .ai-builder-overlay {
++                position: fixed;
++                inset: 0;
++                z-index: 5000;
++                background: rgba(6, 11, 24, 0.95);
++                backdrop-filter: blur(20px);
++                display: none;
++                align-items: center;
++                justify-content: center;
++                animation: fadeIn 0.3s ease;
++            }
++            .ai-builder-modal {
++                width: 1100px;
++                max-width: 95vw;
++                height: 85vh;
++                background: #0f172a;
++                border: 1px solid rgba(99, 102, 241, 0.3);
++                border-radius: 24px;
++                display: flex;
++                flex-direction: column;
++                overflow: hidden;
++                box-shadow: 0 0 100px rgba(0,0,0,0.8), 0 0 40px rgba(99, 102, 241, 0.1);
++            }
++            .ai-builder-header {
++                padding: 24px 32px;
++                border-bottom: 1px solid rgba(255,255,255,0.08);
++                background: rgba(15, 23, 42, 0.8);
++                display: flex;
++                justify-content: space-between;
++                align-items: center;
++            }
++            .ai-builder-stepper {
++                display: flex;
++                gap: 20px;
++                padding: 16px 32px;
++                background: rgba(0,0,0,0.2);
++                border-bottom: 1px solid rgba(255,255,255,0.05);
++            }
++            .ai-step {
++                flex: 1;
++                display: flex;
++                align-items: center;
++                gap: 10px;
++                opacity: 0.4;
++                transition: all 0.3s ease;
++            }
++            .ai-step.active { opacity: 1; color: #a5b4fc; }
++            .ai-step.completed { opacity: 0.8; color: #34d399; }
++            .ai-step-num {
++                width: 28px;
++                height: 28px;
++                border-radius: 50%;
++                background: rgba(255,255,255,0.1);
++                display: flex;
++                align-items: center;
++                justify-content: center;
++                font-size: 12px;
++                font-weight: 800;
++                border: 1px solid rgba(255,255,255,0.1);
++            }
++            .ai-step.active .ai-step-num { background: #6366f1; border-color: #818cf8; box-shadow: 0 0 15px rgba(99, 102, 241, 0.4); }
++            .ai-step.completed .ai-step-num { background: #10b981; border-color: #34d399; content: "\f00c"; font-family: "Font Awesome 6 Free"; }
++            
++            .ai-builder-content { flex: 1; overflow-y: auto; padding: 32px; }
++            .ai-builder-footer {
++                padding: 24px 32px;
++                border-top: 1px solid rgba(255,255,255,0.08);
++                display: flex;
++                justify-content: space-between;
++                background: rgba(0,0,0,0.2);
++            }
++            .ai-suggest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
++            .ai-suggest-card {
++                background: rgba(255,255,255,0.03);
++                border: 1px solid rgba(255,255,255,0.08);
++                border-radius: 12px;
++                padding: 16px;
++                cursor: pointer;
++                transition: all 0.2s ease;
++                position: relative;
++            }
++            .ai-suggest-card:hover { border-color: rgba(99, 102, 241, 0.4); background: rgba(99, 102, 241, 0.05); }
++            .ai-suggest-card.selected { border-color: #6366f1; background: rgba(99, 102, 241, 0.1); }
++            .ai-suggest-card.selected::after {
++                content: "\f058";
++                font-family: "Font Awesome 6 Free";
++                position: absolute;
++                top: 12px;
++                right: 12px;
++                color: #6366f1;
++            }
++            
++            .ai-builder-loading {
++                display: flex;
++                flex-direction: column;
++                align-items: center;
++                justify-content: center;
++                height: 100%;
++                gap: 20px;
++                color: #94a3b8;
++            }
++            .ai-pulse {
++                width: 60px;
++                height: 60px;
++                background: #6366f1;
++                border-radius: 50%;
++                box-shadow: 0 0 0 rgba(99, 102, 241, 0.4);
++                animation: pulse 2s infinite;
++            }
++            @keyframes pulse {
++                0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
++                70% { box-shadow: 0 0 0 20px rgba(99, 102, 241, 0); }
++                100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
++            }
++            
++            .ai-control-row {
++                background: rgba(0,0,0,0.2);
++                border: 1px solid rgba(255,255,255,0.05);
++                border-radius: 12px;
++                padding: 24px;
++                margin-bottom: 20px;
++            }
++            .ai-control-inputs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 16px; }
++            .ai-input-group label { display: block; font-size: 10px; color: #64748b; margin-bottom: 6px; text-transform: uppercase; }
++            .ai-input { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 10px; color: #fff; font-size: 13px; }
++        </style>
+         </div>
+ 
+         <!-- ====================================================
+@@ -3547,6 +3674,11 @@
+             <div class="md-header">
+                 <div class="section-title"> GSPAS Master <span class="section-count" id="md-cnt-gspas">ΓÇö</span></div>
+                 <div style="display:flex;gap:10px;align-items:center">
++                    <select id="gspas-type-filter" class="md-select" onchange="loadGspasList()">
++                        <option value="">All Types</option>
++                        <option value="false">Global GSPAS</option>
++                        <option value="true">Local WES</option>
++                    </select>
+                     <select id="gspas-status-filter" class="md-select" onchange="loadGspasList()">
+                         <option value="">All Status</option>
+                         <option value="draft">Draft</option>
+@@ -3554,6 +3686,7 @@
+                         <option value="active">Active</option>
+                     </select>
+                     <button class="md-add-btn" onclick="toggleGspasImport()">Γ¼å Import Excel</button>
++                    <button class="md-add-btn" onclick="createNewLocalGspas()" style="background:linear-gradient(135deg, #a855f7, #7c3aed); border:none; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3)">+ Create Local GSPAS</button>
+                 </div>
+             </div>
+             <div id="gspas-import-area" style="display:none;margin-bottom:16px">
+@@ -3577,7 +3710,7 @@
+             <div class="md-table-wrap">
+                 <table class="md-table">
+                     <thead><tr>
+-                        <th>GSPAS No</th><th>Process Title</th><th>Model</th><th>Line</th><th>Rev</th><th>Ver</th><th>Status</th><th>Imported</th><th>Actions</th>
++                        <th>GSPAS No</th><th>Type</th><th style="width:120px">Prerequisites</th><th>Process Title</th><th>Status</th><th>Imported</th><th>Actions</th>
+                     </tr></thead>
+                     <tbody id="gspas-tbody"><tr><td colspan="9" class="md-loading"><div class="spinner"></div></td></tr></tbody>
+                 </table>
+@@ -4415,42 +4548,110 @@ window.viewGspasDiff = async function(gspas_id, v) {
+     async function loadGspasList(force = false) {
+         const tbody = document.getElementById('gspas-tbody');
+         if (!tbody) return;
+-        tbody.innerHTML = `<tr><td colspan="9" class="md-loading"><div class="spinner"></div></td></tr>`;
++        tbody.innerHTML = `<tr><td colspan="10" class="md-loading"><div class="spinner"></div></td></tr>`;
+         const statusFilter = document.getElementById('gspas-status-filter')?.value || '';
++        const typeFilter = document.getElementById('gspas-type-filter')?.value || '';
++        
+         let url = '/erp/gspas';
+-        if (statusFilter) url += `?status=${statusFilter}`;
++        let params = [];
++        if (statusFilter) params.push(`status=${statusFilter}`);
++        if (typeFilter) params.push(`is_local=${typeFilter}`);
++        if (params.length) url += `?${params.join('&')}`;
++        
+         try {
+             const records = await api(url);
+             state.loaded.gspas = true;
+             document.getElementById('md-cnt-gspas').textContent = records.length;
+             document.getElementById('cnt-gspas').textContent = records.length;
+-            if (!records.length) { tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#475569;padding:32px">No GSPAS records. Import an Excel file to begin.</td></tr>`; return; }
+-            const statusCls = { draft:'gspas-status-draft', active:'gspas-status-active', pending_approval:'gspas-status-pending_approval', archived:'gspas-status-archived' };
+-            tbody.innerHTML = records.map(r => `
+-            <tr>
+-                <td><code style="color:#a5b4fc;font-size:12px">${r.gspas_number}</code></td>
+-                <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.process_title||''}">${r.process_title||'ΓÇö'}</td>
+-                <td><span style="font-size:11px;color:#94a3b8">${r.model_code||'ΓÇö'}</span></td>
+-                <td><span style="font-size:11px;color:#67e8f9">${r.line_code||'ΓÇö'}</span></td>
+-                <td>${r.rev||'ΓÇö'}</td>
+-                <td><span style="font-size:11px;color:#64748b">v${r.version||1}</span></td>
+-                <td><span class="md-status-badge ${statusCls[r.status]||'md-status-active'}">ΓùÅ ${r.status}</span></td>
+-                <td style="font-size:10px;color:#475569">${r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : 'ΓÇö'}</td>
+-                <td style="display:flex;gap:4px;flex-wrap:wrap">
+-                    <button class="md-action-btn" title="View Structure" onclick="viewGspasStructure('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-eye"></i></button>
+-                    <button class="md-action-btn" style="background:rgba(99,102,241,0.15);color:#a5b4fc" title="Edit Content" onclick="openGspasEditor('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-pen-to-square"></i></button>
+-                    <button class="md-action-btn" style="background:rgba(34,197,94,0.15);color:#4ade80" onclick="openAssignModal('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-link"></i> Assign</button>
+-                    <button class="md-action-btn" style="background:rgba(6,182,212,0.1);color:#67e8f9" title="History" onclick="viewGspasVersions('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-clock-rotate-left"></i></button>
+-                    <a href="/erp/gspas/${r._id}/export-excel" class="md-action-btn" style="text-decoration:none" title="Export Excel"><i class="fa-solid fa-file-excel"></i></a>
+-                    <button class="md-action-btn" style="background:rgba(192,132,252,0.15);color:#c084fc" onclick="openPartialAssignWizard('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-scissors"></i> Partial</button>
+-                    <button class="md-action-btn" style="background:rgba(239,68,68,0.1);color:#fca5a5" title="Delete" onclick="deleteGspas('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-trash"></i></button>
+-                 </td>
+-            </tr>`).join('');
+-        } catch(e) {
+-            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#ef4444;padding:24px">Error: ${e.message}</td></tr>`;
++            if (!records.length) { tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:#475569;padding:32px">No GSPAS records found.</td></tr>`; return; }
++            
++            const statusCls = { draft: 'gspas-status-draft', active: 'gspas-status-active', pending_approval: 'gspas-status-pending_approval', archived: 'gspas-status-archived' };
++            
++            tbody.innerHTML = records.map(r => {
++                const typeTag = r.is_local 
++                    ? `<span style="background:rgba(192,132,252,0.15);color:#c084fc;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">LOCAL</span>`
++                    : `<span style="background:rgba(99,102,241,0.1);color:#a5b4fc;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">GLOBAL</span>`;
++                
++                const depTags = (r.dependency_numbers || []).map(num => `<span style="background:rgba(244,114,182,0.1);color:#f472b6;padding:1px 4px;border-radius:4px;font-size:9px;font-weight:700">${num}</span>`).join('');
++                
++                return `
++                <tr>
++                    <td><code style="color:#a5b4fc;font-size:12px">${r.gspas_number}</code></td>
++                    <td>${typeTag}</td>
++                    <td style="max-width:160px;"><div style="display:flex;flex-wrap:wrap;gap:4px">${depTags || '<span style="color:#475569">ΓÇö</span>'}</div></td>
++                    <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.process_title || ''}">${r.process_title || 'ΓÇö'}</td>
++                    <td><span class="md-status-badge ${statusCls[r.status] || 'md-status-active'}">ΓùÅ ${r.status}</span></td>
++                    <td style="font-size:10px;color:#475569">${r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : 'ΓÇö'}</td>
++                    <td style="display:flex;gap:4px;flex-wrap:wrap">
++                        <button class="md-action-btn" title="View Structure" onclick="viewGspasStructure('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-eye"></i></button>
++                        <button class="md-action-btn" title="Route to Station" style="background:rgba(6,182,212,0.15);color:#67e8f9;border-color:rgba(6,182,212,0.2)" onclick="viewAssignmentsModal('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-network-wired"></i></button>
++                        <button class="md-action-btn" title="Partial Assignment Wizard" style="background:rgba(192,132,252,0.15);color:#c084fc;border-color:rgba(192,132,252,0.2)" onclick="openPartialAssignWizard('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-wand-magic-sparkles"></i> Split</button>
++                        <button class="md-action-btn" style="background:rgba(99,102,241,0.15);color:#a5b4fc" title="Edit Content" onclick="openGspasEditor('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-pen-to-square"></i></button>
++                        <button class="md-action-btn del" title="Delete/Archive" onclick="deleteGspas('${r._id}','${r.gspas_number}')"><i class="fa-solid fa-trash-can"></i></button>
++                    </td>
++                </tr>`;
++            }).join('');
++        } catch (e) {
++            tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:#ef4444;padding:24px">Error: ${e.message}</td></tr>`;
+         }
+     }
+ 
++    let _deriveParentId = null;
++    window.openDeriveModal = async function(id, no) {
++        _deriveParentId = id;
++        const modal = document.getElementById('deriveLocalModal');
++        modal.style.display = 'flex';
++        document.getElementById('derive-parent-info').textContent = no;
++        const listEl = document.getElementById('derive-elements-list');
++        listEl.innerHTML = '<div class="spinner-mini"></div> Loading elements...';
++        
++        try {
++            const elements = await api(`/erp/gspas/${id}/elements`);
++            if (!elements.length) {
++                listEl.innerHTML = '<div style="color:#64748b;padding:12px;font-size:12px">No elements found in parent.</div>';
++            } else {
++                listEl.innerHTML = elements.map(e => `
++                    <label style="display:flex;gap:12px;padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);cursor:pointer">
++                        <input type="checkbox" class="derive-elem-cb" value="${e._id}" checked>
++                        <div style="font-size:12px">
++                            <code style="color:#67e8f9;margin-right:8px">${e.elem_no}</code>
++                            <span style="color:#94a3b8">${e.elem_text}</span>
++                        </div>
++                    </label>
++                `).join('');
++            }
++        } catch (e) {
++            listEl.innerHTML = `<div style="color:#ef4444;padding:12px">Failed: ${e.message}</div>`;
++        }
++    };
++
++    window.closeDeriveModal = function() {
++        document.getElementById('deriveLocalModal').style.display = 'none';
++        _deriveParentId = null;
++    };
++
++    window.submitDeriveLocal = async function() {
++        if (!_deriveParentId) return;
++        const selected = Array.from(document.querySelectorAll('.derive-elem-cb:checked')).map(cb => cb.value);
++        if (selected.length === 0) { alert('Please select at least one element.'); return; }
++        
++        const btn = document.getElementById('confirm-derive-btn');
++        btn.disabled = true; btn.textContent = 'ΓÅ│ Creating...';
++        
++        try {
++            await api(`/erp/gspas/${_deriveParentId}/derive-local`, {
++                method: 'POST',
++                body: JSON.stringify({ element_ids: selected })
++            });
++            showToast('Γ£ô Local WES created successfully', '≡ƒôª');
++            closeDeriveModal();
++            loadGspasList(true);
++        } catch (e) {
++            alert('Failed: ' + e.message);
++            btn.disabled = false; btn.textContent = 'Create Local WES';
++        }
++    };
++
+     window.deleteGspas = async function(id, no) {
+         if (!confirm(`Are you sure you want to delete GSPAS ${no}? This will ARCHIVE the record to maintain history but remove it from active lists.`)) return;
+         try {
+@@ -4467,6 +4668,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
+ 
+         try {
+             const data = await api(`/erp/gspas/${gspasId}/structure`);
++            _currentGspasData = data; // Crucial for dependencies
+             const gs = data.gspas || {};
+             const el = data.elements || [];
+             const fmea = data.fmea || [];
+@@ -4478,7 +4680,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
+             if (isInline) {
+                 // Dynamic Reveal logic
+                 const sidebar = document.getElementById('hierarchy-sidebar');
+-                if(sidebar) sidebar.style.flex = '0 0 380px';
++                if(sidebar) sidebar.style.flex = '0 0 320px'; // Made sidebar slightly narrower
++                detailPane.style.flex = '1'; // Ensure it takes remaining space
+                 detailPane.style.display = 'flex';
+ 
+                 // High-fidelity tabbed view with CLOSE button
+@@ -4494,7 +4697,8 @@ window.viewGspasDiff = async function(gspas_id, v) {
+                             <span><i class="fa-solid fa-car" style="margin-right:4px"></i> Family: <strong>${gs.family||'ΓÇö'}</strong></span>
+                         </div>
+                     </div>
+-                    <div style="display:flex; gap:12px; align-items:center">
++                    <div style="display:flex;gap:12px;align-items:center">
++                        <button class="md-add-btn" style="background:linear-gradient(135deg, #c084fc, #a855f7); padding:8px 16px; font-size:12px" onclick="openPartialAssignWizard('${gspasId}','${gspasNo}')"><i class="fa-solid fa-wand-magic-sparkles"></i> Partial Assignment Wizard</button>
+                         ${gs.status === 'draft' ? `<button class="md-add-btn" style="background:#10b981; padding:8px 16px; font-size:12px"><i class="fa-solid fa-paper-plane"></i> Submit</button>` : ''}
+                         <button class="md-action-btn" title="Export" onclick="window.open('/erp/gspas/${gs._id}/export-excel','_blank')"><i class="fa-solid fa-file-excel"></i></button>
+                         <button class="md-action-btn" onclick="closeGspasDetail()" style="background:rgba(239,68,68,0.1); color:#fca5a5; border-color:rgba(239, 68, 68, 0.2)"><i class="fa-solid fa-xmark"></i></button>
+@@ -4508,38 +4712,41 @@ window.viewGspasDiff = async function(gspas_id, v) {
+                     <div class="md-tab" onclick="switchGspasPaneTab(this, 'parts')">Parts</div>
+                     <div class="md-tab" onclick="switchGspasPaneTab(this, 'fmea')">FMEA</div>
+                     <div class="md-tab" onclick="switchGspasPaneTab(this, 'cp')">Control Plan</div>
++                    <div class="md-tab" onclick="switchGspasPaneTab(this, 'dependencies')">Dependencies</div>
+                 </div>
+ 
+                 <!-- Tab Panels -->
+                 <div style="flex:1; overflow-y:auto; padding:32px">
+                     <div id="pane-tab-elements">
+-                         <div class="md-table-wrap"><table class="md-table" style="font-size:12px">
+-                            <thead><tr><th style="width:40px">#</th><th style="width:80px">ELEM NO</th><th>ELEMENT TEXT</th><th style="width:110px">EFF STATUS</th><th style="width:140px">TOOLS</th><th>PARTS</th></tr></thead>
++                          <div class="md-table-wrap"><table class="md-table" style="font-size:12px">
++                            <thead><tr><th style="width:40px">#</th><th style="width:80px">ELEM NO</th><th>ELEMENT TEXT</th><th>PROCESS FUNCTION</th><th style="width:100px">PRE-REQ</th><th style="width:140px">TOOLS</th><th>PARTS</th></tr></thead>
+                             <tbody>
+-                                ${el.map((e,i) => `
+-                                <tr>
+-                                    <td style="color:#475569">${i+1}</td>
+-                                    <td><code style="color:#a5b4fc;font-weight:700">${e.elem_no}</code></td>
+-                                    <td style="line-height:1.5">${e.elem_text||'ΓÇö'}</td>
+-                                    <td><span style="color:${effColor[e.eff_status]||'#94a3b8'};font-weight:800;font-size:11px">ΓùÅ ${e.eff_status||'ΓÇö'}</span></td>
+-                                    <td>${(e.tools||[]).length ? e.tools.map(t=>`<div style="font-size:9px;background:rgba(99,102,241,0.1);padding:2px 6px;border-radius:4px;margin:2px 0">${t.tool_name||t}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">+ Tool</span>'}</td>
+-                                    <td>${(e.parts||[]).length ? e.parts.map(p=>`<div style="font-size:9px;background:rgba(192,132,252,0.1);color:#c084fc;padding:2px 6px;border-radius:4px;margin:2px 0">${p.part_name||p}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">+ Part</span>'}</td>
++                                 ${el.map((e,i) => `
++                                 <tr>
++                                     <td style="color:#475569">${i+1}</td>
++                                     <td><code style="color:#a5b4fc;font-weight:700">${e.elem_no}</code></td>
++                                     <td style="line-height:1.5">${e.elem_text||'ΓÇö'}</td>
++                                     <td style="color:#94a3b8;font-size:11px">${e.process_function||'ΓÇö'}</td>
++                                     <td>${(e.dependencies||[]).map(d => `<code style="font-size:10px; color:#f472b6; background:rgba(244,114,182,0.1); padding:2px 4px; border-radius:3px">${d}</code>`).join(' ') || '<span style="opacity:0.2">ΓÇö</span>'}</td>
++
++                                    <td>${(e.tools||[]).length ? (typeof e.tools[0] === 'string' ? e.tools : e.tools.map(t=>t.tool_name)).map(tn=>`<div style="font-size:9px;background:rgba(99,102,241,0.1);padding:2px 6px;border-radius:4px;margin:2px 0">${tn}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">ΓÇö</span>'}</td>
++                                    <td>${(e.parts||[]).length ? (typeof e.parts[0] === 'string' ? e.parts : e.parts.map(p=>p.part_name)).map(pn=>`<div style="font-size:9px;background:rgba(192,132,252,0.1);color:#c084fc;padding:2px 6px;border-radius:4px;margin:2px 0">${pn}</div>`).join('') : '<span style="opacity:0.3;font-size:10px">ΓÇö</span>'}</td>
+                                 </tr>`).join('')}
+                             </tbody>
+                          </table></div>
+                     </div>
+                     
+                     <div id="pane-tab-tools" style="display:none">
+-                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Tools Assigned: ${[...new Set(el.flatMap(e=>e.tools||[]).map(t=>t.tool_name||t))].length}</div>
++                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Tools Assigned: ${[...new Set(el.flatMap(e=> (e.tools||[]).map(t=>t.tool_name||t) ))].length}</div>
+                          <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Tool Name</th><th>Usage Frequency</th></tr></thead><tbody>
+-                            ${[...new Set(el.flatMap(e=>e.tools||[]).map(t=>t.tool_name||t))].map(tn => `<tr><td>${tn}</td><td>${el.filter(e=>(e.tools||[]).some(xt=> (xt.tool_name||xt) === tn)).length} steps</td></tr>`).join('') || '<tr><td colspan="2">No tools assigned</td></tr>'}
++                            ${[...new Set(el.flatMap(e=>(e.tools||[]).map(t=>t.tool_name||t)))].map(tn => `<tr><td>${tn}</td><td>${el.filter(e=>(e.tools||[]).some(xt=> (xt.tool_name||xt) === tn)).length} steps</td></tr>`).join('') || '<tr><td colspan="2">No tools assigned</td></tr>'}
+                          </tbody></table></div>
+                     </div>
+ 
+                     <div id="pane-tab-parts" style="display:none">
+-                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Parts Inventory: ${[...new Set(el.flatMap(e=>e.parts||[]).map(p=>p.part_name||p))].length}</div>
++                         <div style="font-weight:700; color:#64748b; font-size:14px; margin-bottom:12px">Total Parts Inventory: ${[...new Set(el.flatMap(e=>(e.parts||[]).map(p=>p.part_name||p)))].length}</div>
+                          <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Part Name</th><th>Used In Steps</th></tr></thead><tbody>
+-                             ${[...new Set(el.flatMap(e=>e.parts||[]).map(p=>p.part_name||p))].map(pn => `<tr><td><span style="background:rgba(192,132,252,0.15);color:#c084fc;padding:4px 10px;border-radius:4px;font-weight:700">${pn}</span></td><td>${el.filter(e=>(e.parts||[]).some(xp=> (xp.part_name||xp) === pn)).map(e=>e.elem_no).join(', ')}</td></tr>`).join('') || '<tr><td colspan="2">No parts assigned</td></tr>'}
++                             ${[...new Set(el.flatMap(e=>(e.parts||[]).map(p=>p.part_name||p)))].map(pn => `<tr><td><span style="background:rgba(192,132,252,0.15);color:#c084fc;padding:4px 10px;border-radius:4px;font-weight:700">${pn}</span></td><td>${el.filter(e=>(e.parts||[]).some(xp=> (xp.part_name||xp) === pn)).map(e=>e.elem_no).join(', ')}</td></tr>`).join('') || '<tr><td colspan="2">No parts assigned</td></tr>'}
+                          </tbody></table></div>
+                     </div>
+ 
+@@ -4549,48 +4756,127 @@ window.viewGspasDiff = async function(gspas_id, v) {
+                          </tbody></table></div>
+                     </div>
+ 
++
++
+                     <div id="pane-tab-cp" style="display:none">
+-                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Station</th><th>Operation</th><th>Specification</th><th>Control</th><th>Sample</th></tr></thead><tbody>
+-                            ${cp.map(c => `<tr><td>${c.station_number||'ΓÇö'}</td><td style="font-size:11px">${c.operation_description||'ΓÇö'}</td><td style="font-size:11px">${c.specification_tolerance||'ΓÇö'}</td><td style="font-size:11px">${c.control||'ΓÇö'}</td><td style="font-size:11px">${c.sample_size||'ΓÇö'}</td></tr>`).join('') || '<tr><td colspan="5">No control plan records</td></tr>'}
++                         <div style="font-weight:700; color:#6ee7b7; font-size:14px; margin-bottom:12px">Control Plan Records: ${cp.length}</div>
++                         <div class="md-table-wrap"><table class="md-table"><thead><tr><th>Elem No</th><th>Process Characteristic</th><th>Spec / Tolerance</th><th>Measurement Method</th><th>Reaction Plan</th></tr></thead><tbody>
++                            ${cp.map(c => `<tr><td><code style="color:#67e8f9">${c.elem_no||'ΓÇö'}</code></td><td>${c.operation_description||'ΓÇö'}</td><td>${c.characteristic||'ΓÇö'}</td><td>${c.control_method||'ΓÇö'}</td><td>${c.reaction_plan||'ΓÇö'}</td></tr>`).join('') || '<tr><td colspan="5">No control plan defined</td></tr>'}
+                          </tbody></table></div>
+                     </div>
++                    <div id="pane-tab-dependencies" style="display:none">
++                        <div style="font-weight:700; color:#e2e8f0; font-size:14px; margin-bottom:16px">Sequential Dependencies</div>
++                        <p style="font-size:12px; color:#64748b; margin-bottom:20px">Link other GSPAS records that must be completed before this one starts.</p>
++                        
++                        <div style="background:rgba(0,0,0,0.2); padding:24px; border-radius:12px; border:1px solid var(--border)">
++                            <div style="margin-bottom:20px">
++                                <label style="display:block;font-size:11px;color:#64748b;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">Add Pre-requisite GSPAS</label>
++                                <div style="display:flex;gap:12px">
++                                    <select id="dep-gspas-selector" class="md-select" style="flex:1">
++                                        <option value="">Select GSPAS...</option>
++                                    </select>
++                                    <button class="md-add-btn" style="padding:10px 24px" onclick="addGspasDependency('${gspasId}')">Add Link</button>
++                                </div>
++                            </div>
++                            
++                            <label style="display:block;font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px">Active Constraints</label>
++                            <div id="dependency-list" style="display:flex;flex-direction:column;gap:10px">
++                                <!-- list of dependencies -->
++                            </div>
++                        </div>
++                    </div>
+                 </div>
+                 `;
+-                detailPane.innerHTML = html;
+-            } else {
+-                // MODAL Fallback
+-                html = `<div style="padding:20px">
+-                <div style="font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:16px"> ${gs.gspas_number} ΓÇö ${gs.process_title||''}</div>
+-                <div style="font-size:12px;color:#64748b;margin-bottom:16px">Rev: ${gs.rev||'ΓÇö'} | Version: ${gs.version||1} | Family: ${gs.family||'ΓÇö'}</div>
+-                <div style="font-size:13px;font-weight:700;color:#a5b4fc;margin-bottom:8px"> Elements (${el.length})</div>
+-                <div class="md-table-wrap"><table class="md-table"><thead><tr><th>#</th><th>Sort</th><th>Elem No</th><th>Description</th><th>AI Time</th><th>Eff Status</th></tr></thead><tbody>
+-                ${el.map((e,i) => `<tr><td>${i+1}</td><td>${e.sort_no||'ΓÇö'}</td><td><code style="color:#67e8f9;font-size:11px">${e.elem_no||'ΓÇö'}</code></td><td>${e.elem_text||'ΓÇö'}</td><td>${e.ai_time??'ΓÇö'}</td><td><span style="color:${effColor[e.eff_status]||'#94a3b8'};font-weight:700;font-size:11px">ΓùÅ ${e.eff_status||'ΓÇö'}</span></td></tr>`).join('')}
+-                </tbody></table></div>`;
+-                if (fmea.length) {
+-                    html += `<div style="font-size:13px;font-weight:700;color:#fcd34d;margin:16px 0 8px"> FMEA (${fmea.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Failure Mode</th><th>Effects</th><th>Sev</th><th>Occ</th><th>Det</th><th>RPN</th></tr></thead><tbody>`;
+-                    fmea.forEach(f => html += `<tr><td>${f.failure_mode}</td><td>${(f.effects||[]).join('; ')}</td><td>${f.severity}</td><td>${f.occurrence}</td><td>${f.detection}</td><td style="color:#fcd34d;font-weight:700">${f.rpn}</td></tr>`);
+-                    html += `</tbody></table></div>`;
+-                }
+-                if (cp.length) {
+-                    html += `<div style="font-size:13px;font-weight:700;color:#6ee7b7;margin:16px 0 8px"> Control Plan (${cp.length})</div><div class="md-table-wrap"><table class="md-table"><thead><tr><th>Station</th><th>Operation</th><th>Specification</th><th>Control</th><th>Sample</th></tr></thead><tbody>`;
+-                    cp.forEach(c => html += `<tr><td>${c.station_number||'ΓÇö'}</td><td>${c.operation_description||'ΓÇö'}</td><td>${c.specification_tolerance||'ΓÇö'}</td><td>${c.control||'ΓÇö'}</td><td>${c.sample_size||'ΓÇö'}</td></tr>`);
+-                    html += `</tbody></table></div>`;
+-                }
+-                html += `</div>`;
+-                document.getElementById('wesViewerTitle').textContent = ` GSPAS: ${gspasNo}`;
+-                document.getElementById('wesViewerBody').innerHTML = html;
+-                document.getElementById('wesViewerOverlay').classList.add('open');
+-            }
+-        } catch(e) { showToast(e.message, ''); }
++    window.switchGspasPaneTab = async function(el, type) {
++        const p = el.parentElement;
++        p.querySelectorAll('.md-tab').forEach(t => t.classList.remove('active'));
++        el.classList.add('active');
++        const root = p.parentElement;
++        root.querySelectorAll('[id^=pane-tab-]').forEach(pane => pane.style.display = 'none');
++        const target = root.querySelector('#pane-tab-' + type);
++        if (target) target.style.display = 'block';
++
++        if (type === 'dependencies' && _currentGspasData) {
++            await loadDependencyOptions();
++            renderDependencies();
++        }
++    };
++
++    let _currentGspasData = null;
++    let _allGspasForDeps = [];
++
++    async function loadDependencyOptions() {
++        const sel = document.getElementById('dep-gspas-selector');
++        if (!sel || _allGspasForDeps.length > 0) return;
++        try {
++            _allGspasForDeps = await api('/erp/gspas');
++            sel.innerHTML = '<option value="">Select GSPAS...</option>' + 
++                _allGspasForDeps.map(g => `<option value="${g._id}">${g.gspas_number} ΓÇö ${g.process_title}</option>`).join('');
++        } catch (e) { console.error('Failed to load dependency options', e); }
+     }
+ 
+-    function switchGspasPaneTab(el, tab) {
+-        document.querySelectorAll('#hierarchy-gspas-detail .md-tab').forEach(t => t.classList.remove('active'));
+-        el.classList.add('active');
+-        ['elements', 'tools', 'parts', 'fmea', 'cp'].forEach(t => {
+-            const pane = document.getElementById(`pane-tab-${t}`);
+-            if (pane) pane.style.display = t === tab ? 'block' : 'none';
+-        });
++    function renderDependencies() {
++        const listEl = document.getElementById('dependency-list');
++        if (!listEl || !_currentGspasData) return;
++        
++        const deps = _currentGspasData.gspas.dependencies || [];
++        if (deps.length === 0) {
++            listEl.innerHTML = '<div style="color:#475569;font-size:11px;text-align:center;padding:12px">No prerequisites established.</div>';
++            return;
++        }
++
++        listEl.innerHTML = deps.map(id => {
++            const info = _allGspasForDeps.find(g => g._id === id) || { gspas_number: id, process_title: 'Unlinked', status: 'missing', version: 0 };
++            const statusCls = { draft: 'gspas-status-draft', active: 'gspas-status-active', pending_approval: 'gspas-status-pending_approval', archived: 'gspas-status-archived', missing: 'gspas-status-archived' };
++            
++            return `
++                <div style="background:rgba(255,255,255,0.03); padding:10px 14px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; border: 1px solid rgba(255,255,255,0.05)">
++                    <div style="display:flex; flex-direction:column; gap:2px">
++                        <div style="display:flex; align-items:center; gap:8px">
++                            <code style="color:#a5b4fc; font-weight:700; font-size:13px">${info.gspas_number}</code>
++                            <span class="md-status-badge ${statusCls[info.status]}" style="font-size:8px; padding:0 4px">V${info.version||1} ${info.status}</span>
++                        </div>
++                        <span style="color:#94a3b8; font-size:11px; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${info.process_title}</span>
++                    </div>
++                    <button onclick="removeGspasDependency('${id}')" style="background:rgba(239,68,68,0.1); border:none; color:#fca5a5; width:28px; height:28px; border-radius:6px; cursor:pointer; display:grid; place-items:center"><i class="fa-solid fa-trash-can" style="font-size:11px"></i></button>
++                </div>
++            `;
++        }).join('');
++    }
++
++    window.addGspasDependency = async function(gspasId) {
++        const sel = document.getElementById('dep-gspas-selector');
++        const depId = sel.value;
++        if (!depId) return;
++        if (depId === gspasId) { alert('Cannot depend on itself.'); return; }
++        
++        if (!_currentGspasData.gspas.dependencies) _currentGspasData.gspas.dependencies = [];
++        if (_currentGspasData.gspas.dependencies.includes(depId)) { alert('Already exists.'); return; }
++        
++        _currentGspasData.gspas.dependencies.push(depId);
++        await saveDependencies(gspasId);
++        renderDependencies();
++        sel.value = '';
++    };
++
++    window.removeGspasDependency = async function(depId) {
++        if (!_currentGspasData) return;
++        _currentGspasData.gspas.dependencies = _currentGspasData.gspas.dependencies.filter(id => id !== depId);
++        await saveDependencies(_currentGspasData.gspas._id);
++        renderDependencies();
++    };
++
++    async function saveDependencies(gspasId) {
++        try {
++            await api(`/erp/gspas/${gspasId}/dependencies`, {
++                method: 'PUT',
++                body: JSON.stringify({ dependencies: _currentGspasData.gspas.dependencies })
++            });
++            showToast('Γ£ô Dependencies updated', '≡ƒöù');
++        } catch (e) { alert('Save failed: ' + e.message); }
++    }
++            }
++        } catch(e) { showToast(e.message, ''); }
+     }
+ 
+     window.closeGspasDetail = function() {
+@@ -4671,11 +4957,17 @@ window.viewGspasDiff = async function(gspas_id, v) {
+     function renderGspasLibrary(list) {
+         const el = document.getElementById('tree-gspas-library');
+         if (!list.length) { el.innerHTML = `<div style="color:#475569;font-size:11px">No GSPAS ΓÇö import Excel first</div>`; return; }
+-        el.innerHTML = list.map(g => `
+-        <div class="tree-lib-item" draggable="true" ondragstart="event.dataTransfer.setData('gspas_id', '${g._id}'); event.dataTransfer.setData('gspas_no', '${g.gspas_number}')" onclick="viewAssignmentsModal('${g._id}','${g.gspas_number}')">
+-            <div class="tree-lib-item-no">${g.gspas_number} <span style="font-size:9px;color:#64748b">v${g.version||1}</span></div>
+-            <div class="tree-lib-item-title" title="${g.process_title||''}">${g.process_title||'ΓÇö'}</div>
+-        </div>`).join('');
++        el.innerHTML = list.map(g => {
++            const tag = g.is_local 
++                ? `<span style="font-size:8px;background:rgba(192,132,252,0.1);color:#c084fc;padding:0 3px;border-radius:3px">LOCAL</span>`
++                : `<span style="font-size:8px;background:rgba(99,102,241,0.1);color:#a5b4fc;padding:0 3px;border-radius:3px">GLOBAL</span>`;
++            
++            return `
++            <div class="tree-lib-item" draggable="true" ondragstart="event.dataTransfer.setData('gspas_id', '${g._id}'); event.dataTransfer.setData('gspas_no', '${g.gspas_number}')" onclick="viewAssignmentsModal('${g._id}','${g.gspas_number}')">
++                <div class="tree-lib-item-no">${g.gspas_number} ${tag} <span style="font-size:9px;color:#64748b">v${g.version||1}</span></div>
++                <div class="tree-lib-item-title" title="${g.process_title||''}">${g.process_title||'ΓÇö'}</div>
++            </div>`;
++        }).join('');
+     }
+ 
+     function filterGspasLibrary(q) {
+@@ -4717,6 +5009,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
+                             <div style="display:flex;gap:4px;margin-top:6px">
+                                 ${g.wes_status ? `<span style="font-size:9px;background:rgba(16,185,129,0.2);color:#6ee7b7;padding:1px 5px;border-radius:3px"><i class="fa-solid fa-video"></i> ${g.wes_status}</span>` : ''}
+                                 ${g.status === 'draft' ? `<button class="md-action-btn" style="font-size:9px;padding:2px 6px" onclick="event.stopPropagation();submitForApproval('${g._id}','${st._id}')"><i class="fa-solid fa-paper-plane"></i> Submit</button>` : ''}
++                                <button class="md-action-btn" style="font-size:9px;padding:2px 6px;background:rgba(192,132,252,0.1);color:#c084fc" title="Partial Assignment Wizard" onclick="event.stopPropagation();openPartialAssignWizard('${g._id}','${g.gspas_number}')"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
+                                 <button class="md-action-btn del" style="font-size:9px;padding:2px 6px" title="Unassign" onclick="event.stopPropagation();unassignGspas('${g._id}','${st._id}')"><i class="fa-solid fa-link-slash"></i></button>
+                             </div>
+                         </div>`;
+@@ -5157,12 +5450,15 @@ window.viewGspasDiff = async function(gspas_id, v) {
+      GSPAS EDITOR OVERLAY ΓÇö Full 5-tab editor (Gap 1)
+ ================================================================ -->
+     <div id="gspasEditorOverlay" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(6,11,24,0.92);backdrop-filter:blur(6px);overflow-y:auto">
+-      <div style="max-width:1200px;margin:24px auto;background:#0f1c35;border:1px solid rgba(99,102,241,0.25);border-radius:16px;overflow:hidden">
++      <div style="max-width:96vw;margin:20px auto;background:#0f1c35;border:1px solid rgba(99,102,241,0.25);border-radius:16px;overflow:hidden">
+         <!-- Header -->
+         <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(99,102,241,0.08)">
+           <div>
+             <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px">GSPAS Editor</div>
+-            <div id="geTitle" style="font-size:18px;font-weight:800;color:#e2e8f0;margin-top:2px">ΓÇö</div>
++            <div id="geTitleContainer" style="display:flex;gap:12px;align-items:center;margin-top:4px">
++                <input id="geNumIn" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:4px 8px;color:#a5b4fc;font-weight:800;font-size:16px;width:140px">
++                <input id="geTitleIn" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:4px 8px;color:#fff;font-weight:600;font-size:16px;width:500px">
++            </div>
+           </div>
+           <div style="display:flex;gap:10px;align-items:center">
+             <span id="geBadge" style="font-size:11px;padding:3px 10px;border-radius:6px;font-weight:700;background:rgba(99,102,241,0.15);color:#a5b4fc">Draft v1</span>
+@@ -5178,6 +5474,7 @@ window.viewGspasDiff = async function(gspas_id, v) {
+           <button class="md-tab" id="getab-parts"    onclick="switchGeTab('parts')"    style="border-radius:0"> Parts</button>
+           <button class="md-tab" id="getab-fmea"     onclick="switchGeTab('fmea')"     style="border-radius:0"> FMEA</button>
+           <button class="md-tab" id="getab-cp"       onclick="switchGeTab('cp')"       style="border-radius:0"> Control Plan</button>
++          <button class="md-tab" id="getab-deps"     onclick="switchGeTab('deps')"     style="border-radius:0"> Dependencies</button>
+         </div>
+         <!-- Tab content -->
+         <div style="padding:20px">
+@@ -5186,64 +5483,133 @@ window.viewGspasDiff = async function(gspas_id, v) {
+             <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+               <button class="md-add-btn" onclick="addGspasElement()">+ Add Element</button>
+             </div>
+-            <div class="md-table-wrap">
+-              <table class="md-table">
+-                <thead><tr><th style="width:30px">#</th><th style="width:80px">Elem No</th><th>Element Text</th><th style="width:110px">Eff Status</th><th>Tools</th><th>Parts</th><th style="width:80px">FMEA</th><th style="width:40px">DEL</th></tr></thead>
+-                <tbody id="ge-elements-tbody"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
++            <div class="md-table-wrap" style="overflow-x:auto; width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.06)">
++              <table class="md-table" id="ge-elements-table" style="min-width:4000px; border-collapse:collapse">
++                <thead id="ge-elements-thead">
++                  <tr id="ge-thead-row">
++                    <!-- 67 columns will be injected here -->
++                  </tr>
++                </thead>
++                <tbody id="ge-elements-tbody">
++                  <tr><td colspan="67" class="md-loading"><div class="spinner"></div></td></tr>
++                </tbody>
+               </table>
+             </div>
+           </div>
+           <!-- Tools Tab -->
+           <div id="gepanel-tools" style="display:none">
+-            <div class="md-table-wrap">
+-              <table class="md-table">
+-                <thead><tr><th>Elem No</th><th>Tool Name</th><th>Tool No</th><th>Nominal Nm</th><th>Var +/-</th><th>Qty</th></tr></thead>
+-                <tbody id="ge-tools-tbody"><tr><td colspan="6" class="md-loading"><div class="spinner"></div></td></tr></tbody>
++            <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
++                <button class="md-add-btn" onclick="addGeToolRow()">+ Add Tool Row</button>
++            </div>
++            <div class="md-table-wrap" style="overflow-x:auto">
++              <table class="md-table" style="min-width:1200px">
++                <thead><tr id="ge-tools-thead-row"></tr></thead>
++                <tbody id="ge-tools-tbody"></tbody>
+               </table>
+             </div>
+           </div>
+           <!-- Parts Tab -->
+           <div id="gepanel-parts" style="display:none">
+-            <div class="md-table-wrap">
+-              <table class="md-table">
+-                <thead><tr><th>Elem No</th><th>Part Name</th><th>Part No</th><th>Qty</th><th>Side</th></tr></thead>
+-                <tbody id="ge-parts-tbody"><tr><td colspan="5" class="md-loading"><div class="spinner"></div></td></tr></tbody>
++            <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
++                <button class="md-add-btn" onclick="addGePartRow()">+ Add Part Row</button>
++            </div>
++            <div class="md-table-wrap" style="overflow-x:auto">
++              <table class="md-table" style="min-width:1500px">
++                <thead><tr id="ge-parts-thead-row"></tr></thead>
++                <tbody id="ge-parts-tbody"></tbody>
+               </table>
+             </div>
+           </div>
+           <!-- FMEA Tab -->
+           <div id="gepanel-fmea" style="display:none">
+-            <div class="md-table-wrap">
+-              <table class="md-table">
+-                <thead><tr><th>Elem No</th><th>Process Function</th><th>Failure Mode</th><th>Effects</th><th>Sev</th><th>Occ</th><th>Det</th><th>RPN</th></tr></thead>
+-                <tbody id="ge-fmea-tbody"><tr><td colspan="8" class="md-loading"><div class="spinner"></div></td></tr></tbody>
++            <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
++                <button class="md-add-btn" onclick="addGeFmeaRow()">+ Add FMEA Row</button>
++            </div>
++            <div class="md-table-wrap" style="overflow-x:auto; border-radius:12px; border:1px solid rgba(255,255,255,0.06)">
++              <table class="md-table" style="min-width:2500px">
++                <thead><tr id="ge-fmea-thead-row"></tr></thead>
++                <tbody id="ge-fmea-tbody"></tbody>
+               </table>
+             </div>
+           </div>
++
+           <!-- Control Plan Tab -->
+           <div id="gepanel-cp" style="display:none">
+-            <div class="md-table-wrap">
+-              <table class="md-table">
+-                <thead><tr><th>Elem No</th><th>Operation</th><th>Characteristic</th><th>Tolerance</th><th>Freq</th><th>Reaction Plan</th></tr></thead>
+-                <tbody id="ge-cp-tbody"><tr><td colspan="6" class="md-loading"><div class="spinner"></div></td></tr></tbody>
++            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:24px; margin-bottom:24px">
++                <div style="font-size:14px; font-weight:800; color:#e2e8f0; margin-bottom:20px; display:flex; align-items:center; gap:10px">
++                    <i class="fa-solid fa-list-check" style="color:#c084fc"></i> Document Header Information
++                </div>
++                <div id="ge-cp-header-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:20px"></div>
++            </div>
++
++            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
++                <div style="font-weight:700; color:#94a3b8; font-size:12px; text-transform:uppercase">Process Control Grid</div>
++                <button class="md-add-btn" onclick="addGeCpRow()">+ Add Control Row</button>
++            </div>
++            <div class="md-table-wrap" style="overflow-x:auto">
++                <table class="md-table" style="min-width:1800px">
++                    <thead><tr id="ge-cp-thead-row"></tr></thead>
++                    <tbody id="ge-cp-tbody"></tbody>
++                </table>
++            </div>
++          </div>
++
++          <!-- Dependencies Tab -->
++          <div id="gepanel-deps" style="display:none">
++            <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
++                <button class="md-add-btn" onclick="addGeDependency()">+ Add Link</button>
++            </div>
++            <div class="md-table-wrap" style="overflow-x:auto">
++              <table class="md-table" style="min-width:1200px">
++                <thead><tr id="ge-deps-thead-row"></tr></thead>
++                <tbody id="ge-deps-tbody"></tbody>
+               </table>
+             </div>
++            <div style="margin-top:24px; padding:24px; border:1px dashed rgba(255,255,255,0.1); border-radius:12px; display:none" id="add-dep-form">
++                <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:12px">Search GSPAS Records</div>
++                <div style="display:flex; gap:12px">
++                    <select id="ge-dep-select" class="md-select" style="flex:1; background:rgba(0,0,0,0.2)"></select>
++                    <button class="md-add-btn" onclick="commitGeDependency()" style="padding:0 24px">Link Selected</button>
++                    <button class="md-action-btn" onclick="document.getElementById('add-dep-form').style.display='none'" style="background:rgba(255,255,255,0.05); color:#fff">Cancel</button>
++                </div>
++            </div>
+           </div>
+         </div>
+       </div>
+     </div>
+-
+     <script>
+     /* ========================================================
+-       GSPAS EDITOR ΓÇö Gap 1 Full Implementation
++       GSPAS EDITOR ΓÇö JLR Industrial Engineering Workspace
+     ======================================================== */
+     let _geId = null, _geNo = null, _geData = null;
++    const gspasCols = [
++        "Fam","MY","Ext","ProcessNo","Rev","Cpy","PH Type","PH State","PH Date","PH Owner","PH C/S","Process Title","Process Remarks","Personal Notes","PH Val","PH CPSC","Process UCC",
++        "Elem No","Record Typ","Sort No","Elem C/S","Element Text","Process Function","Element Remarks","Elem ROS","Elem Key","Elem Ins","Elem Freq","Elem Val","Element UCC","AI Time",
++        "Tool Number","Tool Name","Tool C/S","Nom","Var","Min","Tool Qty","Tool Seq","Tool Remarks","Tool Type","Tool Class",
++        "Part Prefix","Part Base","Part Suffix","Part Name","Part C/S","Part Acty","Part CPSC","Part Seq","Part Qty","Part Side","Part Units","Part Status","First Eff In","Last Eff Out","Part UCC","Part SFI",
++        "Notice Acty","Notice Type","Notice Base","Notice Supp","Act Rel Date"
++    ];
++    const fmeaCols = [
++        "Process No", "Process Title", "Potential Failure Mode", "Potential Effect(s) of Failure", 
++        "Severity", "Class", "Potential Cause(s) / Mechanism(s) of Failure", "Occurance", 
++        "Current Process Controls ΓÇö Prevention", "Current Process Controls ΓÇö Detection", "Detection", "R.P.N.", 
++        "Recommended Action(s)", "Responsibility & Target Completion Date", "Action Results"
++    ];
++    const cpHeaderFields = [
++        "Control Plan Number", "Control Plan Type (PBCP / PLCP / PCP)", "Control Plan Owner / Dept Contact Details", 
++        "Contributors to Control Plan Contact Details", "Manufacturing Process Description or Part Number or Latest Change Level",
++        "ME/ME-EBD Approval & Date", "CME/ME-EBD Approval & Date", "Date of Original Release", "Scope of the Control Plan",
++        "Product Engineering Approval & Date", "Plant Quality Approval & Date", "Production Approval & Date",
++        "Others Approval & Date (1)", "Others Approval & Date (2)", "Latest Release & Date", "Plant / Facility",
++        "Functional Area", "Plant Launch Approval & Date"
++    ];
++    const cpCols = ["Part No","Char No","Product/Process","Spec/Tolerance","Measurement","Size","Freq","Method","Reaction"];
+ 
+     async function openGspasEditor(gspasId, gspasNo) {
+         _geId = gspasId; _geNo = gspasNo;
+         document.getElementById('gspasEditorOverlay').style.display = '';
+-        document.getElementById('geTitle').textContent = gspasNo;
+-        // Reset to elements tab
++        const geNumIn = document.getElementById('geNumIn');
++        if (geNumIn) geNumIn.value = gspasNo;
+         switchGeTab('elements');
+         await loadGspasEditorData();
+     }
+@@ -5254,257 +5620,366 @@ window.viewGspasDiff = async function(gspas_id, v) {
+     }
+ 
+     function switchGeTab(tab) {
+-        ['elements','tools','parts','fmea','cp'].forEach(t => {
+-            document.getElementById('gepanel-'+t).style.display = t===tab ? '' : 'none';
+-            document.getElementById('getab-'+t).classList.toggle('active', t===tab);
++        if (typeof syncGeDomToData === 'function') syncGeDomToData(); 
++        ['elements','tools','parts','fmea','cp','deps'].forEach(t => {
++            const pan = document.getElementById('gepanel-'+t);
++            const btn = document.getElementById('getab-'+t);
++            if (pan) pan.style.display = (t === tab ? '' : 'none');
++            if (btn) btn.classList.toggle('active', t === tab);
+         });
++        if (tab === 'deps') renderGeDependencies();
+     }
+ 
+     async function loadGspasEditorData() {
+-        // Set loading state on all tbodies
+-        ['elements','tools','parts','fmea','cp'].forEach(t => {
++        ['elements','tools','parts','fmea','cp','deps'].forEach(t => {
+             const el = document.getElementById('ge-'+t+'-tbody');
+-            if (el) el.innerHTML = `<tr><td colspan="9" class="md-loading"><div class="spinner"></div></td></tr>`;
++            if (el) el.innerHTML = `<tr><td colspan="70" class="md-loading"><div class="spinner"></div></td></tr>`;
+         });
+         try {
+             _geData = await api(`/erp/gspas/${_geId}/structure`);
+             const g = _geData.gspas || {};
+-            document.getElementById('geTitle').textContent = `${g.gspas_number||_geNo} ΓÇö ${(g.process_title||'').substring(0,60)}`;
++            document.getElementById('geNumIn').value = g.gspas_number || _geNo;
++            document.getElementById('geTitleIn').value = g.process_title || '';
+             document.getElementById('geBadge').textContent = `${g.status||'draft'} v${g.version||1}`;
++            
+             renderGeElements(_geData.elements||[]);
++            renderGeFmea(_geData.fmea||[]);
+             renderGeTools(_geData.tools||[]);
+             renderGeParts(_geData.parts||[]);
+-            renderGeFmea(_geData.fmea||[]);
+             renderGeCp(_geData.control_plan||[]);
+-        } catch(e) { showToast('Failed to load GSPAS: '+e.message,''); }
++            renderGeDependencies(_geData.dependencies||[]);
++            loadGeDependenciesDropdown();
++        } catch(e) { 
++            console.error(e);
++            showToast('Load error: '+e.message,''); 
++        }
+     }
+ 
+-    const effColors = { green:'#6ee7b7', yellow:'#fcd34d', red:'#fca5a5', unknown:'#94a3b8' };
+-
+     function renderGeElements(elements) {
++        const theadRow = document.getElementById('ge-thead-row');
+         const tbody = document.getElementById('ge-elements-tbody');
+-        if (!elements.length) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#475569;padding:20px">No elements</td></tr>`; return; }
++        theadRow.innerHTML = `<th style="width:40px; position:sticky; left:0; z-index:10; background:#1e1b4b">#</th>` + 
++            gspasCols.map(c => `<th style="min-width:150px; font-size:10px; color:#94a3b8; text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
++        if (!elements.length) { tbody.innerHTML = `<tr><td colspan="70" style="padding:100px;text-align:center;color:#64748b">No elements discovered. Click "+ Add Element" to begin.</td></tr>`; return; }
+         tbody.innerHTML = elements.map((e,i) => {
+-            const toolList = (e.tools||[]).map(t => `<div class="ge-item-chip" title="${t.tool_number||'No Num'}">${t.tool_name||'Unnamed'} <span onclick="removeGeSubItem(${i}, 'tools', '${t.tool_name}')"></span></div>`).join('');
+-            const partList = (e.parts||[]).map(p => `<div class="ge-item-chip" title="${p.part_number||'No Num'}">${p.part_name||'Unnamed'} <span onclick="removeGeSubItem(${i}, 'parts', '${p.part_name}')"></span></div>`).join('');
+-
+-            return `<tr id="ge-elem-row-${i}" style="border-bottom:1px solid rgba(255,255,255,0.03)">
+-                <td style="padding:14px;color:#475569;font-weight:800;font-size:14px">${e.sort_no||i+1}</td>
+-                <td><input value="${e.elem_no||''}" id="ge-en-${i}" style="width:70px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);padding:10px;border-radius:6px;color:#a5b4fc;text-align:center;font-weight:800;font-size:14px"></td>
+-                <td style="width:40%"><textarea id="ge-et-${i}" rows="2" style="width:100%;min-width:320px;height:54px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.05);padding:12px;border-radius:8px;color:#e2e8f0;font-size:15px;font-family:inherit;line-height:1.4">${e.elem_text||''}</textarea></td>
+-                <td><select id="ge-eff-${i}" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);color:#e2e8f0;padding:10px 14px;border-radius:8px;font-size:14px">
+-                    <option value="green"  ${e.eff_status==='green'  ?'selected':''}>ΓùÅ Green</option>
+-                    <option value="yellow" ${e.eff_status==='yellow' ?'selected':''}>ΓùÅ Yellow</option>
+-                    <option value="red"    ${e.eff_status==='red'    ?'selected':''}>ΓùÅ Red</option>
+-                    <option value="unknown"${e.eff_status==='unknown'?'selected':''}>ΓùÅ User</option>
+-                </select></td>
+-                <td>
+-                    <div style="max-width:260px;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.25);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04)" id="ge-tools-area-${i}">
+-                        ${toolList}
+-                        <input type="text" placeholder="+ Tool" onkeydown="handleGeAdd(event, ${i}, 'tools')" style="width:100%;background:transparent;border:none;color:#94a3b8;font-size:13px;padding:8px;outline:none">
+-                    </div>
+-                </td>
+-                <td>
+-                    <div style="max-width:220px;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.25);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04)" id="ge-parts-area-${i}">
+-                        ${partList}
+-                        <input type="text" placeholder="+ Part" onkeydown="handleGeAdd(event, ${i}, 'parts')" style="width:100%;background:transparent;border:none;color:#94a3b8;font-size:13px;padding:8px;outline:none">
+-                    </div>
+-                </td>
+-                <td><button class="md-action-btn" onclick="openGeFmea(${i})" style="padding:10px 16px;font-size:14px;background:rgba(245,158,11,0.1);color:#fcd34d;border-color:rgba(245,158,11,0.2)"><i class="fa-solid fa-triangle-exclamation"></i> FMEA</button></td>
+-                <td><button class="md-action-btn del" onclick="deleteGeElement(${i})" style="padding:10px;font-size:16px"><i class="fa-solid fa-trash-can"></i></button></td>
+-            </tr>`;
++            const cells = gspasCols.map(c => {
++                const key = c.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                return `<td><input value="${e[key]||''}" class="ge-el-in-${i}" data-key="${key}" style="width:100\%;background:rgba(255,255,255,0.03);border:none;color:#fff;padding:8px;font-size:12px;display:block"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGeElement(${i})">├ù</button></td></tr>`;
+         }).join('');
+     }
+ 
+-    function syncGeDomToData() {
+-        if (!_geData || !_geData.elements) return;
+-        _geData.elements.forEach((e,i) => {
+-            const en = document.getElementById('ge-en-'+i);
+-            const et = document.getElementById('ge-et-'+i);
+-            const ef = document.getElementById('ge-eff-'+i);
+-            if (en) e.elem_no = en.value;
+-            if (et) e.elem_text = et.value;
+-            if (ef) e.eff_status = ef.value;
+-        });
++    function renderGeFmea(fmea) {
++        const thead = document.getElementById('ge-fmea-thead-row');
++        if (thead) thead.innerHTML = `<th style="width:40px;position:sticky;left:0;z-index:10;background:#1e1b4b">#</th>` + fmeaCols.map(c => `<th style="min-width:180px; font-size:10px; color:#94a3b8; text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
++        const tbody = document.getElementById('ge-fmea-tbody');
++        if (!tbody) return;
++        tbody.innerHTML = (fmea||[]).map((f,i) => {
++            const sVal = parseInt(f.severity)||0, oVal = parseInt(f.occurance)||0, dVal = parseInt(f.detection)||0;
++            const rpn = sVal * oVal * dVal;
++            const cells = fmeaCols.map(c => {
++                const key = c.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__", "_");
++                if (c==="R.P.N.") return `<td id="f-rpn-${i}" style="color:#c084fc;font-weight:800;text-align:center;font-size:13px">${rpn}</td>`;
++                let style = "width:100\%;background:rgba(255,255,255,0.03);border:none;color:#fff;padding:8px;font-size:12px;display:block";
++                if (["severity","occurance","detection"].includes(key)) style += ";text-align:center;font-weight:700;color:#fcd34d";
++                return `<td><input value="${f[key]||''}" class="ge-fm-in-${i}" data-key="${key}" onchange="if(['severity','occurance','detection'].includes('${key}')) syncLocalRpn(${i})" style="${style}"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGeFmea(${i})">├ù</button></td></tr>`;
++        }).join('') || '<tr><td colspan="17" style="padding:100px;text-align:center;color:#64748b">No risk entries. Click "+ Add FMEA Row" to start.</td></tr>';
+     }
+ 
+-    function removeGeSubItem(elemIdx, type, name) {
+-        if (!_geData || !_geData.elements[elemIdx]) return;
+-        syncGeDomToData();
+-        _geData.elements[elemIdx][type] = (_geData.elements[elemIdx][type] || []).filter(item => (item.tool_name||item.part_name) !== name);
+-        renderGeElements(_geData.elements);
+-    }
+ 
+-    function handleGeAdd(e, elemIdx, type) {
+-        if (e.key === 'Enter') {
+-            const val = e.target.value.trim();
+-            if (!val) return;
+-            syncGeDomToData();
+-            if (!_geData.elements[elemIdx][type]) _geData.elements[elemIdx][type] = [];
+-            if (type === 'tools') {
+-               _geData.elements[elemIdx].tools.push({ tool_name: val, tool_number: 'NEW', tool_seq: 1, tool_qty: 1 });
+-            } else {
+-               _geData.elements[elemIdx].parts.push({ part_name: val, part_number: 'NEW', part_qty: 1 });
+-            }
+-            e.target.value = '';
+-            renderGeElements(_geData.elements);
+-        }
+-    }
+ 
+     function renderGeTools(tools) {
++        const cols = ["Elem No","Tool Name","Tool Number","Nominal NM","Variation","Qty"];
++        const thead = document.getElementById('ge-tools-thead-row');
++        if (thead) thead.innerHTML = `<th style="width:40px;position:sticky;left:0;z-index:10;background:#1e1b4b">#</th>` + cols.map(c => `<th style="min-width:150px;font-size:10px;color:#94a3b8;text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
+         const tbody = document.getElementById('ge-tools-tbody');
+-        if (!tools.length) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#475569;padding:20px">No tools data</td></tr>`; return; }
+-        tbody.innerHTML = tools.map(t => `<tr>
+-            <td><code style="color:#67e8f9;font-size:10px">${t.elem_no||'ΓÇö'}</code></td>
+-            <td style="font-size:11px">${t.tool_name||'ΓÇö'}</td>
+-            <td style="font-size:10px;color:#64748b">${t.tool_number||'ΓÇö'}</td>
+-            <td style="font-size:11px">${t.nominal_nm||'ΓÇö'}</td>
+-            <td style="font-size:11px">${t.variation||'ΓÇö'}</td>
+-            <td style="font-size:11px">${t.qty||'ΓÇö'}</td>
+-        </tr>`).join('');
++        if (!tbody) return;
++        tbody.innerHTML = (tools||[]).map((t,i) => {
++            const cells = cols.map(c => {
++                const key = c.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                return `<td><input value="${t[key]||''}" class="ge-tl-in-${i}" data-key="${key}" style="width:100\%;background:rgba(255,255,255,0.03);border:none;color:#fff;font-size:12px;padding:8px;display:block"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGeTool(${i})">├ù</button></td></tr>`;
++        }).join('') || '<tr><td colspan="8" style="padding:100px;text-align:center;color:#64748b">No tools assigned. Click "+ Add Tool Row" to start.</td></tr>';
+     }
+ 
+     function renderGeParts(parts) {
++        const cols = ["Elem No","Part Prefix","Part Base","Part Suffix","Part Name","Qty","Side"];
++        const thead = document.getElementById('ge-parts-thead-row');
++        if (thead) thead.innerHTML = `<th style="width:40px;position:sticky;left:0;z-index:10;background:#1e1b4b">#</th>` + cols.map(c => `<th style="min-width:150px;font-size:10px;color:#94a3b8;text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
+         const tbody = document.getElementById('ge-parts-tbody');
+-        if (!parts.length) { tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#475569;padding:20px">No parts data</td></tr>`; return; }
+-        tbody.innerHTML = parts.map(p => `<tr>
+-            <td><code style="color:#67e8f9;font-size:10px">${p.elem_no||'ΓÇö'}</code></td>
+-            <td style="font-size:11px">${p.part_name||'ΓÇö'}</td>
+-            <td style="font-size:10px;color:#64748b">${p.part_number||'ΓÇö'}</td>
+-            <td style="font-size:11px">${p.qty||'ΓÇö'}</td>
+-            <td style="font-size:11px">${p.side||'ΓÇö'}</td>
+-        </tr>`).join('');
+-    }
+-
+-    function renderGeFmea(fmea) {
+-        const tbody = document.getElementById('ge-fmea-tbody');
+-        if (!fmea.length) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#475569;padding:20px">No FMEA data</td></tr>`; return; }
+-        tbody.innerHTML = fmea.map(f => `<tr>
+-            <td><code style="color:#67e8f9;font-size:10px">${f.elem_no||'ΓÇö'}</code></td>
+-            <td style="font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis">${f.process_function||'ΓÇö'}</td>
+-            <td style="font-size:10px;color:#fca5a5">${f.failure_mode||'ΓÇö'}</td>
+-            <td style="font-size:10px;max-width:150px;overflow:hidden;text-overflow:ellipsis">${Array.isArray(f.effects)?f.effects.join('; '):(f.effects||'ΓÇö')}</td>
+-            <td style="font-size:11px;text-align:center">${f.severity||'ΓÇö'}</td>
+-            <td style="font-size:11px;text-align:center">${f.occurrence||'ΓÇö'}</td>
+-            <td style="font-size:11px;text-align:center">${f.detection||'ΓÇö'}</td>
+-            <td style="font-size:11px;text-align:center;font-weight:700;color:${(f.rpn||0)>=100?'#fca5a5':'#6ee7b7'}">${f.rpn||'ΓÇö'}</td>
+-        </tr>`).join('');
++        if (!tbody) return;
++        tbody.innerHTML = (parts||[]).map((p,i) => {
++            const cells = cols.map(c => {
++                const key = c.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                return `<td><input value="${p[key]||''}" class="ge-pt-in-${i}" data-key="${key}" style="width:100\%;background:rgba(255,255,255,0.03);border:none;color:#fff;font-size:12px;padding:8px;display:block"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGePart(${i})">├ù</button></td></tr>`;
++        }).join('') || '<tr><td colspan="9" style="padding:100px;text-align:center;color:#64748b">No parts defined. Click "+ Add Part Row" to begin.</td></tr>';
+     }
+ 
+     function renderGeCp(cp) {
++        const hGrid = document.getElementById('ge-cp-header-grid');
++        if (hGrid) {
++            const hData = (_geData.gspas || {}).cp_header || {};
++            hGrid.innerHTML = cpHeaderFields.map(f => {
++                const key = f.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                const val = hData[key] || '';
++                return `<div>
++                    <label style="display:block;font-size:10px;color:#64748b;margin-bottom:6px;text-transform:uppercase">${f}</label>
++                    <input class="ge-cp-h-in" data-key="${key}" value="${val}" style="width:100\%;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:6px;color:#fff;padding:8px;font-size:12px">
++                </div>`;
++            }).join('');
++        }
++
++        const thead = document.getElementById('ge-cp-thead-row');
++        if (thead) thead.innerHTML = `<th style="width:40px;position:sticky;left:0;z-index:10;background:#1e1b4b">#</th>` + cpCols.map(c => `<th style="min-width:180px;font-size:10px;color:#94a3b8;text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
+         const tbody = document.getElementById('ge-cp-tbody');
+-        if (!cp.length) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#475569;padding:20px">No Control Plan data</td></tr>`; return; }
+-        tbody.innerHTML = cp.map(c => `<tr>
+-            <td><code style="color:#67e8f9;font-size:10px">${c.elem_no||'ΓÇö'}</code></td>
+-            <td style="font-size:10px">${c.operation_description||'ΓÇö'}</td>
+-            <td style="font-size:10px">${c.characteristic||'ΓÇö'}</td>
+-            <td style="font-size:10px">${c.tolerance||'ΓÇö'}</td>
+-            <td style="font-size:10px">${c.frequency||'ΓÇö'}</td>
+-            <td style="font-size:10px;max-width:150px;overflow:hidden;text-overflow:ellipsis">${c.reaction_plan||'ΓÇö'}</td>
+-        </tr>`).join('');
++        if (!tbody) return;
++        tbody.innerHTML = (cp||[]).map((c,i) => {
++            const cells = cpCols.map(col => {
++                const key = col.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                return `<td><input value="${c[key]||''}" class="ge-cp-in-${i}" data-key="${key}" style="width:100\%;background:rgba(255,255,255,0.03);border:none;color:#fff;font-size:12px;padding:8px;display:block"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGeCp(${i})">├ù</button></td></tr>`;
++        }).join('') || '<tr><td colspan="11" style="padding:100px;text-align:center;color:#64748b">No process control entries. Click "+ Add Control Row" to start.</td></tr>';
++    }
++    const effColors = { green:'#6ee7b7', yellow:'#fcd34d', red:'#fca5a5', unknown:'#94a3b8' };
++    async function toggleTreeExpand(gspasId, stationId) {
++        const panel = document.getElementById('tree-expand-'+gspasId);
++        const inner = document.getElementById('tree-elems-'+gspasId);
++        if (!panel || !inner) return;
++        const open = panel.style.display === '';
++        panel.style.display = open ? 'none' : '';
++        if (!open && inner.textContent === 'Click Γû╝ to load') {
++            inner.innerHTML = '<div class="spinner" style="width:14px;height:14px;margin:4px auto"></div>';
++            try {
++                const data = await api(`/erp/gspas/${gspasId}/elements`);
++                if (!data.length) { inner.textContent = 'ΓÇö no elements ΓÇö'; return; }
++                inner.innerHTML = data.map(e => `<div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.04)">
++                    <span style="font-size:10px;color:#94a3b8">${e.elem_no} ΓÇö ${(e.elem_text||'').substring(0,35)}</span>
++                </div>`).join('');
++            } catch(ex) { inner.textContent = 'Error: '+ex.message; }
++        }
+     }
++    window.viewGspasDiff = async function(gspas_id, v) {
++        try {
++            const diff = await api(`/erp/gspas/${gspas_id}/versions/${v}/diff`);
++            alert(`Diff Version ${v}:\n\nAdded: ${diff.added}\nRemoved: ${diff.removed}\nModified: ${diff.modified}`);
++        } catch(e) { alert('Diff failed: ' + e); }
++    };
+ 
+-    function addGspasElement() {
++    window.syncLocalRpn = function(idx) {
++        const s = parseInt(document.querySelector(`.ge-fm-in-${idx}[data-key="severity"]`).value)||0;
++        const o = parseInt(document.querySelector(`.ge-fm-in-${idx}[data-key="occurance"]`).value)||0;
++        const d = parseInt(document.querySelector(`.ge-fm-in-${idx}[data-key="detection"]`).value)||0;
++        const rpnEl = document.getElementById(`f-rpn-${idx}`);
++        if (rpnEl) rpnEl.textContent = s*o*d;
++    };
++
++    function syncGeDomToData() {
+         if (!_geData) return;
+-        _geData.elements = _geData.elements || [];
+-        _geData.elements.push({ sort_no: _geData.elements.length+1, elem_no: '0'+((_geData.elements.length+1)*10).toString().padStart(3,'0'), elem_text:'', eff_status:'green', tools_count:0, parts_count:0 });
+-        renderGeElements(_geData.elements);
+-    }
++        
++        // Sync Elements
++        document.querySelectorAll('#ge-elements-tbody tr').forEach((tr,i) => {
++            const e = _geData.elements[i] || {};
++            document.querySelectorAll(`.ge-el-in-${i}`).forEach(inp => {
++                const key = inp.getAttribute('data-key');
++                if(key) e[key] = inp.value;
++            });
++            _geData.elements[i] = e;
++        });
++
++        // Sync FMEA
++        _geData.fmea = Array.from({length: document.querySelectorAll('#ge-fmea-tbody tr').length}).map((_,i) => {
++            const f = {};
++            document.querySelectorAll(`.ge-fm-in-${i}`).forEach(inp => {
++                const k = inp.getAttribute('data-key');
++                if(k) f[k] = inp.value;
++            });
++            return f;
++        }).filter(f => Object.keys(f).length > 0);
++        
++        // Sync Tools
++        _geData.tools = Array.from({length: document.querySelectorAll('#ge-tools-tbody tr').length}).map((_,i) => {
++            const t = {};
++            document.querySelectorAll(`.ge-tl-in-${i}`).forEach(inp => t[inp.getAttribute('data-key')] = inp.value);
++            return t;
++        }).filter(t => Object.keys(t).length > 0);
++
++        // Sync Parts
++        _geData.parts = Array.from({length: document.querySelectorAll('#ge-parts-tbody tr').length}).map((_,i) => {
++            const p = {};
++            document.querySelectorAll(`.ge-pt-in-${i}`).forEach(inp => p[inp.getAttribute('data-key')] = inp.value);
++            return p;
++        }).filter(p => Object.keys(p).length > 0);
++
++        // Sync Dependencies
++        _geData.dependencies = Array.from({length: document.querySelectorAll('#ge-deps-tbody tr').length}).map((_,i) => {
++            const d = {};
++            document.querySelectorAll(`.ge-dep-in-${i}`).forEach(inp => d[inp.getAttribute('data-key')] = inp.value);
++            return d;
++        }).filter(d => Object.keys(d).length > 0);
++
++        // Sync Control Plan
++        _geData.control_plan = Array.from({length: document.querySelectorAll('#ge-cp-tbody tr').length}).map((_,i) => {
++            const c = {};
++            document.querySelectorAll(`.ge-cp-in-${i}`).forEach(inp => c[inp.getAttribute('data-key')] = inp.value);
++            return c;
++        }).filter(c => Object.keys(c).length > 0);
++
++        _geData.gspas_cp_header = {};
++        document.querySelectorAll('.ge-cp-h-in').forEach(inp => {
++            _geData.gspas_cp_header[inp.getAttribute('data-key')] = inp.value;
++        });
+ 
+-    function deleteGeElement(idx) {
+-        if (!_geData || !confirm('Delete this element?')) return;
+-        _geData.elements.splice(idx,1);
+-        renderGeElements(_geData.elements);
+-    }
+ 
+-    function collectGeEdits() {
+-        if (!_geData) return null;
+-        const elements = _geData.elements.map((e,i) => ({
+-            ...e,
+-            elem_no:   document.getElementById('ge-en-'+i)?.value || e.elem_no,
+-            elem_text: document.getElementById('ge-et-'+i)?.value || e.elem_text,
+-            eff_status:document.getElementById('ge-eff-'+i)?.value|| e.eff_status,
+-        }));
+-        return { 
+-            ...(_geData.gspas||{}), 
+-            elements,
+-            fmea: _geData.fmea || [],
+-            control_plan: _geData.control_plan || []
+-        };
++
++        if (_geData.gspas) {
++            const numIn = document.getElementById('geNumIn');
++            const titIn = document.getElementById('geTitleIn');
++            if(numIn) _geData.gspas.gspas_number = numIn.value;
++            if(titIn) _geData.gspas.process_title = titIn.value;
++        }
+     }
+ 
+-    async function saveGspasEdits() {
+-        const edits = collectGeEdits();
+-        if (!edits) return;
++    window.saveGspasEdits = async function() {
++        syncGeDomToData();
+         const btn = document.getElementById('geSaveBtn');
+-        btn.textContent = 'SavingΓÇª'; btn.disabled = true;
++        if(btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
+         try {
+             await api(`/erp/gspas/${_geId}/structure`, { 
+                 method:'PUT', 
+                 body:JSON.stringify({ 
+-                    elements: edits.elements,
+-                    fmea: edits.fmea,
+-                    control_plan: edits.control_plan
++                    gspas: _geData.gspas,
++                    elements: _geData.elements,
++                    fmea: _geData.fmea,
++                    tools: _geData.tools,
++                    parts: _geData.parts,
++                    control_plan: _geData.control_plan || [],
++                    gspas_cp_header: _geData.gspas_cp_header || {},
++                    dependencies: _geData.dependencies || []
+                 }) 
+             });
+-            showToast('GSPAS saved ','');
+-            state.loaded.gspas = false; loadGspasList();
++            showToast('Γ£ô Engineering workspace saved','');
++            loadGspasList(true);
+         } catch(e) { showToast(e.message,''); }
+-        finally { btn.textContent=' Save'; btn.disabled=false; }
++        finally { if(btn){ btn.textContent=' Save'; btn.disabled=false; } }
+     }
+ 
+     async function submitGspasForApproval() {
+         if (!_geId) return;
+-        if (!confirm('Submit this GSPAS version for approval?')) return;
++        if (!confirm('Submit this engineering version for formal approval?')) return;
+         try {
+-            const r = await api(`/erp/gspas/${_geId}/submit-version`);
+-            showToast(r.message,'');
++            await api(`/erp/gspas/${_geId}/submit-version`);
++            showToast('Γ£ô GSPAS submitted for review','');
+             closeGspasEditor();
+-            state.loaded.gspas=false; loadGspasList();
+-            state.loaded.approvals=false;
++            loadGspasList(true);
+         } catch(e) { showToast(e.message,''); }
+     }
+ 
+-    // Gap 5 ΓÇö Toggle nested element list in Process Tree
+-    async function toggleTreeExpand(gspasId, stationId) {
+-        const panel = document.getElementById('tree-expand-'+gspasId);
+-        const inner = document.getElementById('tree-elems-'+gspasId);
+-        if (!panel || !inner) return;
+-        const open = panel.style.display === '';
+-        panel.style.display = open ? 'none' : '';
+-        if (!open && inner.textContent === 'Click Γû╝ to load') {
+-            inner.innerHTML = '<div class="spinner" style="width:14px;height:14px;margin:4px auto"></div>';
+-            try {
+-                const data = await api(`/erp/gspas/${gspasId}/elements`);
+-                if (!data.length) { inner.textContent = 'ΓÇö no elements ΓÇö'; return; }
+-                inner.innerHTML = data.map(e => `<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(255,255,255,0.04)">
+-                    <span style="font-size:10px;color:#94a3b8">${e.elem_no} ΓÇö ${(e.elem_text||'').substring(0,35)}</span>
+-                    <span style="font-size:9px;color:${effColors[e.eff_status]||'#64748b'};font-weight:700">${e.eff_status||'ΓÇö'}</span>
+-                </div>`).join('');
+-            } catch(ex) { inner.textContent = 'Error: '+ex.message; }
++    window.addGeFmeaRow = function() { syncGeDomToData(); if (!_geData.fmea) _geData.fmea = []; _geData.fmea.push({}); renderGeFmea(_geData.fmea); }
++    window.addGspasElement = function() { syncGeDomToData(); if (!_geData.elements) _geData.elements = []; _geData.elements.push({ elem_no: 'NEW' }); renderGeElements(_geData.elements); }
++    window.addGeToolRow = function() { syncGeDomToData(); if(!_geData.tools) _geData.tools=[]; _geData.tools.push({}); renderGeTools(_geData.tools); }
++    window.addGePartRow = function() { syncGeDomToData(); if(!_geData.parts) _geData.parts=[]; _geData.parts.push({}); renderGeParts(_geData.parts); }
++    window.addGeCpRow = function() { syncGeDomToData(); if(!_geData.control_plan) _geData.control_plan=[]; _geData.control_plan.push({}); renderGeCp(_geData.control_plan); }
++    
++    window.deleteGeElement = function(i) { syncGeDomToData(); if(_geData.elements) _geData.elements.splice(i,1); renderGeElements(_geData.elements||[]); }
++    window.deleteGeFmea = function(i) { syncGeDomToData(); if(_geData.fmea) _geData.fmea.splice(i,1); renderGeFmea(_geData.fmea||[]); }
++    window.deleteGeTool = function(i) { syncGeDomToData(); if(_geData.tools) _geData.tools.splice(i,1); renderGeTools(_geData.tools); }
++    window.deleteGePart = function(i) { syncGeDomToData(); if(_geData.parts) _geData.parts.splice(i,1); renderGeParts(_geData.parts); }
++    window.deleteGeCp = function(i) { syncGeDomToData(); if(_geData.control_plan) _geData.control_plan.splice(i,1); renderGeCp(_geData.control_plan); }
++
++    window.createNewLocalGspas = async function() {
++        try {
++            const data = await api('/erp/gspas/manual', { method: 'POST' });
++            showToast('Γ£ô Blank GSPAS initialization complete','');
++            loadGspasList(true);
++            openGspasEditor(data.gspas_id, data.gspas_number);
++        } catch(e) { showToast(e.message,''); }
++    }
++
++    async function loadGeDependenciesDropdown() {
++        const sel = document.getElementById('ge-dep-select');
++        if(!sel) return;
++        sel.innerHTML = '<option value="">Searching GSPAS records...</option>';
++        try {
++            const list = await api('/erp/gspas');
++            const others = list.filter(g => g.id !== _geId);
++            sel.innerHTML = '<option value="">Select Pre-requisite GSPAS...</option>' + 
++                            others.map(g => `<option value="${g.id}">${g.gspas_number} ΓÇö ${g.process_title||''}</option>`).join('');
++        } catch(e) { sel.innerHTML = `<option value="">Error: ${e.message}</option>`; }
++    }
++
++    window.addGeDependency = function() {
++        const form = document.getElementById('add-dep-form');
++        if (form) form.style.display = 'block';
++    }
++
++    window.commitGeDependency = function() {
++        const sel = document.getElementById('ge-dep-select');
++        if (!sel || !sel.value) return;
++        const opt = sel.options[sel.selectedIndex];
++        const gspasNo = opt.text.split(' ΓÇö ')[0];
++        const title = opt.text.split(' ΓÇö ')[1] || '';
++        
++        if (!_geData.dependencies) _geData.dependencies = [];
++        if (_geData.dependencies.some(d => d.gspas_id === sel.value)) {
++            showToast('Link already exists','');
++            return;
+         }
++        
++        _geData.dependencies.push({
++            gspas_id: sel.value,
++            gspas_number: gspasNo,
++            process_title: title,
++            status: 'draft'
++        });
++        
++        document.getElementById('add-dep-form').style.display = 'none';
++        renderGeDependencies(_geData.dependencies);
+     }
+-    
+-window.viewGspasDiff = async function(gspas_id, v) {
+-    try {
+-        const diff = await api(`/erp/gspas/${gspas_id}/versions/${v}/diff`);
+-        alert(`Diff for Version ${v} vs Version ${v-1}:\n\nAdded: ${diff.added} elements\nRemoved: ${diff.removed} elements\nModified: ${diff.modified} elements\n\n(${diff.details})`);
+-    } catch(e) { alert('Failed to load diff: ' + e); }
+-};
+-</script>
++
++    window.deleteGeDependency = function(i) {
++        syncGeDomToData();
++        if (_geData.dependencies) _geData.dependencies.splice(i, 1);
++        renderGeDependencies(_geData.dependencies || []);
++    }
++
++    function renderGeDependencies(deps) {
++        const cols = ["GSPAS Number", "Process Title", "Status"];
++        const thead = document.getElementById('ge-deps-thead-row');
++        if (thead) thead.innerHTML = `<th style="width:40px;position:sticky;left:0;z-index:10;background:#1e1b4b">#</th>` + cols.map(c => `<th style="min-width:150px;font-size:10px;color:#94a3b8;text-transform:uppercase">${c}</th>`).join('') + `<th>DEL</th>`;
++        const tbody = document.getElementById('ge-deps-tbody');
++        if (!tbody) return;
++        tbody.innerHTML = (deps||[]).map((d,i) => {
++            const cells = cols.map(c => {
++                const key = c.toLowerCase().replace(/ /g,'_').replace(/\W/g,'').replace("__","_");
++                let val = d[key]||'';
++                let readOnly = (key !== 'status') ? 'readonly' : '';
++                return `<td><input value="${val}" class="ge-dep-in-${i}" data-key="${key}" ${readOnly} style="width:100\%;background:rgba(255,255,255,0.01);border:none;color:#fff;font-size:12px;padding:8px;display:block;${readOnly?'opacity:0.6':''}"></td>`;
++            }).join('');
++            return `<tr><td style="position:sticky;left:0;background:#111827;text-align:center;font-weight:700;color:#6366f1">${i+1}</td>${cells}<td><button class="md-action-btn del" onclick="deleteGeDependency(${i})">├ù</button></td></tr>`;
++        }).join('') || '<tr><td colspan="5" style="padding:100px;text-align:center;color:#64748b">No dependencies linked. Click "+ Add Link" to search.</td></tr>';
++    }
++    </script>
+ 
+     <!-- ================================================================
+      FMEA editor Overlay (Element-specific)
+ ================================================================ -->
+     <div id="geFmeaOverlay" style="display:none;position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);overflow-y:auto">
+-      <div style="max-width:1300px;margin:50px auto;background:#121d2d;border:1px solid rgba(99,102,241,0.25);border-radius:20px;box-shadow:0 0 100px rgba(0,0,0,0.8);overflow:hidden">
++      <div style="max-width:96vw;margin:20px auto;background:#121d2d;border:1px solid rgba(99,102,241,0.25);border-radius:20px;box-shadow:0 0 100px rgba(0,0,0,0.8);overflow:hidden">
+         <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 32px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(245,158,11,0.1)">
+              <div>
+                 <div style="font-size:13px;color:#fcd34d;text-transform:uppercase;letter-spacing:1px;font-weight:700">RISK ANALYSIS & CONTROL</div>
+                 <div id="gfTitle" style="font-size:22px;font-weight:800;color:#e2e8f0;margin-top:4px">ΓÇö</div>
+              </div>
+              <div style="display:flex;gap:16px">
+-                <button class="md-add-btn" onclick="addGeFmeaPoint()" style="background:rgba(99,102,241,0.15);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);padding:10px 20px;font-size:14px">+ Add FMEA Point</button>
++                 <button class="md-add-btn" onclick="openAiBuilder()" style="background:rgba(99,102,241,0.25);color:#a5b4fc;border:1px solid #6366f1;padding:10px 20px;font-size:14px"><i class="fa-solid fa-wand-magic-sparkles" style="margin-right:8px"></i> AI Suggest</button>
++                 <button class="md-add-btn" onclick="addGeFmeaPoint()" style="background:rgba(255,255,255,0.05);color:#94a3b8;border:1px solid rgba(255,255,255,0.1);padding:10px 20px;font-size:14px">+ Add Manual Point</button>
+                 <button class="md-add-btn" onclick="saveGeFmeaOverlay()" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:10px 24px;font-size:14px"> Done & Sync</button>
+                 <button onclick="document.getElementById('geFmeaOverlay').style.display='none'" style="background:none;border:none;color:#64748b;font-size:32px;cursor:pointer;padding:0 8px"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+@@ -5517,185 +5992,12 @@ window.viewGspasDiff = async function(gspas_id, v) {
+       </div>
+     </div>
+ 
+-<script>
+-    let _geFmeaIdx = null; 
+-    let _geLocalFmea = [];
+-    let _geLocalCp = [];
+-
+-    window.openGeFmea = function(idx) {
+-        if (!_geData) return;
+-        _geFmeaIdx = idx;
+-        const e = _geData.elements[idx];
+-        const g = _geData.gspas || {};
+-        
+-        document.getElementById('gfTitle').textContent = `FMEA / CP for [${e.elem_no}] ΓÇö ${(e.elem_text||'').substring(0,40)}...`;
+-        document.getElementById('geFmeaOverlay').style.display = 'block';
+-        
+-        // Deep clone current state to local to prevent mutation before save
+-        _geLocalFmea = JSON.parse(JSON.stringify((_geData.fmea || []).filter(f => f.elem_no === e.elem_no)));
+-        _geLocalCp   = JSON.parse(JSON.stringify((_geData.control_plan || []).filter(c => c.elem_no === e.elem_no)));
+-        
+-        renderGeFmeaOverlay();
+-    };
+-
+-    function renderGeFmeaOverlay() {
+-        const container = document.getElementById('gfContainer');
+-        if (!_geLocalFmea.length) {
+-            container.innerHTML = `<div style="padding:100px;text-align:center;color:#475569"><div style="font-size:56px;margin-bottom:20px;opacity:0.6"><i class="fa-solid fa-shield-virus"></i></div><div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:8px">No Risk Points Defined</div>Click [+ Add FMEA Point] to define potential failure modes for this step.</div>`;
+-            return;
+-        }
+-
+-        container.innerHTML = _geLocalFmea.map((f, fi) => `
+-        <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.04);border-radius:12px;margin-bottom:24px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.2)">
+-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:24px">
+-                <div style="flex:0 0 180px">
+-                    <label style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px">FMEA ID</label>
+-                    <input value="${f.fmea_id||''}" id="gf-id-${fi}" style="width:100%;background:rgba(16,185,129,0.03);border:1px solid rgba(16,185,129,0.2);border-radius:6px;padding:12px;color:#6ee7b7;font-weight:800;font-size:13px" readonly>
+-                </div>
+-                <div style="flex:1">
+-                    <label style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px">Potential Failure Mode</label>
+-                    <input value="${f.failure_mode||''}" id="gf-m-${fi}" placeholder="Describe failure mode..." style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#e2e8f0;font-size:15px;font-family:inherit">
+-                </div>
+-                <div style="display:flex;gap:16px">
+-                    <div style="flex:0 0 70px">
+-                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">SEV</label>
+-                         <input type="number" value="${f.severity||5}" id="gf-s-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+-                    </div>
+-                    <div style="flex:0 0 70px">
+-                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">OCC</label>
+-                         <input type="number" value="${f.occurrence||5}" id="gf-o-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+-                    </div>
+-                    <div style="flex:0 0 70px">
+-                         <label style="font-size:11px;color:#64748b;text-align:center;display:block;margin-bottom:8px">DET</label>
+-                         <input type="number" value="${f.detection||5}" id="gf-d-${fi}" min="1" max="10" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:12px;color:#fca5a5;text-align:center;font-weight:700;font-size:15px">
+-                    </div>
+-                </div>
+-                <button class="md-action-btn del" onclick="removeGeFmeaPoint(${fi})" style="margin-top:28px;padding:10px;aspect-ratio:1;font-size:16px"><i class="fa-solid fa-trash-can"></i></button>
+-            </div>
+-            
+-            <div style="margin-left:48px;padding:24px;background:rgba(99,102,241,0.06);border-radius:12px;border:1px solid rgba(99,102,241,0.15)">
+-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+-                     <div style="font-size:14px;font-weight:800;color:#a5b4fc"><i class="fa-solid fa-list-check" style="margin-right:10px"></i> Control Points for this FMEA</div>
+-                     <button class="md-add-btn" onclick="addGeCpPoint(${fi})" style="padding:8px 18px;font-size:13px;background:rgba(16,185,129,0.15);color:#34d399;border-color:rgba(16,185,129,0.3)">+ Add Control Requirement</button>
+-                </div>
+-                <div id="gf-cp-list-${fi}">
+-                     ${_geLocalCp.filter(c => (c.fmea_id === f.fmea_id)).map((c, ci) => `
+-                        <div style="display:flex;gap:24px;margin-bottom:16px;background:rgba(0,0,0,0.3);padding:18px;border-radius:10px;border:1px solid rgba(255,255,255,0.05);align-items:center">
+-                             <div style="flex:1">
+-                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Characteristic / Spec</label>
+-                                 <input value="${c.characteristic||''}" placeholder="e.g. 50Nm +/- 5" class="gf-cp-char-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#e2e8f0;font-size:14px;padding:6px 0">
+-                             </div>
+-                             <div style="flex:1">
+-                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Method / Tool</label>
+-                                 <input value="${c.control_method||''}" placeholder="e.g. Digital Transducer" class="gf-cp-meth-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#67e8f9;font-size:14px;padding:6px 0">
+-                             </div>
+-                             <div style="flex:0 0 160px">
+-                                 <label style="font-size:10px;color:#475569;text-transform:uppercase;margin-bottom:6px;display:block;letter-spacing:0.5px">Frequency</label>
+-                                 <input value="${c.frequency||''}" placeholder="e.g. 1/Shift" class="gf-cp-freq-${fi}" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.1);color:#fcd34d;font-size:14px;padding:6px 0">
+-                             </div>
+-                             <button style="background:none;border:none;color:#ef4444;opacity:0.6;cursor:pointer;padding:0 12px;font-size:18px" onclick="removeGeCpPoint(${fi}, ${ci})"><i class="fa-solid fa-xmark"></i></button>
+-                        </div>
+-                     `).join('')}
+-                </div>
+-            </div>
+-        </div>`).join('');
+-    }
+-
+-    window.addGeFmeaPoint = function() {
+-        if (!_geData) return;
+-        const e = _geData.elements[_geFmeaIdx];
+-        const gno = _geData.gspas?.gspas_number || 'DOC';
+-        const fid = `${gno}-E${e.elem_no}-FM${(_geLocalFmea.length + 1).toString().padStart(2, '0')}`;
+-        
+-        _geLocalFmea.push({ 
+-            fmea_id: fid, 
+-            elem_no: e.elem_no, 
+-            process_function: e.elem_text.substring(0, 100),
+-            failure_mode: '',
+-            effects: [], 
+-            severity: 5, occurrence: 5, detection: 5, rpn: 125
+-        });
+-        renderGeFmeaOverlay();
+-    };
+-
+-    window.addGeCpPoint = function(fi) {
+-        syncGeLocalStateValues(); 
+-        const f = _geLocalFmea[fi];
+-        const e = _geData.elements[_geFmeaIdx];
+-        _geLocalCp.push({ 
+-            elem_no: e.elem_no, 
+-            fmea_id: f.fmea_id, 
+-            operation_description: (e.elem_text||'').substring(0,50),
+-            characteristic: '', 
+-            control_method: '', 
+-            frequency: '1/Shift', 
+-            reaction_plan: 'Contact Supervisor' 
+-        });
+-        renderGeFmeaOverlay();
+-    };
+-
+-    function syncGeLocalStateValues() {
+-        _geLocalFmea.forEach((f, fi) => {
+-            const m = document.getElementById(`gf-m-${fi}`);
+-            const s = document.getElementById(`gf-s-${fi}`);
+-            const o = document.getElementById(`gf-o-${fi}`);
+-            const d = document.getElementById(`gf-d-${fi}`);
+-            if (m) f.failure_mode = m.value;
+-            if (s) f.severity = parseInt(s.value);
+-            if (o) f.occurrence = parseInt(o.value);
+-            if (d) f.detection = parseInt(d.value);
+-            f.rpn = (f.severity||5) * (f.occurrence||5) * (f.detection||5);
+-
+-            const chars = document.querySelectorAll(`.gf-cp-char-${fi}`);
+-            const meths = document.querySelectorAll(`.gf-cp-meth-${fi}`);
+-            const freqs = document.querySelectorAll(`.gf-cp-freq-${fi}`);
+-            
+-            const cpOfFmea = _geLocalCp.filter(c => c.fmea_id === f.fmea_id);
+-            cpOfFmea.forEach((c, ci) => {
+-                if (chars[ci]) c.characteristic = chars[ci].value;
+-                if (meths[ci]) c.control_method = meths[ci].value;
+-                if (freqs[ci]) c.frequency = freqs[ci].value;
+-            });
+-        });
+-    }
+-
+-    window.removeGeFmeaPoint = function(fi) {
+-        if(!confirm('Delete this failure mode and all its control plans?')) return;
+-        const f = _geLocalFmea[fi];
+-        _geLocalCp = _geLocalCp.filter(c => c.fmea_id !== f.fmea_id);
+-        _geLocalFmea.splice(fi, 1);
+-        renderGeFmeaOverlay();
+-    };
+-
+-    window.removeGeCpPoint = function(fi, ci) {
+-        syncGeLocalStateValues(); 
+-        const f = _geLocalFmea[fi];
+-        const cpOfFmea = _geLocalCp.filter(c => c.fmea_id === f.fmea_id);
+-        const target = cpOfFmea[ci];
+-        _geLocalCp = _geLocalCp.filter(c => c !== target);
+-        renderGeFmeaOverlay();
+-    };
+-
+-    window.saveGeFmeaOverlay = function() {
+-        if (!_geData) return;
+-        const e = _geData.elements[_geFmeaIdx];
+-        syncGeLocalStateValues();
+-
+-        _geData.fmea = (_geData.fmea || []).filter(f => f.elem_no !== e.elem_no).concat(_geLocalFmea);
+-        _geData.control_plan = (_geData.control_plan || []).filter(c => c.elem_no !== e.elem_no).concat(_geLocalCp);
+-
+-        document.getElementById('geFmeaOverlay').style.display = 'none';
+-        renderGeFmea(_geData.fmea);
+-        renderGeCp(_geData.control_plan);
+-        if (typeof showToast === 'function') showToast(`Risk data updated for step ${e.elem_no}`, 'Γ£à');
+-    };
+-</script>
+ 
+     <!-- ================================================================
+      PARTIAL ASSIGNMENT OVERLAY
+ ================================================================ -->
+     <div class="wes-viewer-overlay" id="pwOverlay">
+-        <div class="wes-viewer-modal" style="max-width:1100px; margin-top: 40px">
++        <div class="wes-viewer-modal" style="max-width:90vw; margin-top: 24px">
+             <div class="wes-viewer-header">
+                 <div class="wes-viewer-title" id="pwTitle"> Partial Assignment</div>
+                 <div class="detail-close" onclick="closePwOverlay()"></div>
+@@ -5856,4 +6158,363 @@ window.viewGspasDiff = async function(gspas_id, v) {
+     };
+     </script>
+ 
++    <script>
++    // ================================================================
++    // AI BUILDER LOGIC
++    // ================================================================
++    let aiStep = 1;
++    let aiSelectedFMs = []; // { failure_mode, effects }
++    let aiSuggestedFMs = [];
++    let aiSelectedCauses = []; // { failure_mode, cause }
++    let aiSuggestedCauses = {}; 
++    let aiSelectedControls = []; // { failure_mode, cause, control_plan }
++    let aiSuggestedControls = {};
++    let aiFinalData = [];
++
++    window.openAiBuilder = async function() {
++        if (!_geData || _geFmeaIdx === null) return;
++        const elem = _geData.elements[_geFmeaIdx];
++        
++        // Reset state
++        aiStep = 1;
++        aiSelectedFMs = [];
++        aiSuggestedFMs = [];
++        aiSelectedCauses = [];
++        aiSuggestedCauses = {};
++        aiSelectedControls = [];
++        aiSuggestedControls = {};
++        aiFinalData = [];
++        
++        const overlay = document.getElementById('aiBuilderOverlay');
++        if (overlay) {
++            overlay.style.display = 'flex';
++            document.getElementById('ai-builder-title').textContent = `Building PFMEA for: ${elem.elem_no}`;
++            goToAiStep(1);
++        } else {
++            console.error('AI Builder Overlay NOT found in DOM');
++            showToast('UI Error: AI Builder not initialized', 'Γ¥î');
++        }
++    };
++
++    window.closeAiBuilder = function() {
++        const overlay = document.getElementById('aiBuilderOverlay');
++        if (overlay) overlay.style.display = 'none';
++    };
++
++    function goToAiStep(step) {
++        aiStep = step;
++        updateAiStepper();
++        renderAiStepContent();
++    }
++
++    function updateAiStepper() {
++        for (let i = 1; i <= 4; i++) {
++            const el = document.getElementById(`ai-step-${i}`);
++            if (!el) continue;
++            el.classList.remove('active', 'completed');
++            if (i < aiStep) el.classList.add('completed');
++            if (i === aiStep) el.classList.add('active');
++        }
++        
++        const prevBtn = document.getElementById('ai-prev-btn');
++        const nextBtn = document.getElementById('ai-next-btn');
++        if (prevBtn) prevBtn.style.visibility = aiStep > 1 ? 'visible' : 'hidden';
++        if (nextBtn) nextBtn.textContent = aiStep === 4 ? 'Save & Sync' : 'Next Step ΓåÆ';
++    }
++
++    let aiRefreshRequest = false;
++
++    window.refreshAiStep = function(step) {
++        aiRefreshRequest = true;
++        if (step === 1) aiSuggestedFMs = [];
++        if (step === 2) aiSelectedFMs.forEach(f => delete aiSuggestedCauses[f.failure_mode]);
++        if (step === 3) aiSelectedCauses.forEach(c => delete aiSuggestedControls[c.cause]);
++        renderAiStepContent();
++        aiRefreshRequest = false;
++    };
++
++    async function renderAiStepContent() {
++        const body = document.getElementById('ai-builder-body');
++        if (!body) return;
++        const elem = _geData.elements[_geFmeaIdx];
++        
++        if (aiStep === 1) {
++            body.innerHTML = `<div class="ai-builder-loading"><div class="ai-pulse"></div><span>Analyzing process element "${elem.elem_text.substring(0, 50)}"...</span></div>`;
++            try {
++                if (aiSuggestedFMs.length === 0) {
++                    const res = await api('/apqp/builder/suggest-failure-modes', {
++                        method: 'POST',
++                        body: JSON.stringify({ 
++                            element_text: elem.elem_text,
++                            station_name: 'Station ' + elem.elem_no,
++                            process_description: elem.elem_text,
++                            tools: [],
++                            refresh: aiRefreshRequest
++                        })
++                    });
++                    // Backend returns { suggestions: [{failure_mode, effect}] }
++                    aiSuggestedFMs = (res.suggestions || []).map(s => ({
++                        failure_mode: s.failure_mode,
++                        effects: [s.effect]
++                    }));
++                }
++                
++                body.innerHTML = `
++                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
++                        <div style="font-weight:600; color:#94a3b8">Select relevant failure modes:</div>
++                        <button onclick="refreshAiStep(1)" class="ai-btn-secondary" style="font-size:11px; padding:6px 12px">
++                            <i class="fa-solid fa-arrows-rotate" style="margin-right:6px"></i> Generate New
++                        </button>
++                    </div>
++                    <div class="ai-suggest-grid">
++                        ${aiSuggestedFMs.map((fm, i) => `
++                            <div class="ai-suggest-card ${aiSelectedFMs.some(s => s.failure_mode === fm.failure_mode) ? 'selected' : ''}" onclick="toggleSelectFM(${i})">
++                                <div style="font-weight:700; color:#f1f5f9; margin-bottom:8px">${fm.failure_mode}</div>
++                                <div style="font-size:12px; color:#64748b; line-height:1.4">${fm.effects.join('; ')}</div>
++                            </div>
++                        `).join('')}
++                    </div>
++                `;
++            } catch (e) {
++                body.innerHTML = `<div style="padding:40px; text-align:center; color:#ef4444">Failed to fetch failure modes: ${e.message}</div>`;
++            }
++        }
++        
++        if (aiStep === 2) {
++            if (aiSelectedFMs.length === 0) {
++                body.innerHTML = `<div style="padding:40px; text-align:center; color:#fcd34d">Please select at least one failure mode in Step 1.</div>`;
++                return;
++            }
++            body.innerHTML = `<div class="ai-builder-loading"><div class="ai-pulse"></div><span>Identifying potential causes for ${aiSelectedFMs.length} failure modes...</span></div>`;
++            
++            try {
++                for (const fm of aiSelectedFMs) {
++                    if (!aiSuggestedCauses[fm.failure_mode]) {
++                        const res = await api('/apqp/builder/suggest-causes', {
++                            method: 'POST',
++                            body: JSON.stringify({ 
++                                element_text: elem.elem_text,
++                                failure_mode: fm.failure_mode,
++                                refresh: aiRefreshRequest
++                            })
++                        });
++                        // Backend returns { suggestions: [{cause, category}] }
++                        aiSuggestedCauses[fm.failure_mode] = (res.suggestions || []).map(s => s.cause);
++                    }
++                }
++                
++                body.innerHTML = `
++                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
++                        <div style="font-weight:600; color:#94a3b8">Identify potential causes:</div>
++                        <button onclick="refreshAiStep(2)" class="ai-btn-secondary" style="font-size:11px; padding:6px 12px">
++                            <i class="fa-solid fa-arrows-rotate" style="margin-right:6px"></i> Refresh All
++                        </button>
++                    </div>
++                    ${aiSelectedFMs.map(fm => `
++                        <div class="ai-control-row">
++                            <div style="font-weight:800; color:#6366f1; margin-bottom:12px; font-size:14px; text-transform:uppercase">${fm.failure_mode}</div>
++                            <div class="ai-suggest-grid">
++                                ${(aiSuggestedCauses[fm.failure_mode] || []).map((cause, i) => `
++                                    <div class="ai-suggest-card ${aiSelectedCauses.some(s => s.failure_mode === fm.failure_mode && s.cause === cause) ? 'selected' : ''}" onclick="toggleSelectCause('${fm.failure_mode.replace(/'/g, "\\'")}', '${cause.replace(/'/g, "\\'")}')">
++                                        <div style="font-size:13px; color:#e2e8f0">${cause}</div>
++                                    </div>
++                                `).join('')}
++                            </div>
++                        </div>
++                    `).join('')}
++                `;
++            } catch (e) {
++                body.innerHTML = `<div style="padding:40px; text-align:center; color:#ef4444">Failed to fetch causes: ${e.message}</div>`;
++            }
++        }
++        
++        if (aiStep === 3) {
++            if (aiSelectedCauses.length === 0) {
++                body.innerHTML = `<div style="padding:40px; text-align:center; color:#fcd34d">Please select at least one cause in Step 2.</div>`;
++                return;
++            }
++            body.innerHTML = `<div class="ai-builder-loading"><div class="ai-pulse"></div><span>Engineering control plans for identified risks...</span></div>`;
++            
++            try {
++                for (const item of aiSelectedCauses) {
++                    if (!aiSuggestedControls[item.cause]) {
++                        const res = await api('/apqp/builder/suggest-controls', {
++                            method: 'POST',
++                            body: JSON.stringify({ 
++                                element_text: elem.elem_text,
++                                failure_mode: item.failure_mode,
++                                cause: item.cause,
++                                refresh: aiRefreshRequest
++                            })
++                        });
++                        // Backend returns { prevention: [], detection: [] }
++                        const prev = res.prevention || [];
++                        const det = res.detection || [];
++                        aiSuggestedControls[item.cause] = [...prev, ...det];
++                    }
++                }
++                
++                body.innerHTML = `
++                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
++                        <div style="font-weight:600; color:#94a3b8">Control Plan selection:</div>
++                        <button onclick="refreshAiStep(3)" class="ai-btn-secondary" style="font-size:11px; padding:6px 12px">
++                            <i class="fa-solid fa-arrows-rotate" style="margin-right:6px"></i> Refresh All
++                        </button>
++                    </div>
++                    ${aiSelectedCauses.map(item => `
++                        <div class="ai-control-row">
++                            <div style="font-size:11px; color:#64748b; margin-bottom:4px">${item.failure_mode}</div>
++                            <div style="font-weight:800; color:#10b981; margin-bottom:12px; font-size:14px">CAUSE: ${item.cause}</div>
++                            <div class="ai-suggest-grid">
++                                ${(aiSuggestedControls[item.cause] || []).map(cp => `
++                                    <div class="ai-suggest-card ${aiSelectedControls.some(s => s.cause === item.cause && s.control_plan === cp) ? 'selected' : ''}" onclick="toggleSelectControl('${item.failure_mode.replace(/'/g, "\\'")}', '${item.cause.replace(/'/g, "\\'")}', '${cp.replace(/'/g, "\\'")}')">
++                                        <div style="font-size:13px; color:#e2e8f0; font-weight:600">${cp}</div>
++                                    </div>
++                                `).join('')}
++                            </div>
++                        </div>
++                    `).join('')}
++                `;
++            } catch (e) {
++                body.innerHTML = `<div style="padding:40px; text-align:center; color:#ef4444">Failed to fetch controls: ${e.message}</div>`;
++            }
++        }
++        
++        if (aiStep === 4) {
++            const finalRows = [];
++            aiSelectedControls.forEach(c => {
++                const fmInfo = aiSelectedFMs.find(f => f.failure_mode === c.failure_mode);
++                finalRows.push({
++                    failure_mode: c.failure_mode,
++                    effects: fmInfo ? fmInfo.effects : '',
++                    cause: c.cause,
++                    control_plan: c.control_plan,
++                    severity: 5,
++                    occurrence: 5,
++                    detection: 5
++                });
++            });
++            aiFinalData = finalRows;
++            
++            const tbody = finalRows.map((r, ri) => `
++                <tr>
++                    <td style="font-size:11px; color:#a5b4fc">${r.failure_mode}</td>
++                    <td style="font-size:11px; color:#64748b">${r.cause}</td>
++                    <td style="font-size:11px; color:#10b981">${r.control_plan}</td>
++                    <td><input type="number" min="1" max="10" value="5" onchange="aiFinalData[${ri}].severity=parseInt(this.value)" class="ai-input" style="width:50px; text-align:center"></td>
++                    <td><input type="number" min="1" max="10" value="5" onchange="aiFinalData[${ri}].occurrence=parseInt(this.value)" class="ai-input" style="width:50px; text-align:center"></td>
++                    <td><input type="number" min="1" max="10" value="5" onchange="aiFinalData[${ri}].detection=parseInt(this.value)" class="ai-input" style="width:50px; text-align:center"></td>
++                </tr>
++            `).join('');
++            
++            body.innerHTML = `
++                <div style="font-weight:700; color:#e2e8f0; margin-bottom:16px"><i class="fa-solid fa-clipboard-check" style="margin-right:10px"></i> Final Review & Risk Assessment</div>
++                <div class="md-table-wrap">
++                    <table class="md-table">
++                        <thead><tr><th>Failure Mode</th><th>Cause</th><th>Control</th><th>SEV</th><th>OCC</th><th>DET</th></tr></thead>
++                        <tbody>${tbody}</tbody>
++                    </table>
++                </div>
++                <div style="margin-top:20px; padding:16px; background:rgba(245,158,11,0.05); border-radius:12px; border:1px solid rgba(245,158,11,0.1); color:#fcd34d; font-size:12px">
++                    <i class="fa-solid fa-circle-info" style="margin-right:8px"></i> Risk ratings (S/O/D) must be set for each generated item.
++                </div>
++            `;
++        }
++    }
++
++    window.toggleSelectFM = function(idx) {
++        const fm = aiSuggestedFMs[idx];
++        const exists = aiSelectedFMs.findIndex(s => s.failure_mode === fm.failure_mode);
++        if (exists >= 0) aiSelectedFMs.splice(exists, 1);
++        else aiSelectedFMs.push(fm);
++        renderAiStepContent();
++    };
++
++    window.toggleSelectCause = function(fm, cause) {
++        const exists = aiSelectedCauses.findIndex(s => s.failure_mode === fm && s.cause === cause);
++        if (exists >= 0) aiSelectedCauses.splice(exists, 1);
++        else aiSelectedCauses.push({ failure_mode: fm, cause });
++        renderAiStepContent();
++    };
++
++    window.toggleSelectControl = function(fm, cause, cp) {
++        const exists = aiSelectedControls.findIndex(s => s.failure_mode === fm && s.cause === cause && s.control_plan === cp);
++        if (exists >= 0) aiSelectedControls.splice(exists, 1);
++        else aiSelectedControls.push({ failure_mode: fm, cause, control_plan: cp });
++        renderAiStepContent();
++    };
++
++    window.aiNextStep = function() {
++        if (aiStep < 4) goToAiStep(aiStep + 1);
++        else finishAiBuilder();
++    };
++
++    window.aiPrevStep = function() {
++        if (aiStep > 1) goToAiStep(aiStep - 1);
++    };
++
++    function finishAiBuilder() {
++        if (aiFinalData.length === 0) {
++            showToast('No data selected', 'ΓÜá∩╕Å');
++            return;
++        }
++        const elem = _geData.elements[_geFmeaIdx];
++        const gno = _geData.gspas?.gspas_number || 'DOC';
++        
++        aiFinalData.forEach((row, ri) => {
++            const fid = `${gno}-E${elem.elem_no}-AI${ri + 1}`;
++            _geLocalFmea.push({
++                fmea_id: fid,
++                elem_no: elem.elem_no,
++                process_function: elem.elem_text.substring(0, 100),
++                failure_mode: row.failure_mode,
++                effects: Array.isArray(row.effects) ? row.effects : [row.effects],
++                severity: parseInt(row.severity),
++                occurrence: parseInt(row.occurrence),
++                detection: parseInt(row.detection),
++                rpn: row.severity * row.occurrence * row.detection
++            });
++            _geLocalCp.push({
++                elem_no: elem.elem_no,
++                fmea_id: fid,
++                operation_description: elem.elem_text.substring(0, 50),
++                characteristic: row.failure_mode,
++                control_method: row.control_plan,
++                frequency: '1/Shift',
++                reaction_plan: 'Contact Supervisor'
++            });
++        });
++        
++        closeAiBuilder();
++        renderGeFmeaOverlay();
++        showToast(`Added ${aiFinalData.length} points via AI`, 'Γ£¿');
++    }
++    </script>
++
++    <!-- AI PFMEA BUILDER OVERLAY -->
++    <div id="aiBuilderOverlay" class="ai-builder-overlay">
++        <div class="ai-builder-modal">
++            <div class="ai-builder-header">
++                <div>
++                    <div style="font-size:12px;color:#6366f1;font-weight:700;text-transform:uppercase;letter-spacing:1px">AI-Assisted PFMEA Builder</div>
++                    <div id="ai-builder-title" style="font-size:20px;font-weight:800;color:#f1f5f9;margin-top:4px">Preparing...</div>
++                </div>
++                <button onclick="closeAiBuilder()" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#64748b;font-size:20px;width:40px;height:40px;border-radius:12px;cursor:pointer">├ù</button>
++            </div>
++            <div class="ai-builder-stepper" style="display:flex;gap:12px;padding:12px 32px;background:rgba(0,0,0,0.2)">
++                <div class="ai-step" id="ai-step-1"><div class="ai-step-num">1</div></div>
++                <div class="ai-step" id="ai-step-2"><div class="ai-step-num">2</div></div>
++                <div class="ai-step" id="ai-step-3"><div class="ai-step-num">3</div></div>
++                <div class="ai-step" id="ai-step-4"><div class="ai-step-num">4</div></div>
++            </div>
++            <div class="ai-builder-content" id="ai-builder-body" style="flex:1;overflow-y:auto;padding:24px"></div>
++            <div class="ai-builder-footer" style="padding:16px 32px;border-top:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between">
++                <button id="ai-prev-btn" onclick="aiPrevStep()" style="background:transparent;border:1px solid rgba(255,255,255,0.1);color:#94a3b8;padding:8px 20px;border-radius:8px">Back</button>
++                <button id="ai-next-btn" onclick="aiNextStep()" style="background:#6366f1;border:none;color:#fff;padding:8px 24px;border-radius:8px;font-weight:700">Next ΓåÆ</button>
++            </div>
++        </div>
++    </div>
++
++
++</body>
+ </html>
+\ No newline at end of file

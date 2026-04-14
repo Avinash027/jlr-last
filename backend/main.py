@@ -1,3 +1,7 @@
+# -*- coding: latin-1 -*-
+import google.generativeai as genai
+import json
+import time
 import uuid
 from models import WESNumberUpdate, WESNumberResponse, VideoByWESResponse, UpdateStepsRequest
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Header, Form
@@ -33,21 +37,38 @@ from database import (
     get_video_steps_collection, get_edit_logs_collection,
     get_comments_collection, get_user_progress_collection, serialize_doc,
     get_stations_collection, get_operators_collection,
-    get_elements_collection, get_station_element_map_collection
+    get_elements_collection, get_station_element_map_collection,
+    get_gspas_collection, get_gspas_elements_v2_collection,
+    get_gspas_fmea_collection, get_gspas_cp_collection,
+    get_gspas_station_map_collection, get_routing_versions_collection,
+    get_approval_queue_collection, get_lines_collection, get_models_collection
 )
 from auth import create_session, get_current_user, hash_password, verify_password
 from models import (
     UserCreate, UserLogin, UserResponse, StepEdit, StepEditResponse,
     CommentCreate, CommentResponse, ProgressUpdate, ProgressResponse,
-    VideoResponse, EditLogResponse
+    VideoResponse, EditLogResponse, FailureModeSuggestionRequest, CauseSuggestionRequest, ControlSuggestionRequest, PFMEABuilderSaveRequest,
+    AssignGspasBody, AssignElementsBody, MoveElementBody, ReorderBody,
+    ApprovalQueueSubmit, ApprovalDecision
 )
 
 # Load environment variables
 load_dotenv()
 
+# Configure Gemini API
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+
+
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+def require_admin_or_creator(user: dict):
+    if user.get("role") not in ["admin", "creator"]:
+        raise HTTPException(status_code=403, detail="Admin or Creator access required")
+
 
 def get_ffmpeg_path():
     possible_paths = [
@@ -165,24 +186,24 @@ class MultilingualStepDetector:
                    r'^finally[,.]?\s', r'^first[,.]?\s', r'^second[,.]?\s', r'^moving on[,.]?\s',
                    r'that was the (first|second|third|\w+) (process|step)', r'completed?[,.]?\s*(next|now)',
                    r'\belement\b'],
-            'es': [r'^siguiente[,.]?\s', r'^ahora[,.]?\s', r'^luego[,.]?\s', r'^después[,.]?\s',
+            'es': [r'^siguiente[,.]?\s', r'^ahora[,.]?\s', r'^luego[,.]?\s', r'^despus[,.]?\s',
                    r'^finalmente[,.]?\s', r'^primero[,.]?\s', r'^segundo[,.]?\s',
                    r'ese fue el (primer|segundo|tercer) proceso', r'completado[,.]?\s*siguiente'],
-            'hi': [r'^अगला[,.]?\s', r'^अब[,.]?\s', r'^फिर[,.]?\s', r'^उसके बाद[,.]?\s',
-                   r'^अंत में[,.]?\s', r'^पहले[,.]?\s', r'^दूसरे[,.]?\s'],
-            'fr': [r'^ensuite[,.]?\s', r'^maintenant[,.]?\s', r'^puis[,.]?\s', r'^après[,.]?\s',
-                   r'^finalement[,.]?\s', r'^premier[,.]?\s', r'^deuxième[,.]?\s',
-                   r"c'était le (premier|deuxième|troisième) processus"],
-            'de': [r'^nächste[,.]?\s', r'^jetzt[,.]?\s', r'^dann[,.]?\s', r'^danach[,.]?\s',
-                   r'^schließlich[,.]?\s', r'^erste[,.]?\s', r'^zweite[,.]?\s',
+            'hi': [r'^????[,.]?\s', r'^??[,.]?\s', r'^???[,.]?\s', r'^???? ???[,.]?\s',
+                   r'^??? ???[,.]?\s', r'^????[,.]?\s', r'^?????[,.]?\s'],
+            'fr': [r'^ensuite[,.]?\s', r'^maintenant[,.]?\s', r'^puis[,.]?\s', r'^aprs[,.]?\s',
+                   r'^finalement[,.]?\s', r'^premier[,.]?\s', r'^deuxime[,.]?\s',
+                   r"c'tait le (premier|deuxime|troisime) processus"],
+            'de': [r'^nchste[,.]?\s', r'^jetzt[,.]?\s', r'^dann[,.]?\s', r'^danach[,.]?\s',
+                   r'^schlielich[,.]?\s', r'^erste[,.]?\s', r'^zweite[,.]?\s',
                    r'das war der (erste|zweite|dritte) prozess'],
-            'sk': [r'^ďalej[,.]?\s', r'^ďalší[,.]?\s', r'^teraz[,.]?\s', r'^potom[,.]?\s',
-                   r'^nakoniec[,.]?\s', r'^najprv[,.]?\s', r'^za ďalšie[,.]?\s',
-                   r'to bol (prvý|druhý|tretí) proces', r'hotovo[,.]?\s*ďalej'],
-            'ta': [r'^அடுத்து[,.]?\s', r'^இப்போது[,.]?\s', r'^பின்னர்[,.]?\s', r'^கடைசியாக[,.]?\s',
-                   r'^முதலில்[,.]?\s', r'^இரண்டாவது[,.]?\s'],
-            'te': [r'^తరువాత[,.]?\s', r'^ఇప్పుడు[,.]?\s', r'^అప్పుడు[,.]?\s', r'^చివరగా[,.]?\s',
-                   r'^మొదట[,.]?\s', r'^రెండవది[,.]?\s']
+            'sk': [r'^dalej[,.]?\s', r'^dal[,.]?\s', r'^teraz[,.]?\s', r'^potom[,.]?\s',
+                   r'^nakoniec[,.]?\s', r'^najprv[,.]?\s', r'^za dalie[,.]?\s',
+                   r'to bol (prv|druh|tret) proces', r'hotovo[,.]?\s*dalej'],
+            'ta': [r'^???????[,.]?\s', r'^???????[,.]?\s', r'^???????[,.]?\s', r'^????????[,.]?\s',
+                   r'^???????[,.]?\s', r'^?????????[,.]?\s'],
+            'te': [r'^??????[,.]?\s', r'^???????[,.]?\s', r'^???????[,.]?\s', r'^??????[,.]?\s',
+                   r'^????[,.]?\s', r'^???????[,.]?\s']
         }
 
         # Multilingual new object patterns
@@ -192,14 +213,14 @@ class MultilingualStepDetector:
                    r'(next|now|then)[,.]?\s*we take (the|this|a) element', r'(next|now|then)[,.]?\s*take (the|this|a) element'],
             'es': [r'(siguiente|ahora|luego)[,.]?\s*tomamos (el|la|un|una)', r'(siguiente|ahora|luego)[,.]?\s*tomar (el|la|un|una)',
                    r'(siguiente|ahora|luego)[,.]?\s*agarrar (el|la|un|una)'],
-            'hi': [r'(अगला|अब|फिर)[,.]?\s*हम लेते हैं', r'(अगला|अब|फिर)[,.]?\s*लें'],
+            'hi': [r'(????|??|???)[,.]?\s*?? ???? ???', r'(????|??|???)[,.]?\s*???'],
             'fr': [r'(ensuite|maintenant|puis)[,.]?\s*nous prenons (le|la|un|une)', r'(ensuite|maintenant|puis)[,.]?\s*prendre (le|la|un|une)',
                    r'(ensuite|maintenant|puis)[,.]?\s*saisir (le|la|un|une)'],
-            'de': [r'(nächste|jetzt|dann)[,.]?\s*nehmen wir (den|die|das|ein|eine)', r'(nächste|jetzt|dann)[,.]?\s*nehmen (den|die|das|ein|eine)'],
-            'sk': [r'(ďalej|ďalší|teraz|potom)[,.]?\s*vezmeme (si )?(ten|túto|toto)', r'(ďalej|ďalší|teraz|potom)[,.]?\s*vziať (ten|túto|toto)',
-                   r'(ďalej|ďalší|teraz|potom)[,.]?\s*zoberte (si )?(ten|túto|toto)'],
-            'ta': [r'(அடுத்து|இப்போது|பின்னர்)[,.]?\s*நாம் எடுக்க', r'(அடுத்து|இப்போது|பின்னர்)[,.]?\s*எடுக்கவும்'],
-            'te': [r'(తరువాత|ఇప్పుడు|అప్పుడు)[,.]?\s*మనం తీసుకుంటాము', r'(తరువాత|ఇప్పుడు|అప్పుడు)[,.]?\s*తీసుకోండి']
+            'de': [r'(nchste|jetzt|dann)[,.]?\s*nehmen wir (den|die|das|ein|eine)', r'(nchste|jetzt|dann)[,.]?\s*nehmen (den|die|das|ein|eine)'],
+            'sk': [r'(dalej|dal|teraz|potom)[,.]?\s*vezmeme (si )?(ten|tto|toto)', r'(dalej|dal|teraz|potom)[,.]?\s*vziat (ten|tto|toto)',
+                   r'(dalej|dal|teraz|potom)[,.]?\s*zoberte (si )?(ten|tto|toto)'],
+            'ta': [r'(???????|???????|???????)[,.]?\s*???? ??????', r'(???????|???????|???????)[,.]?\s*??????????'],
+            'te': [r'(??????|???????|???????)[,.]?\s*??? ???????????', r'(??????|???????|???????)[,.]?\s*?????????']
         }
 
         # Multilingual action verbs
@@ -226,64 +247,64 @@ class MultilingualStepDetector:
                 'clean': ['limpiar', 'lavar']
             },
             'hi': {
-                'install': ['इंस्टॉल', 'डालें', 'रखें', 'लगाएं'],
-                'adjust': ['समायोजित', 'सेट', 'व्यवस्थित'],
-                'secure': ['कसें', 'सुरक्षित', 'बंद'],
-                'verify': ['जांचें', 'सत्यापित', 'पुष्टि'],
-                'remove': ['हटाएं', 'निकालें'],
-                'apply': ['लगाएं', 'दबाएं'],
-                'prepare': ['लें', 'उठाएं'],
-                'clean': ['साफ', 'धोएं']
+                'install': ['???????', '?????', '????', '?????'],
+                'adjust': ['????????', '???', '?????????'],
+                'secure': ['????', '????????', '???'],
+                'verify': ['??????', '????????', '??????'],
+                'remove': ['?????', '???????'],
+                'apply': ['?????', '?????'],
+                'prepare': ['???', '?????'],
+                'clean': ['???', '????']
             },
             'fr': {
-                'install': ['installer', 'insérer', 'placer', 'positionner', 'monter'],
-                'adjust': ['ajuster', 'aligner', 'régler', 'arranger'],
+                'install': ['installer', 'insrer', 'placer', 'positionner', 'monter'],
+                'adjust': ['ajuster', 'aligner', 'rgler', 'arranger'],
                 'secure': ['serrer', 'fixer', 'attacher', 'fermer'],
-                'verify': ['vérifier', 'inspecter', 'contrôler', 'confirmer'],
-                'remove': ['retirer', 'enlever', 'extraire', 'déconnecter'],
-                'apply': ['appliquer', 'étaler', 'presser', 'pousser'],
+                'verify': ['vrifier', 'inspecter', 'contrler', 'confirmer'],
+                'remove': ['retirer', 'enlever', 'extraire', 'dconnecter'],
+                'apply': ['appliquer', 'taler', 'presser', 'pousser'],
                 'prepare': ['prendre', 'saisir', 'obtenir'],
                 'clean': ['nettoyer', 'laver']
             },
             'de': {
                 'install': ['installieren', 'einsetzen', 'platzieren', 'montieren'],
                 'adjust': ['anpassen', 'ausrichten', 'einstellen'],
-                'secure': ['festziehen', 'sichern', 'befestigen', 'schließen'],
-                'verify': ['überprüfen', 'prüfen', 'bestätigen', 'kontrollieren'],
+                'secure': ['festziehen', 'sichern', 'befestigen', 'schlieen'],
+                'verify': ['berprfen', 'prfen', 'besttigen', 'kontrollieren'],
                 'remove': ['entfernen', 'herausnehmen', 'trennen'],
-                'apply': ['auftragen', 'drücken', 'schieben'],
+                'apply': ['auftragen', 'drcken', 'schieben'],
                 'prepare': ['nehmen', 'greifen', 'holen'],
                 'clean': ['reinigen', 'waschen']
             },
             'sk': {
-                'install': ['nainštalovať', 'vložiť', 'umiestniť', 'namontovať', 'dať'],
-                'adjust': ['upraviť', 'zarovnať', 'nastaviť'],
-                'secure': ['utiahnuť', 'zabezpečiť', 'upevniť', 'zatvoriť', 'pripojiť'],
-                'verify': ['skontrolovať', 'overiť', 'potvrdiť', 'preskúmať'],
-                'remove': ['odstrániť', 'vybrať', 'vytiahnuť', 'odpojiť'],
-                'apply': ['aplikovať', 'naniesť', 'stlačiť', 'posunúť'],
-                'prepare': ['vziať', 'uchopiť', 'získať'],
-                'clean': ['vyčistiť', 'umyť']
+                'install': ['naintalovat', 'vloit', 'umiestnit', 'namontovat', 'dat'],
+                'adjust': ['upravit', 'zarovnat', 'nastavit'],
+                'secure': ['utiahnut', 'zabezpecit', 'upevnit', 'zatvorit', 'pripojit'],
+                'verify': ['skontrolovat', 'overit', 'potvrdit', 'preskmat'],
+                'remove': ['odstrnit', 'vybrat', 'vytiahnut', 'odpojit'],
+                'apply': ['aplikovat', 'naniest', 'stlacit', 'posunt'],
+                'prepare': ['vziat', 'uchopit', 'zskat'],
+                'clean': ['vycistit', 'umyt']
             },
             'ta': {
-                'install': ['நிறுவு', 'உள்ளிடு', 'வை', 'பொருத்து'],
-                'adjust': ['சரி செய்', 'சீரமை'],
-                'secure': ['இறுக்கு', 'பாதுகாப்பு', 'மூடு'],
-                'verify': ['சரிபார்', 'ஆய்வு', 'உறுதிப்படுத்து'],
-                'remove': ['அகற்று', 'வெளியே எடு'],
-                'apply': ['பயன்படுத்து', 'அழுத்து'],
-                'prepare': ['எடு', 'பிடி'],
-                'clean': ['சுத்தம்', 'கழுவு']
+                'install': ['??????', '???????', '??', '????????'],
+                'adjust': ['??? ????', '?????'],
+                'secure': ['???????', '??????????', '????'],
+                'verify': ['???????', '?????', '??????????????'],
+                'remove': ['??????', '?????? ???'],
+                'apply': ['???????????', '???????'],
+                'prepare': ['???', '????'],
+                'clean': ['???????', '?????']
             },
             'te': {
-                'install': ['ఇన్స్టాల్', 'చొప్పించు', 'ఉంచు'],
-                'adjust': ['సర్దుబాటు', 'సెట్'],
-                'secure': ['బిగించు', 'భద్రపరచు', 'మూసివేయి'],
-                'verify': ['తనిఖీ', 'నిర్ధారించు'],
-                'remove': ['తొలగించు', 'బయటకు తీయండి'],
-                'apply': ['వర్తించు', 'నొక్కండి'],
-                'prepare': ['తీసుకో', 'పట్టుకో'],
-                'clean': ['శుభ్రం', 'కడగండి']
+                'install': ['?????????', '?????????', '????'],
+                'adjust': ['?????????', '????'],
+                'secure': ['???????', '????????', '????????'],
+                'verify': ['?????', '???????????'],
+                'remove': ['????????', '????? ??????'],
+                'apply': ['????????', '????????'],
+                'prepare': ['??????', '???????'],
+                'clean': ['??????', '??????']
             }
         }
 
@@ -301,81 +322,81 @@ class MultilingualStepDetector:
                 'default': 'Ensures correct assembly process and component functionality'
             },
             'es': {
-                'install': 'Asegura la colocación correcta del componente e instalación segura',
-                'adjust': 'Asegura el ajuste y alineación adecuados para un ensamblaje óptimo',
-                'secure': 'Previene el aflojamiento durante la operación y asegura la estabilidad',
-                'verify': 'Asegura los estándares de calidad y previene defectos',
-                'remove': 'Prepara el área para el siguiente paso y previene contaminación',
-                'apply': 'Asegura la aplicación adecuada y fijación segura',
-                'prepare': 'Prepara el componente necesario para la instalación',
-                'clean': 'Mantiene la limpieza y previene contaminación',
+                'install': 'Asegura la colocacin correcta del componente e instalacin segura',
+                'adjust': 'Asegura el ajuste y alineacin adecuados para un ensamblaje ptimo',
+                'secure': 'Previene el aflojamiento durante la operacin y asegura la estabilidad',
+                'verify': 'Asegura los estndares de calidad y previene defectos',
+                'remove': 'Prepara el rea para el siguiente paso y previene contaminacin',
+                'apply': 'Asegura la aplicacin adecuada y fijacin segura',
+                'prepare': 'Prepara el componente necesario para la instalacin',
+                'clean': 'Mantiene la limpieza y previene contaminacin',
                 'default': 'Asegura el proceso de ensamblaje correcto'
             },
             'hi': {
-                'install': 'सही घटक स्थान और सुरक्षित स्थापना सुनिश्चित करता है',
-                'adjust': 'इष्टतम असेंबली के लिए उचित फिट और संरेखण सुनिश्चित करता है',
-                'secure': 'संचालन के दौरान ढीलेपन को रोकता है और स्थिरता सुनिश्चित करता है',
-                'verify': 'गुणवत्ता मानकों को सुनिश्चित करता है और दोषों को रोकता है',
-                'remove': 'अगले चरण के लिए क्षेत्र तैयार करता है',
-                'apply': 'उचित आवेदन और सुरक्षित संलग्नता सुनिश्चित करता है',
-                'prepare': 'स्थापना के लिए आवश्यक घटक तैयार करता है',
-                'clean': 'स्वच्छता बनाए रखता है और संदूषण रोकता है',
-                'default': 'सही असेंबली प्रक्रिया सुनिश्चित करता है'
+                'install': '??? ??? ????? ?? ???????? ??????? ????????? ???? ??',
+                'adjust': '?????? ??????? ?? ??? ???? ??? ?? ?????? ????????? ???? ??',
+                'secure': '?????? ?? ????? ?????? ?? ????? ?? ?? ??????? ????????? ???? ??',
+                'verify': '???????? ?????? ?? ????????? ???? ?? ?? ????? ?? ????? ??',
+                'remove': '???? ??? ?? ??? ??????? ????? ???? ??',
+                'apply': '???? ????? ?? ???????? ???????? ????????? ???? ??',
+                'prepare': '??????? ?? ??? ?????? ??? ????? ???? ??',
+                'clean': '???????? ???? ???? ?? ?? ?????? ????? ??',
+                'default': '??? ??????? ????????? ????????? ???? ??'
             },
             'fr': {
-                'install': 'Assure le placement correct du composant et une installation sécurisée',
-                'adjust': 'Assure un ajustement et un alignement appropriés',
-                'secure': 'Empêche le desserrage pendant l\'opération',
-                'verify': 'Assure les normes de qualité et prévient les défauts',
-                'remove': 'Prépare la zone pour l\'étape suivante',
-                'apply': 'Assure une application correcte et une fixation sécurisée',
-                'prepare': 'Prépare le composant nécessaire pour l\'installation',
-                'clean': 'Maintient la propreté et prévient la contamination',
+                'install': 'Assure le placement correct du composant et une installation scurise',
+                'adjust': 'Assure un ajustement et un alignement appropris',
+                'secure': 'Empche le desserrage pendant l\'opration',
+                'verify': 'Assure les normes de qualit et prvient les dfauts',
+                'remove': 'Prpare la zone pour l\'tape suivante',
+                'apply': 'Assure une application correcte et une fixation scurise',
+                'prepare': 'Prpare le composant ncessaire pour l\'installation',
+                'clean': 'Maintient la propret et prvient la contamination',
                 'default': 'Assure le processus d\'assemblage correct'
             },
             'de': {
                 'install': 'Stellt korrekte Komponentenplatzierung und sichere Installation sicher',
                 'adjust': 'Stellt richtige Passform und Ausrichtung sicher',
-                'secure': 'Verhindert Lockerung während des Betriebs',
-                'verify': 'Stellt Qualitätsstandards sicher und verhindert Mängel',
-                'remove': 'Bereitet Bereich für nächsten Schritt vor',
+                'secure': 'Verhindert Lockerung whrend des Betriebs',
+                'verify': 'Stellt Qualittsstandards sicher und verhindert Mngel',
+                'remove': 'Bereitet Bereich fr nchsten Schritt vor',
                 'apply': 'Stellt richtige Anwendung und sichere Befestigung sicher',
-                'prepare': 'Bereitet notwendige Komponente für Installation vor',
-                'clean': 'Erhält Sauberkeit und verhindert Kontamination',
+                'prepare': 'Bereitet notwendige Komponente fr Installation vor',
+                'clean': 'Erhlt Sauberkeit und verhindert Kontamination',
                 'default': 'Stellt korrekten Montageprozess sicher'
             },
             'sk': {
-                'install': 'Zabezpečuje správne umiestnenie komponentu a bezpečnú inštaláciu',
-                'adjust': 'Zabezpečuje správne prispôsobenie a zarovnanie',
-                'secure': 'Zabráni uvoľneniu počas prevádzky a zabezpečí stabilitu',
-                'verify': 'Zabezpečuje štandardy kvality a predchádza defektom',
-                'remove': 'Pripraví oblasť na ďalší krok montáže',
-                'apply': 'Zabezpečuje správnu aplikáciu a bezpečné pripevnenie',
-                'prepare': 'Pripraví potrebný komponent na inštaláciu',
-                'clean': 'Udržuje čistotu a predchádza kontaminácii',
-                'default': 'Zabezpečuje správny proces montáže'
+                'install': 'Zabezpecuje sprvne umiestnenie komponentu a bezpecn intalciu',
+                'adjust': 'Zabezpecuje sprvne prispsobenie a zarovnanie',
+                'secure': 'Zabrni uvolneniu pocas prevdzky a zabezpec stabilitu',
+                'verify': 'Zabezpecuje tandardy kvality a predchdza defektom',
+                'remove': 'Priprav oblast na dal krok monte',
+                'apply': 'Zabezpecuje sprvnu aplikciu a bezpecn pripevnenie',
+                'prepare': 'Priprav potrebn komponent na intalciu',
+                'clean': 'Udruje cistotu a predchdza kontamincii',
+                'default': 'Zabezpecuje sprvny proces monte'
             },
             'ta': {
-                'install': 'சரியான கூறு வைப்பு மற்றும் பாதுகாப்பான நிறுவலை உறுதி செய்கிறது',
-                'adjust': 'சரியான பொருத்தம் மற்றும் சீரமைப்பை உறுதி செய்கிறது',
-                'secure': 'செயல்பாட்டின் போது தளர்வதைத் தடுக்கிறது',
-                'verify': 'தர தரத்தை உறுதி செய்து குறைபாடுகளைத் தடுக்கிறது',
-                'remove': 'அடுத்த படிக்கு பகுதியைத் தயார் செய்கிறது',
-                'apply': 'சரியான பயன்பாடு மற்றும் பாதுகாப்பான இணைப்பை உறுதி செய்கிறது',
-                'prepare': 'நிறுவலுக்கு தேவையான கூறுகளை தயார் செய்கிறது',
-                'clean': 'சுத்தத்தை பராமரிக்கிறது மற்றும் மாசுபடுவதைத் தடுக்கிறது',
-                'default': 'சரியான அசெம்பிளி செயல்முறையை உறுதி செய்கிறது'
+                'install': '?????? ???? ?????? ??????? ??????????? ??????? ????? ?????????',
+                'adjust': '?????? ????????? ??????? ????????? ????? ?????????',
+                'secure': '????????????? ???? ????????? ??????????',
+                'verify': '?? ?????? ????? ?????? ????????????? ??????????',
+                'remove': '?????? ??????? ????????? ????? ?????????',
+                'apply': '?????? ???????? ??????? ??????????? ??????? ????? ?????????',
+                'prepare': '??????????? ??????? ??????? ????? ?????????',
+                'clean': '????????? ????????????? ??????? ???????????? ??????????',
+                'default': '?????? ????????? ??????????? ????? ?????????'
             },
             'te': {
-                'install': 'సరైన భాగం స్థానం మరియు సురక్షిత సంస్థాపనను నిర్ధారిస్తుంది',
-                'adjust': 'సరైన సరిపోయేలా మరియు అమరికను నిర్ధారిస్తుంది',
-                'secure': 'ఆపరేషన్ సమయంలో వదులుకోకుండా నిరోధిస్తుంది',
-                'verify': 'నాణ్యత ప్రమాణాలను నిర్ధారిస్తుంది మరియు లోపాలను నిరోధిస్తుంది',
-                'remove': 'తదుపరి దశ కోసం ప్రాంతాన్ని సిద్ధం చేస్తుంది',
-                'apply': 'సరైన అప్లికేషన్ మరియు సురక్షిత అటాచ్మెంట్ను నిర్ధారిస్తుంది',
-                'prepare': 'సంస్థాపన కోసం అవసరమైన భాగాన్ని సిద్ధం చేస్తుంది',
-                'clean': 'పరిశుభ్రతను నిర్వహిస్తుంది మరియు కలుషితాన్ని నిరోధిస్తుంది',
-                'default': 'సరైన అసెంబ్లీ ప్రక్రియను నిర్ధారిస్తుంది'
+                'install': '???? ???? ?????? ????? ???????? ?????????? ???????????????',
+                'adjust': '???? ????????? ????? ??????? ???????????????',
+                'secure': '??????? ?????? ???????????? ?????????????',
+                'verify': '?????? ?????????? ??????????????? ????? ??????? ?????????????',
+                'remove': '?????? ?? ???? ??????????? ?????? ?????????',
+                'apply': '???? ?????????? ????? ???????? ???????????? ???????????????',
+                'prepare': '???????? ???? ??????? ???????? ?????? ?????????',
+                'clean': '??????????? ?????????????? ????? ??????????? ?????????????',
+                'default': '???? ???????? ?????????? ???????????????'
             }
         }
 
@@ -485,8 +506,8 @@ class MultilingualStepDetector:
         fillers = {
             'en': [' um ', ' uh ', ' like ', ' you know ', ' basically ', ' actually '],
             'es': [' eh ', ' este ', ' pues '],
-            'sk': [' ehm ', ' teda ', ' takže '],
-            'de': [' ähm ', ' also ', ' halt '],
+            'sk': [' ehm ', ' teda ', ' take '],
+            'de': [' hm ', ' also ', ' halt '],
             'fr': [' euh ', ' ben ', ' alors ']
         }
         
@@ -506,7 +527,7 @@ class MultilingualStepDetector:
         
         for category, verbs in action_verbs.items():
             for verb in verbs:
-                pattern = rf'\b{re.escape(verb)}\b\s+(?:the\s+|this\s+|a\s+|si\s+|ten\s+|túto\s+|toto\s+)?([\w\s]+?)(?:\.|,|\s+and\s+|\s+in\s+|\s+to\s+|\s+into\s+|\s+a\s+)'
+                pattern = rf'\b{re.escape(verb)}\b\s+(?:the\s+|this\s+|a\s+|si\s+|ten\s+|tto\s+|toto\s+)?([\w\s]+?)(?:\.|,|\s+and\s+|\s+in\s+|\s+to\s+|\s+into\s+|\s+a\s+)'
                 match = re.search(pattern, text_lower)
                 if match:
                     obj = match.group(1).strip()
@@ -652,7 +673,7 @@ def generate_wes_number():
 @app.on_event("startup")
 async def startup_event():
     await init_db()
-    logger.info("🚀 Application started successfully")
+    logger.info("?? Application started successfully")
 
 # ==================== AUTH ENDPOINTS ====================
 @app.post("/register", response_model=UserResponse)
@@ -755,7 +776,7 @@ async def process_video(
             "qps_id": qps_id,
             "station_id": station_id,
             "station_number": station.get("station_number", ""),
-            "name": f"Operator {qps_id}",
+            "name": qps_id if qps_id.startswith("Operator") else f"Operator {qps_id}",
             "status": "Active",
             "created_at": datetime.utcnow()
         }
@@ -778,7 +799,7 @@ async def process_video(
             transcript = result["text"]
             detected_language = result.get("language", "en")
             
-            logger.info(f"🌍 Detected language: {detected_language}")
+            logger.info(f"?? Detected language: {detected_language}")
             
             # Use multilingual step detection
             steps = detect_steps(segments, detected_language)
@@ -794,16 +815,16 @@ async def process_video(
             shutil.copy(vtt_path, perm_vtt_path)
             
             # ==================== PHASE 1: PRE-TRANSLATE TRANSCRIPT ====================
-            logger.info("🔄 Starting batch translation of full transcript...")
+            logger.info("?? Starting batch translation of full transcript...")
             transcript_translations = await batch_translate_transcript(transcript, detected_language)
-            logger.info(f"✅ Transcript translated to {len(transcript_translations)} languages")
+            logger.info(f"? Transcript translated to {len(transcript_translations)} languages")
             
             # Use provided WES number or generate one
             if not wes_number:
                 wes_number = generate_wes_number()
-            logger.info(f"🔢 WES number: {wes_number}")
+            logger.info(f"?? WES number: {wes_number}")
 
-            # ── Upsert Element record (avoids duplicate-key on re-upload) ──
+            # -- Upsert Element record (avoids duplicate-key on re-upload) --
             elements_col = get_elements_collection()
             element_doc_fields = {
                 "wes_number":    wes_number,
@@ -834,7 +855,7 @@ async def process_video(
                 })
 
 
-            # ── Upsert Video record ──
+            # -- Upsert Video record --
             videos = get_videos_collection()
             video_doc = {
                 "filename":               file.filename,
@@ -860,18 +881,18 @@ async def process_video(
                 # Clear old steps so they're replaced cleanly
                 video_steps_col_ref = get_video_steps_collection()
                 await video_steps_col_ref.delete_many({"video_id": existing_video["_id"]})
-                logger.info(f"🔄 Updating existing video record for WES {wes_number}")
+                logger.info(f"?? Updating existing video record for WES {wes_number}")
             else:
                 video_result = await videos.insert_one(video_doc)
                 video_id = str(video_result.inserted_id)
-                logger.info(f"➕ Created new video record for WES {wes_number}")
+                logger.info(f"? Created new video record for WES {wes_number}")
 
             
             video_steps = get_video_steps_collection()
             step_responses = []
             
             # ==================== PHASE 1: PRE-TRANSLATE EACH STEP ====================
-            logger.info(f"🔄 Starting batch translation of {len(steps)} steps...")
+            logger.info(f"?? Starting batch translation of {len(steps)} steps...")
             
             for idx, step in enumerate(steps):
                 logger.info(f"Translating step {idx + 1}/{len(steps)}...")
@@ -936,9 +957,9 @@ async def process_video(
                     thumbnail_path=f"/uploads/{thumbnail_filename}"
                 ))
                 
-                logger.info(f"✅ Step {idx + 1} translated and saved")
+                logger.info(f"? Step {idx + 1} translated and saved")
             
-            logger.info(f"✅ Video processed with WES number {wes_number}: {file.filename} ({len(steps)} steps in {detected_language})")
+            logger.info(f"? Video processed with WES number {wes_number}: {file.filename} ({len(steps)} steps in {detected_language})")
             
             return ProcessingResult(
                 video_path=f"/uploads/{file.filename}",
@@ -1127,7 +1148,7 @@ async def edit_step(step_id: str, edit_data: StepEdit, current_user: dict = Depe
         }}
     )
 
-    # 🚩 SOFT-CLEAR FEEDBACK LOOP: 
+    # ?? SOFT-CLEAR FEEDBACK LOOP: 
     # Mark comments as addressed instead of deleting them to preserve history
     comments_col = get_comments_collection()
     await comments_col.update_many(
@@ -1616,20 +1637,20 @@ async def get_video_full(video_id: str, current_user: dict = Depends(get_current
     stations_col = get_stations_collection()
 
     video = None
-    # ── Try 1: lookup by video _id ──
+    # -- Try 1: lookup by video _id --
     try:
         video = await videos_col.find_one({"_id": ObjectId(video_id)})
     except Exception:
         pass
 
-    # ── Try 2: the id might actually be an element_id (seeded SEM chain data) ──
+    # -- Try 2: the id might actually be an element_id (seeded SEM chain data) --
     if not video:
         try:
             video = await videos_col.find_one({"element_id": video_id})
         except Exception:
             pass
 
-    # ── Try 3: id could be a wes_number string ──
+    # -- Try 3: id could be a wes_number string --
     if not video:
         video = await videos_col.find_one({"wes_number": video_id})
 
@@ -1857,9 +1878,172 @@ async def export_video_data(video_id: str, current_user: dict = Depends(get_curr
     return export_data
 
 
-# ═══════════════════════════════════════════════════════════
+# -----------------------------------------------------------
 #  ERP ROUTES
-# ═══════════════════════════════════════════════════════════
+# -----------------------------------------------------------
+
+
+# -- GSPAS List & Delete (Migrated from gemini.py) --------------------------------
+@app.get("/erp/gspas")
+async def erp_list_gspas(status: Optional[str] = None, model_code: Optional[str] = None,
+                          is_local: Optional[bool] = None,
+                          current_user: dict = Depends(get_current_user)):
+    from database import get_database
+    db = get_database()
+    status_norm = (status or "").strip().lower() if status else None
+    model_norm = (model_code or "").strip()
+
+    async def _load_collection(col_name: str):
+        try:
+            col = getattr(db, col_name)
+            docs = await col.find({}).sort("created_at", -1).to_list(1000)
+            for d in docs:
+                d["_src"] = col_name
+            return docs
+        except Exception:
+            return []
+
+    raw_records = []
+    raw_records.extend(await _load_collection("gspas"))
+    raw_records.extend(await _load_collection("process_sheets"))
+    raw_records.extend(await _load_collection("process_sheet"))
+
+    normalized_records = []
+    for r in raw_records:
+        rec = dict(r)
+        rec["gspas_number"] = (
+            r.get("gspas_number")
+            or r.get("process_sheet_number")
+            or r.get("process_no")
+            or ""
+        )
+        rec["process_title"] = r.get("process_title") or r.get("title") or "Untitled"
+        st = r.get("status")
+        rec["status"] = st.lower() if isinstance(st, str) else "draft"
+
+        if "is_local" not in rec:
+            gno = str(rec.get("gspas_number", ""))
+            rec["is_local"] = gno.startswith("LWES") or gno.startswith("LWES_")
+
+        gno = str(rec.get("gspas_number", ""))
+        if rec["status"] == "archived": continue
+        if "_archived_" in gno: continue
+        if not gno: continue
+
+        if status_norm and rec["status"] != status_norm: continue
+        if model_norm and str(rec.get("model_code") or rec.get("model") or "") != model_norm: continue
+        if is_local is not None and bool(rec.get("is_local")) != bool(is_local): continue
+
+        if not rec.get("updated_at"):
+            rec["updated_at"] = rec.get("created_at")
+        normalized_records.append(rec)
+
+    def _priority(x):
+        src_rank = 0 if x.get("_src") == "gspas" else 1
+        ver = int(x.get("version") or 1)
+        ts = str(x.get("updated_at") or x.get("created_at") or "")
+        return (src_rank, -ver, ts)
+
+    dedup = {}
+    for r in normalized_records:
+        key = str(r.get("gspas_number"))
+        if key not in dedup: dedup[key] = r
+        else:
+            if _priority(r) < _priority(dedup[key]):
+                dedup[key] = r
+
+    records = list(dedup.values())
+    id_to_num = {}
+    for r in records:
+        rid = str(r.get("_id", ""))
+        if rid: id_to_num[rid] = r.get("gspas_number", "")
+
+    result = []
+    for r in records:
+        rd = serialize_doc(r)
+        rd["gspas_number"] = r.get("gspas_number", "")
+        rd["process_title"] = r.get("process_title", "Untitled")
+        rd["status"] = r.get("status", "draft")
+        rd["is_local"] = bool(r.get("is_local"))
+
+        deps = r.get("dependencies", [])
+        resolved_nums = []
+        for did in deps:
+            did_str = str(did)
+            if did_str in id_to_num and id_to_num[did_str]:
+                resolved_nums.append(id_to_num[did_str])
+            else:
+                try:
+                    key = {"_id": ObjectId(did_str) if ObjectId.is_valid(did_str) else did}
+                    m = await db.gspas.find_one(key) or await db.process_sheets.find_one(key) or await db.process_sheet.find_one(key)
+                    if m:
+                        num = m.get("gspas_number") or m.get("process_sheet_number") or ""
+                        if num: resolved_nums.append(num)
+                except Exception: pass
+        rd["dependency_numbers"] = resolved_nums
+        result.append(rd)
+
+    result.sort(key=lambda x: str(x.get("updated_at") or x.get("created_at") or ""), reverse=True)
+    return result
+
+@app.post("/erp/gspas/manual")
+async def erp_manual_create_gspas(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    new_no = f"LWES-{int(time.time()) % 100000:05d}"
+    new_doc = {
+        "gspas_number": new_no,
+        "process_title": "Untitled Local Process",
+        "family": "Manual",
+        "status": "draft",
+        "version": 1,
+        "is_local": True,
+        "created_at": datetime.utcnow(),
+        "created_by": current_user.get("username"),
+        "dependencies": []
+    }
+    res = await db.gspas.insert_one(new_doc)
+    await db.gspas_elements_v2.insert_one({
+       "gspas_id": str(res.inserted_id),
+       "elem_no": "0010",
+       "elem_text": "",
+       "sort_no": 1,
+       "eff_status": "green"
+    })
+    return {"gspas_id": str(res.inserted_id), "gspas_number": new_no}
+
+@app.delete("/erp/gspas/{gspas_id}")
+async def erp_delete_gspas(gspas_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    from database import get_database
+    db = get_database()
+    
+    # Try multiple collections to find the record
+    found_doc = None
+    applied_col = None
+    for col_name in ["gspas", "process_sheets", "process_sheet"]:
+        col = getattr(db, col_name)
+        try:
+            found_doc = await col.find_one({"_id": ObjectId(gspas_id)})
+            if found_doc:
+                applied_col = col
+                break
+        except:
+            continue
+            
+    if not found_doc:
+        raise HTTPException(status_code=404, detail="GSPAS record not found in any collection")
+    
+    v = found_doc.get("version", 1)
+    gno = found_doc.get("gspas_number") or found_doc.get("process_no") or found_doc.get("process_sheet_number") or "UNKNOWN"
+    archived_name = f"{gno}_v{v}_archived_{int(time.time())}"
+    
+    await applied_col.update_one(
+        {"_id": ObjectId(gspas_id)},
+        {"$set": {"status": "archived", "gspas_number": archived_name, "archived_at": datetime.utcnow()}}
+    )
+    return {"status": "success", "message": f"Record {gno} archived successfully"}
 
 @app.get("/erp/stations")
 async def get_stations(current_user: dict = Depends(get_current_user)):
@@ -1917,7 +2101,7 @@ async def get_operator_wes(operator_id: str, current_user: dict = Depends(get_cu
     result = []
     seen_video_ids = set()
 
-    # ── Approach 1: SEM → element → video (for seeded/structured data) ──
+    # -- Approach 1: SEM ? element ? video (for seeded/structured data) --
     for elem_id in element_ids:
         video = await videos_col.find_one({"element_id": elem_id})
         if not video:
@@ -1945,7 +2129,7 @@ async def get_operator_wes(operator_id: str, current_user: dict = Depends(get_cu
             "station_number": op.get("station_number", ""),
         })
 
-    # ── Approach 2: direct station_id lookup on videos (catches creator uploads) ──
+    # -- Approach 2: direct station_id lookup on videos (catches creator uploads) --
     direct_videos = await videos_col.find({"station_id": station_id}).to_list(None)
     for video in direct_videos:
         vid_id = str(video["_id"])
@@ -2193,6 +2377,419 @@ async def auditor_page():
 async def user_page():
     return FileResponse(os.path.join(static_dir, "user.html"))
 
+
+
+# -----------------------------------------------------------
+#  PROCESS TREE & ROUTING
+# -----------------------------------------------------------
+
+@app.get("/erp/lines")
+async def erp_get_lines(current_user: dict = Depends(get_current_user)):
+    col = get_lines_collection()
+    res = await col.find({"status": "active"}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/erp/tree")
+async def erp_get_assigned_gspas(current_user: dict = Depends(get_current_user)):
+    col = get_gspas_station_map_collection()
+    res = await col.find().to_list(1000)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/erp/station-hierarchy")
+async def erp_full_tree(current_user: dict = Depends(get_current_user)):
+    col_l = get_lines_collection()
+    col_s = get_stations_collection()
+    col_m = get_gspas_station_map_collection()
+    col_g = get_gspas_collection()
+    
+    lines = await col_l.find({"status": "active"}).to_list(100)
+    stations = await col_s.find({"status": "active"}).sort("station_number", 1).to_list(1000)
+    mappings = await col_m.find().to_list(5000)
+    gspas = await col_g.find().to_list(5000)
+    
+    g_map = {str(x["_id"]): x for x in gspas}
+    
+    res = []
+    for l in lines:
+        l_id = str(l["_id"])
+        l_stations = [s for s in stations if s.get("line_id") == l_id or s.get("line_code") == l.get("line_code")]
+        
+        s_list = []
+        for s in l_stations:
+            sid = str(s["_id"])
+            s_maps = [m for m in mappings if m.get("station_id") == sid]
+            s_gspas = []
+            for m in sorted(s_maps, key=lambda x: x.get("sequence", 1)):
+                gid = m.get("gspas_id")
+                g = g_map.get(gid)
+                if g:
+                    s_gspas.append({
+                        "map_id": str(m["_id"]),
+                        "gspas_id": gid,
+                        "gspas_number": g.get("gspas_number"),
+                        "description": g.get("description"),
+                        "sequence": m.get("sequence", 1),
+                        "status": m.get("status", "active")
+                    })
+            
+            s_list.append({
+                "id": sid,
+                "station_code": s.get("station_code"),
+                "name": s.get("name"),
+                "gspas": s_gspas
+            })
+        
+        res.append({
+            "id": l_id,
+            "line_code": l.get("line_code"),
+            "name": l.get("name"),
+            "stations": s_list
+        })
+    return res
+
+@app.put("/erp/tree/assign-gspas")
+async def erp_assign_gspas(body: AssignGspasBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_station_map_collection()
+    
+    existing = await col.find_one({"gspas_id": body.gspas_id, "station_id": body.station_id})
+    if existing:
+        await col.update_one({"_id": existing["_id"]}, {"$set": {"sequence": body.sequence, "operator_id": body.operator_id}})
+        return {"status": "updated", "id": str(existing["_id"])}
+    
+    new_map = {
+        "gspas_id": body.gspas_id,
+        "station_id": body.station_id,
+        "sequence": body.sequence,
+        "operator_id": body.operator_id,
+        "status": "active",
+        "created_at": datetime.utcnow()
+    }
+    res = await col.insert_one(new_map)
+    return {"status": "created", "id": str(res.inserted_id)}
+
+@app.delete("/erp/tree/unassign-gspas")
+async def erp_unassign_gspas(gspas_id: str, station_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_station_map_collection()
+    await col.delete_many({"gspas_id": gspas_id, "station_id": station_id})
+    return {"status": "ok"}
+
+@app.delete("/erp/tree/assign-gspas/{map_id}")
+async def delete_gspas_assignment(map_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_station_map_collection()
+    try:
+        await col.delete_one({"_id": ObjectId(map_id)})
+    except:
+        raise HTTPException(400, "Invalid Map ID")
+    return {"status": "ok"}
+
+@app.get("/erp/gspas/{gid}/structure")
+async def get_gspas_structure(gid: str, current_user: dict = Depends(get_current_user)):
+    col_g = get_gspas_collection()
+    col_e = get_gspas_elements_v2_collection()
+    col_f = get_gspas_fmea_collection()
+    col_c = get_gspas_cp_collection()
+    
+    g = await col_g.find_one({"_id": ObjectId(gid)})
+    if not g: raise HTTPException(404, "GSPAS not found")
+    
+    elems = await col_e.find({"gspas_id": gid}).sort("sort_no", 1).to_list(500)
+    fmea = await col_f.find({"gspas_id": gid}).to_list(1000)
+    cp = await col_c.find({"gspas_id": gid}).to_list(1000)
+    
+    return {
+        "gspas": serialize_doc(g),
+        "elements": [serialize_doc(x) for x in elems],
+        "fmea": [serialize_doc(x) for x in fmea],
+        "control_plan": [serialize_doc(x) for x in cp]
+    }
+
+@app.get("/erp/gspas/{gid}/elements")
+async def get_gspas_elements(gid: str, current_user: dict = Depends(get_current_user)):
+    col = get_gspas_elements_v2_collection()
+    res = await col.find({"gspas_id": gid}).sort("sort_no", 1).to_list(500)
+    return [serialize_doc(x) for x in res]
+
+@app.post("/erp/gspas-doc/{collection}")
+async def create_gspas_doc(collection: str, body: dict, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    db = get_database()
+    col = db[collection]
+    body["created_at"] = datetime.utcnow()
+    res = await col.insert_one(body)
+    return {"id": str(res.inserted_id)}
+
+@app.put("/erp/gspas-doc/{collection}/{doc_id}")
+async def update_gspas_doc(collection: str, doc_id: str, body: dict, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    db = get_database()
+    col = db[collection]
+    await col.update_one({"_id": ObjectId(doc_id)}, {"$set": body})
+    return {"status": "ok"}
+
+@app.delete("/erp/gspas-doc/{collection}/{doc_id}")
+async def delete_gspas_doc(collection: str, doc_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    db = get_database()
+    col = db[collection]
+    await col.delete_one({"_id": ObjectId(doc_id)})
+    return {"status": "ok"}
+
+
+# -----------------------------------------------------------
+#  APQP & PFMEA BUILDER
+# -----------------------------------------------------------
+
+@app.get("/apqp/stations")
+async def apqp_get_stations(current_user: dict = Depends(get_current_user)):
+    col = get_stations_collection()
+    res = await col.find({"status": "active"}).sort("station_number", 1).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/apqp/wes/{station}")
+async def apqp_get_wes(station: str, current_user: dict = Depends(get_current_user)):
+    col = get_elements_collection()
+    res = await col.find({"station_id": station}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/apqp/failure-modes-by-step")
+async def apqp_get_fms_by_step(step_id: str, current_user: dict = Depends(get_current_user)):
+    col = get_gspas_fmea_collection()
+    res = await col.find({"step_id": step_id}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+@app.post("/apqp/builder/suggest-failure-modes")
+async def suggest_failure_modes(req: FailureModeSuggestionRequest):
+    col = get_ai_suggestions_collection()
+    context_key = req.element_text.strip().lower()
+    history = await col.find({"context_key": context_key, "type": "failure_modes"}).to_list(100)
+    existing_fms = []
+    for h in history:
+        for s in h.get("suggestions", []):
+            existing_fms.append(s.get("failure_mode"))
+
+    if not req.refresh and history:
+        merged = []
+        seen = set()
+        for h in history:
+            for s in h.get("suggestions", []):
+                if s["failure_mode"] not in seen:
+                    merged.append(s)
+                    seen.add(s["failure_mode"])
+        return {"suggestions": merged}
+
+    avoid_clause = f"\nDO NOT repeat any of these: {', '.join(existing_fms)}" if existing_fms else ""
+    prompt = f"Suggest FAILURE MODES and EFFECTS for: {req.element_text}. Station: {req.station_name}. {avoid_clause}. Return JSON with 'suggestions' list of object with 'failure_mode', 'effect'."
+    
+    try:
+        model = genai.GenerativeModel('gemini-1.5-flash') # Using stable model name
+        response = await model.generate_content_async(prompt, generation_config=genai.GenerationConfig(response_mime_type="application/json"))
+        data = json.loads(response.text)
+        await col.insert_one({"context_key": context_key, "type": "failure_modes", "suggestions": data.get("suggestions", []), "created_at": datetime.utcnow()})
+        return data
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@app.post("/apqp/builder/save")
+async def apqp_save_pfmea(body: PFMEABuilderSaveRequest, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_fmea_collection()
+    # Batch save or single save depending on implementation
+    # For now, let's assume we save rows associated with an element_id
+    for row in body.rows:
+        doc = row.dict()
+        doc["element_id"] = body.element_id
+        doc["wes_number"] = body.wes_number
+        doc["updated_at"] = datetime.utcnow()
+        await col.update_one({"element_id": body.element_id, "failure_mode": row.failure_mode}, {"$set": doc}, upsert=True)
+    return {"status": "ok"}
+
+# -----------------------------------------------------------
+#  REORDER & ADDITIONAL TREE
+# -----------------------------------------------------------
+
+@app.post("/erp/stations/{station_id}/reorder-gspas")
+async def erp_reorder_gspas(station_id: str, body: ReorderBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_station_map_collection()
+    for i, mid in enumerate(body.map_ids):
+        await col.update_one({"_id": ObjectId(mid)}, {"$set": {"sequence": i + 1}})
+    return {"status": "ok"}
+
+@app.put("/erp/tree/assign-elements")
+async def erp_assign_elements(body: AssignElementsBody, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_gspas_station_map_collection()
+    for i, elem_id in enumerate(body.element_ids):
+        seq = body.sequences[i] if body.sequences and i < len(body.sequences) else i + 1
+        await col.update_one(
+            {"gspas_id": body.gspas_id, "station_id": body.station_id},
+            {"$set": {f"element_order.{elem_id}": seq, "updated_at": datetime.utcnow()}}
+        )
+    return {"status": "ok"}
+
+@app.get("/erp/gspas/{gid}/tree")
+async def get_gspas_assignments(gid: str, current_user: dict = Depends(get_current_user)):
+    col = get_gspas_station_map_collection()
+    res = await col.find({"gspas_id": gid}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+
+# -----------------------------------------------------------
+#  ADMIN DASHBOARD EXTENSIONS
+# -----------------------------------------------------------
+
+@app.get("/admin/video-detail/{video_id}")
+async def admin_video_detail(video_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    colv = get_videos_collection()
+    cols = get_video_steps_collection()
+    v = await colv.find_one({"_id": ObjectId(video_id)})
+    if not v: raise HTTPException(404, "Video not found")
+    steps = await cols.find({"video_id": video_id}).sort("step_number", 1).to_list(200)
+    return { "video": serialize_doc(v), "steps": [serialize_doc(s) for s in steps] }
+
+@app.get("/admin/stations-grid")
+async def admin_stations_grid(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    cols = get_stations_collection()
+    colm = get_gspas_station_map_collection()
+    colg = get_gspas_collection()
+    
+    stations = await cols.find({"status": "active"}).to_list(1000)
+    maps = await colm.find().to_list(5000)
+    gspas = await colg.find().to_list(5000)
+    g_map = {str(g["_id"]): g for g in gspas}
+    
+    res = []
+    for s in stations:
+        sid = str(s["_id"])
+        s_maps = [m for m in maps if m.get("station_id") == sid]
+        res.append({
+            "id": sid,
+            "station_code": s.get("station_code"),
+            "name": s.get("name"),
+            "line_code": s.get("line_code"),
+            "gspas_count": len(s_maps),
+            "gspas_list": [g_map[m["gspas_id"]].get("gspas_number") for m in s_maps if m["gspas_id"] in g_map]
+        })
+    return res
+
+@app.get("/admin/station-intelligence/{station_id}")
+async def admin_station_intel(station_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    cols = get_stations_collection()
+    colm = get_gspas_station_map_collection()
+    colg = get_gspas_collection()
+    cole = get_gspas_elements_v2_collection()
+    
+    s = await cols.find_one({"_id": ObjectId(station_id)})
+    if not s: raise HTTPException(404, "Station not found")
+    
+    maps = await colm.find({"station_id": station_id}).to_list(100)
+    g_ids = [m["gspas_id"] for m in maps]
+    gspas = await colg.find({"_id": {"$in": [ObjectId(gid) for gid in g_ids]}}).to_list(100)
+    g_map = {str(g["_id"]): g for g in gspas}
+    
+    res_g = []
+    total_elements = 0
+    for m in sorted(maps, key=lambda x: x.get("sequence", 1)):
+        g = g_map.get(m["gspas_id"])
+        if g:
+            elems = await cole.find({"gspas_id": str(g["_id"])}).to_list(500)
+            total_elements += len(elems)
+            res_g.append({
+                "map_id": str(m["_id"]),
+                "gspas_number": g.get("gspas_number"),
+                "description": g.get("description"),
+                "elements_count": len(elems)
+            })
+            
+    return {
+        "station": serialize_doc(s),
+        "gspas": res_g,
+        "metrics": { "total_gspas": len(res_g), "total_elements": total_elements }
+    }
+
+@app.get("/admin/operators-list")
+async def admin_operators_list(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_operators_collection()
+    res = await col.find().to_list(500)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/admin/workers-list")
+async def admin_workers_list(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_users_collection()
+    res = await col.find({"role": "user"}).to_list(1000)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/admin/operator-assignments/{user_id}")
+async def admin_op_assignments(user_id: str, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_operators_collection()
+    res = await col.find({"user_id": user_id}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+@app.post("/admin/assign-operator")
+async def admin_assign_operator(body: dict, current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_operators_collection()
+    body["created_at"] = datetime.utcnow()
+    res = await col.insert_one(body)
+    return {"id": str(res.inserted_id)}
+
+@app.get("/admin/stations-for-assign")
+async def admin_stations_for_assign(current_user: dict = Depends(get_current_user)):
+    require_admin_or_creator(current_user)
+    col = get_stations_collection()
+    res = await col.find({"status": "active"}).to_list(1000)
+    return [serialize_doc(x) for x in res]
+
+@app.get("/erp/gspas/{gid}/element-assignments")
+async def get_elem_assignments(gid: str, current_user: dict = Depends(get_current_user)):
+    col = get_gspas_station_map_collection()
+    res = await col.find({"gspas_id": gid}).to_list(100)
+    return [serialize_doc(x) for x in res]
+
+
+# -----------------------------------------------------------
+#  VERSIONING & DIFFING
+# -----------------------------------------------------------
+
+@app.get("/erp/gspas/{gid}/versions")
+async def get_gspas_versions(gid: str, current_user: dict = Depends(get_current_user)):
+    col_g = get_gspas_collection()
+    curr = await col_g.find_one({"_id": ObjectId(gid)})
+    if not curr: raise HTTPException(404)
+    gn = curr.get("gspas_number")
+    vers = await col_g.find({"gspas_number": gn}).sort("version", -1).to_list(100)
+    return [serialize_doc(v) for v in vers]
+
+@app.get("/erp/gspas/{gid}/versions/{version}/diff")
+async def get_gspas_diff(gid: str, version: int, current_user: dict = Depends(get_current_user)):
+    col_g = get_gspas_collection()
+    col_e = get_gspas_elements_v2_collection()
+    
+    v_new = await col_g.find_one({"_id": ObjectId(gid)})
+    if not v_new: raise HTTPException(404)
+    
+    gn = v_new.get("gspas_number")
+    v_old = await col_g.find_one({"gspas_number": gn, "version": version})
+    
+    elems_new = await col_e.find({"gspas_id": gid}).sort("sort_no", 1).to_list(200)
+    elems_old = []
+    if v_old:
+        elems_old = await col_e.find({"gspas_id": str(v_old["_id"])}).sort("sort_no", 1).to_list(200)
+        
+    return {
+        "v_new": { "meta": serialize_doc(v_new), "elements": [serialize_doc(e) for e in elems_new] },
+        "v_old": { "meta": serialize_doc(v_old) if v_old else None, "elements": [serialize_doc(e) for e in elems_old] }
+    }
+
 @app.get("/admin")
 async def admin_page():
     return FileResponse(os.path.join(static_dir, "admin.html"))
@@ -2201,3 +2798,4 @@ async def admin_page():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8005)
+

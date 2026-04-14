@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import json
 from database import get_database
 from bson import ObjectId
@@ -25,3 +25,4 @@ async def check():
 
 if __name__ == "__main__":
     asyncio.run(check())
+

@@ -1,11 +1,11 @@
 console.log("Auditor Dashboard Script v3 Loading (Recovery Mode)...");
-/* ═══════════════════════════════════════════════════════════════
-   auditor.js — WES Auditor Dashboard
-   Standardized Line → Station → QPS → WES cascade
+/* ---------------------------------------------------------------
+   auditor.js � WES Auditor Dashboard
+   Standardized Line ? Station ? QPS ? WES cascade
    Provides Audit Decision flows (YES/NO) and APQP connectivity
-═══════════════════════════════════════════════════════════════ */
+--------------------------------------------------------------- */
 
-/* ── State ──────────────────────────────────────── */
+/* -- State ---------------------------------------- */
 let wesSteps = [];
 let currentVideoId = null;
 let currentStepId = null;
@@ -19,7 +19,7 @@ let currentLanguage = 'en';
 let transcriptTranslations = {};
 let currentMode = 'auditing'; // Auditors are always auditing
 let trainingHistory = [];
-let currentWESData = null; 
+let currentWESData = null;
 let selectedStationId = null;
 let selectedQPSId = null;
 let selectedVideoId = null;
@@ -27,26 +27,26 @@ let selectedVideoId = null;
 let currentTicketNumber = '';
 let currentVINNumber = '';
 
-/* ── Boot ───────────────────────────────────────── */
+/* -- Boot ----------------------------------------- */
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof requireAuth === 'function' && !requireAuth('auditor')) return;
 
     loadUserInfo();
-    loadLines(); 
+    loadLines();
     initCollapsibles();
     initWESNumberRetrieval();
     initModalClose();
 });
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    AUTH HELPERS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function getToken() { return localStorage.getItem('token') || ''; }
 function getAuthHeader() { return 'Bearer ' + getToken(); }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    USER INFO + PROFILE MODAL
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function loadUserInfo() {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     setUserInitials(user);
@@ -67,9 +67,9 @@ function setUserInitials(user) {
 }
 
 function populateProfileModal(user) {
-    setText('profilePNO', user.pno || user.username || '—');
-    setText('profileName', user.full_name || user.username || '—');
-    setText('profileBloodGroup', user.blood_group || '—');
+    setText('profilePNO', user.pno || user.username || '�');
+    setText('profileName', user.full_name || user.username || '�');
+    setText('profileBloodGroup', user.blood_group || '�');
     const today = new Date();
     setText('profileDate', today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
     updateProfileStats();
@@ -105,9 +105,9 @@ function renderTrainingHistory() {
         const pct = Math.round(h.progress || 0);
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong style="font-size:11px;">${h.wesNumber || '—'}</strong></td>
-            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || '—'}</td>
-            <td style="font-size:11px;">${h.station || '—'}</td>
+            <td><strong style="font-size:11px;">${h.wesNumber || '�'}</strong></td>
+            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || '�'}</td>
+            <td style="font-size:11px;">${h.station || '�'}</td>
             <td>
                 <div style="display:flex;align-items:center;gap:8px;">
                     <div class="progress-bar-small" style="flex:1;"><div class="progress-fill-small" style="width:${pct}%"></div></div>
@@ -115,7 +115,7 @@ function renderTrainingHistory() {
                 </div>
             </td>
             <td><span class="status-badge status-completed">${capitalize(h.status || 'audited')}</span></td>
-            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || '—'}</td>
+            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || '�'}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -133,9 +133,9 @@ function initCollapsibles() {
     }
 }
 
-/* ═══════════════════════════════════════════════
-   STATIONS → QPS → WES CASCADE
-═══════════════════════════════════════════════ */
+/* -----------------------------------------------
+   STATIONS ? QPS ? WES CASCADE
+----------------------------------------------- */
 async function loadLines() {
     const sel = document.getElementById('lineSelect');
     if (!sel) return;
@@ -147,11 +147,11 @@ async function loadLines() {
         (Array.isArray(lines) ? lines : []).forEach(l => {
             const opt = document.createElement('option');
             opt.value = l.line_code || l.line_id;
-            opt.textContent = (l.line_code || '') + ' — ' + (l.name || l.line_name || '');
+            opt.textContent = (l.line_code || '') + ' � ' + (l.name || l.line_name || '');
             sel.appendChild(opt);
         });
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Error lines</option>';
+        sel.innerHTML = '<option value="">? Error lines</option>';
         console.error('loadLines error:', e);
     }
 }
@@ -178,14 +178,14 @@ async function loadStations(lineCode) {
         (Array.isArray(stations) ? stations : []).forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id || s._id;
-            opt.textContent = (s.station_code || s.station_number || 'STN') + ' — ' + (s.name || s.station_name || '—');
+            opt.textContent = (s.station_code || s.station_number || 'STN') + ' � ' + (s.name || s.station_name || '�');
             opt.dataset.num = s.station_code || s.station_number || '';
             opt.dataset.name = s.name || s.station_name || '';
             sel.appendChild(opt);
         });
         sel.disabled = false;
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Error stations</option>';
+        sel.innerHTML = '<option value="">? Error stations</option>';
     }
 }
 
@@ -206,13 +206,13 @@ async function onStationChange(e) {
         (Array.isArray(ops) ? ops : []).forEach(op => {
             const o = document.createElement('option');
             o.value = op.id || op._id;
-            o.textContent = (op.qps_id || 'QPS') + ' — ' + (op.name || op.operator_name || '—');
+            o.textContent = (op.qps_id || 'QPS') + ' � ' + (op.name || op.operator_name || '�');
             o.dataset.qpsId = op.qps_id || '';
             o.dataset.name = op.name || op.operator_name || '';
             qpsSel.appendChild(o);
         });
         qpsSel.disabled = false;
-    } catch (e) { qpsSel.innerHTML = '<option value="">⚠ Failed</option>'; }
+    } catch (e) { qpsSel.innerHTML = '<option value="">? Failed</option>'; }
 }
 
 async function onQPSChange(e) {
@@ -231,7 +231,7 @@ async function onQPSChange(e) {
         (Array.isArray(list) ? list : []).forEach(w => {
             const o = document.createElement('option');
             o.value = w.id;
-            o.textContent = (w.wes_number || w.id) + (w.description ? ' — ' + w.description.substring(0, 50) : '');
+            o.textContent = (w.wes_number || w.id) + (w.description ? ' � ' + w.description.substring(0, 50) : '');
             o.dataset.wesNo = w.wes_number || '';
             o.dataset.desc = w.description || '';
             o.dataset.gspas = w.gspas_number || '';
@@ -242,24 +242,24 @@ async function onQPSChange(e) {
             wesSel.appendChild(o);
         });
         wesSel.disabled = false;
-    } catch (e) { wesSel.innerHTML = '<option value="">⚠ Failed</option>'; }
+    } catch (e) { wesSel.innerHTML = '<option value="">? Failed</option>'; }
 }
 
 async function onWESChange(e) {
     const videoId = e.target.value;
     const opt = e.target.options[e.target.selectedIndex];
     if (!videoId) { hideWESTemplate(); return; }
-    
+
     if (opt) {
-        setText('wesNo', opt.dataset.wesNo || '—');
-        setText('qpsNo', document.getElementById('qpsSelect').options[document.getElementById('qpsSelect').selectedIndex]?.dataset.qpsId || '—');
-        setText('elementDesc', opt.dataset.desc || '—');
+        setText('wesNo', opt.dataset.wesNo || '�');
+        setText('qpsNo', document.getElementById('qpsSelect').options[document.getElementById('qpsSelect').selectedIndex]?.dataset.qpsId || '�');
+        setText('elementDesc', opt.dataset.desc || '�');
         setText('wesDate', new Date().toLocaleDateString('en-GB'));
         setText('department', opt.dataset.dept || 'Assembly');
-        setText('area', opt.dataset.area || '—');
-        setText('model', opt.dataset.model || '—');
-        setText('carePoint', opt.dataset.care || '—');
-        setText('gspasNo', opt.dataset.gspas || '—');
+        setText('area', opt.dataset.area || '�');
+        setText('model', opt.dataset.model || '�');
+        setText('carePoint', opt.dataset.care || '�');
+        setText('gspasNo', opt.dataset.gspas || '�');
     }
 
     showLoading();
@@ -270,7 +270,7 @@ function handleProceed() {
     const ticket = document.getElementById('ticketNumberInput').value.trim();
     const vin = document.getElementById('vinNumberInput').value.trim();
     if (!ticket || !vin) {
-        jlrAlert('❌ Error: Both Ticket Number and VIN Number are compulsory.');
+        jlrAlert('? Error: Both Ticket Number and VIN Number are compulsory.');
         return;
     }
     currentTicketNumber = ticket; currentVINNumber = vin;
@@ -278,12 +278,12 @@ function handleProceed() {
     document.getElementById('vinNumberInput').disabled = true;
     document.getElementById('lineSelect').disabled = false;
     const btn = document.getElementById('proceedBtn');
-    if (btn) { btn.textContent = '✅ UNLOCKED'; btn.style.background = '#10b981'; btn.disabled = true; }
+    if (btn) { btn.textContent = '? UNLOCKED'; btn.style.background = '#10b981'; btn.disabled = true; }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    LOAD VIDEO STEPS
-   ═══════════════════════════════════════════════ */
+   ----------------------------------------------- */
 async function loadVideoSteps(videoId) {
     try {
         const resp = await apiFetch('/videos/' + videoId);
@@ -317,7 +317,7 @@ async function loadVideoSteps(videoId) {
                 why: pickLang(whyDict, currentLanguage, detectedLanguage),
                 icons: Array.isArray(step.icons) ? step.icons : [],
                 audit_status: step.audit_status || null,
-                comments: [] 
+                comments: []
             };
         });
 
@@ -334,7 +334,7 @@ function enrichWESSheetFromVideoData(videoData) {
     setText('toolContent', (videoData.tools_required || []).join(', ') || 'Torque Wrench 25Nm');
     setText('attachmentContent', 'Standard Bit');
     setText('nomContent', '25');
-    setText('varContent', '±2');
+    setText('varContent', '�2');
     loadProtectionTable([
         { no: '1', desc: 'Safety Gloves', required: true },
         { no: '2', desc: 'Safety Glasses', required: true },
@@ -350,7 +350,7 @@ function renderWESTableToContainer(containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
     container.innerHTML = '';
-    
+
     wesSteps.forEach((step, index) => {
         const row = document.createElement('div');
         row.className = 'wes-row';
@@ -381,10 +381,10 @@ function renderWESTableToContainer(containerId) {
 
                 <div class="audit-decision-bar" id="audit-bar-${stepId}">
                     <span>Audit Decision:</span>
-                    <button id="audit-yes-${stepId}" onclick="auditStepYes('${stepId}')">✅ OK</button>
-                    <button id="audit-no-${stepId}" onclick="auditStepNo('${stepId}')">❌ NOT OK</button>
+                    <button id="audit-yes-${stepId}" onclick="auditStepYes('${stepId}')">? OK</button>
+                    <button id="audit-no-${stepId}" onclick="auditStepNo('${stepId}')">? NOT OK</button>
                     <span id="audit-status-${stepId}" class="audit-status-label ${step.audit_status === 'approved' ? 'status-approved' : (step.comments.length ? 'status-flagged' : 'status-pending')}">
-                        ${step.audit_status === 'approved' ? '✅ Approved' : (step.comments.length ? '🚩 Flagged' : 'Pending')}
+                        ${step.audit_status === 'approved' ? '? Approved' : (step.comments.length ? '?? Flagged' : 'Pending')}
                     </span>
                 </div>
 
@@ -405,7 +405,7 @@ function renderWESTableToContainer(containerId) {
             </div>
             <div class="video-thumbnail-container" onclick="playStepVideo('${stepId}', '${step.segmentvideopath}', ${index})">
                 <img src="${thumbSrc}" class="video-thumbnail">
-                <div class="play-overlay"><div class="play-icon">▶</div></div>
+                <div class="play-overlay"><div class="play-icon">?</div></div>
                 <div class="thumbnail-caption">${Math.round(step.duration)}s</div>
             </div>
         `;
@@ -413,9 +413,9 @@ function renderWESTableToContainer(containerId) {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    AUDIT DECISION HANDLERS
-   ═══════════════════════════════════════════════ */
+   ----------------------------------------------- */
 async function auditStepYes(stepId) {
     try {
         const resp = await apiFetch('/steps/' + stepId + '/audit', { method: 'POST' });
@@ -423,7 +423,7 @@ async function auditStepYes(stepId) {
             jlrAlert('Step marked as OK', 'success');
             const statusEl = document.getElementById('audit-status-' + stepId);
             if (statusEl) {
-                statusEl.textContent = '✅ Approved';
+                statusEl.textContent = '? Approved';
                 statusEl.className = 'audit-status-label status-approved';
             }
         }
@@ -458,9 +458,9 @@ async function submitAuditComment(stepId) {
     }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    MODAL HELPERS
-   ═══════════════════════════════════════════════ */
+   ----------------------------------------------- */
 function showWESTemplate() { document.getElementById('wesTemplate').style.display = 'block'; }
 function hideWESTemplate() { document.getElementById('wesTemplate').style.display = 'none'; }
 function showLoading() { showPageLoading(); }
@@ -468,11 +468,11 @@ function hideLoading() { hidePageLoading(); }
 function resetDropdown(id, placeholder) {
     const s = document.getElementById(id); if (s) { s.innerHTML = `<option value="">${placeholder}</option>`; s.disabled = true; }
 }
-function setText(id, val) { const e = document.getElementById(id); if (e) e.textContent = val || '—'; }
+function setText(id, val) { const e = document.getElementById(id); if (e) e.textContent = val || '�'; }
 function escHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
-function toDict(v) { return (v && typeof v === 'object' && !Array.isArray(v)) ? v : { en: String(v || '—') }; }
-function pickLang(dict, lang, fallback) { return dict[lang] || dict[fallback] || dict['en'] || '—'; }
+function toDict(v) { return (v && typeof v === 'object' && !Array.isArray(v)) ? v : { en: String(v || '�') }; }
+function pickLang(dict, lang, fallback) { return dict[lang] || dict[fallback] || dict['en'] || '�'; }
 
 function initModalClose() {
     window.onclick = e => { if (e.target.id === 'profileModal') e.target.style.display = 'none'; };
@@ -513,7 +513,7 @@ function initWESNumberRetrieval() {
             return;
         }
         try {
-            showPageLoading('🔍 Fetching WES by number...');
+            showPageLoading('?? Fetching WES by number...');
             const resp = await apiFetch('/videos/by-wes/' + wesNumber);
             if (resp.ok) {
                 const data = await resp.json();
@@ -536,10 +536,10 @@ function initWESNumberRetrieval() {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    APQP / PFMEA INTEGRATION
-   ═══════════════════════════════════════════════ */
-window.openAPQPFailuresForStep = async function(stepNum) {
+   ----------------------------------------------- */
+window.openAPQPFailuresForStep = async function (stepNum) {
     const modal = document.getElementById('apqpModal');
     const body = document.getElementById('apqpModalBody');
     if (modal) modal.style.display = 'block';
@@ -569,7 +569,7 @@ window.openAPQPFailuresForStep = async function(stepNum) {
     } catch (e) { body.innerHTML = 'Error loading APQP data.'; }
 }
 
-window.openAPQPControls = async function(failureId, isGSPAS, stepNum) {
+window.openAPQPControls = async function (failureId, isgspas, stepNum) {
     const body = document.getElementById('apqpModalBody');
     body.innerHTML = 'Loading controls...';
     try {
@@ -578,7 +578,7 @@ window.openAPQPControls = async function(failureId, isGSPAS, stepNum) {
             const f = currentWESData.fmea.find(f => (f.fmea_id || f._id) === failureId);
             if (f) controls = f.controls || [];
         }
-        let html = `<button onclick="openAPQPFailuresForStep('${stepNum}')">⬅ Back</button><table class="apqp-table"><thead><tr><th>Prevention</th><th>Detection</th><th>Freq</th></tr></thead><tbody>`;
+        let html = `<button onclick="openAPQPFailuresForStep('${stepNum}')">? Back</button><table class="apqp-table"><thead><tr><th>Prevention</th><th>Detection</th><th>Freq</th></tr></thead><tbody>`;
         controls.forEach(c => {
             html += `<tr><td>${c.prevention}</td><td>${c.detection}</td><td>${c.freq}</td></tr>`;
         });
@@ -665,7 +665,7 @@ function viewTranscript() {
     const modal = document.getElementById('transcriptModal');
     const content = document.getElementById('transcriptContent');
     if (!modal || !content) return;
-    
+
     // We expect currentLanguage and currentWESData to be set
     const text = (currentWESData && currentWESData.transcript) || 'No transcript available.';
     content.innerHTML = `<p>${escHtml(text)}</p>`;
@@ -688,3 +688,4 @@ function downloadTranscript() {
 }
 
 function generatePrintPDF() { window.print(); }
+

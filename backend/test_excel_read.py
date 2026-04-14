@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 
 try:
     xl = pd.ExcelFile("ook.xlsx")
@@ -12,3 +12,4 @@ try:
         
 except Exception as e:
     print(f"Error reading Excel: {e}")
+

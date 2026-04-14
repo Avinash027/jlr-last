@@ -1,11 +1,11 @@
-/* ═══════════════════════════════════════════════════════════════
-   approver.js — WES Approver Dashboard
-   Connects to real backend via Station → QPS → WES cascade
+/* ---------------------------------------------------------------
+   approver.js � WES Approver Dashboard
+   Connects to real backend via Station ? QPS ? WES cascade
    Provides Audit/Approval Review flows and APQP connectivity
-═══════════════════════════════════════════════════════════════ */
+--------------------------------------------------------------- */
 
 
-/* ── State ──────────────────────────────────────── */
+/* -- State ---------------------------------------- */
 let wesSteps = [];
 let currentVideoId = null;
 let currentStepId = null;
@@ -28,7 +28,7 @@ let selectedVideoId = null;
 // BUG 4 FIX: Track listener references to prevent ghost listener accumulation
 let _progressListener = null;
 
-/* ── Boot ───────────────────────────────────────── */
+/* -- Boot ----------------------------------------- */
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof requireAuth === 'function' && !requireAuth('approver')) return;
 
@@ -39,9 +39,9 @@ document.addEventListener('DOMContentLoaded', function () {
     initModalClose();
 });
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    AUTH HELPERS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function getToken() {
     return localStorage.getItem('token') || '';
 }
@@ -51,9 +51,9 @@ function getAuthHeader() {
 }
 
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    USER INFO + PROFILE MODAL
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function loadUserInfo() {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     setUserInitials(user);
@@ -74,9 +74,9 @@ function setUserInitials(user) {
 }
 
 function populateProfileModal(user) {
-    setText('profilePNO', user.pno || user.username || '—');
-    setText('profileName', user.full_name || user.username || '—');
-    setText('profileBloodGroup', user.blood_group || '—');
+    setText('profilePNO', user.pno || user.username || '�');
+    setText('profileName', user.full_name || user.username || '�');
+    setText('profileBloodGroup', user.blood_group || '�');
     // Today's date in the sidebar
     const today = new Date();
     setText('profileDate', today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
@@ -121,9 +121,9 @@ function renderTrainingHistory() {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong style="font-size:11px;">${h.wesNumber || '—'}</strong></td>
-            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || '—'}</td>
-            <td style="font-size:11px;">${h.station || '—'}</td>
+            <td><strong style="font-size:11px;">${h.wesNumber || '�'}</strong></td>
+            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || '�'}</td>
+            <td style="font-size:11px;">${h.station || '�'}</td>
             <td>
                 <div style="display:flex;align-items:center;gap:8px;">
                     <div class="progress-bar-small" style="flex:1;">
@@ -133,7 +133,7 @@ function renderTrainingHistory() {
                 </div>
             </td>
             <td><span class="status-badge ${badgeClass}">${capitalize(h.status || 'not-started')}</span></td>
-            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || '—'}</td>
+            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || '�'}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -141,9 +141,9 @@ function renderTrainingHistory() {
 
 // Approvers are always in Review mode. No switching needed.
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    COLLAPSIBLE SECTIONS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function initCollapsibles() {
     const wesToggle = document.getElementById('wesHeaderToggle');
     if (wesToggle) {
@@ -178,7 +178,7 @@ async function loadLines() {
         (Array.isArray(lines) ? lines : []).forEach(function (l) {
             const opt = document.createElement('option');
             opt.value = l.line_code || l.line_id;
-            opt.textContent = (l.line_code || '') + ' — ' + (l.line_name || '');
+            opt.textContent = (l.line_code || '') + ' � ' + (l.line_name || '');
             sel.appendChild(opt);
         });
         sel.disabled = false;
@@ -187,7 +187,7 @@ async function loadLines() {
             onLineChange({ target: sel });
         }
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Error lines</option>';
+        sel.innerHTML = '<option value="">? Error lines</option>';
         console.error('loadLines error:', e);
     }
 }
@@ -221,7 +221,7 @@ async function loadStations(lineCode) {
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
             opt.value = s.id;
-            opt.textContent = s.station_number + ' — ' + s.station_name;
+            opt.textContent = s.station_number + ' � ' + s.station_name;
             opt.dataset.num = s.station_number;
             opt.dataset.name = s.station_name;
             sel.appendChild(opt);
@@ -229,7 +229,7 @@ async function loadStations(lineCode) {
         sel.disabled = false;
         setText('stationDesc', stations.length + ' stations available');
     } catch (e) {
-        sel.innerHTML = '<option value="">⚠ Error stations</option>';
+        sel.innerHTML = '<option value="">? Error stations</option>';
         console.error('loadStations error:', e);
     }
 }
@@ -264,7 +264,7 @@ async function onStationChange(e) {
         (Array.isArray(ops) ? ops : []).forEach(function (op) {
             const o = document.createElement('option');
             o.value = op.id;
-            o.textContent = op.qps_id + ' — ' + op.name;
+            o.textContent = op.qps_id + ' � ' + op.name;
             o.dataset.qpsId = op.qps_id;
             o.dataset.name = op.name;
             qpsSel.appendChild(o);
@@ -273,7 +273,7 @@ async function onStationChange(e) {
         setText('qpsDesc', ops.length + ' operators at this station');
 
     } catch (e) {
-        qpsSel.innerHTML = '<option value="">⚠ Failed</option>';
+        qpsSel.innerHTML = '<option value="">? Failed</option>';
         setText('qpsDesc', 'Error loading operators');
         console.error('onStationChange error:', e);
     }
@@ -308,7 +308,7 @@ async function onQPSChange(e) {
         (Array.isArray(list) ? list : []).forEach(function (w) {
             const o = document.createElement('option');
             o.value = w.id;
-            o.textContent = (w.wes_number || w.id) + (w.description ? ' — ' + w.description.substring(0, 50) : '');
+            o.textContent = (w.wes_number || w.id) + (w.description ? ' � ' + w.description.substring(0, 50) : '');
             o.dataset.wesNo = w.wes_number || '';
             o.dataset.desc = w.description || '';
             o.dataset.videoId = w.id;
@@ -323,7 +323,7 @@ async function onQPSChange(e) {
         setText('wesDesc', list.length + ' WES elements available');
 
     } catch (e) {
-        wesSel.innerHTML = '<option value="">⚠ Failed</option>';
+        wesSel.innerHTML = '<option value="">? Failed</option>';
         setText('wesDesc', 'Error loading WES');
         console.error('onQPSChange error:', e);
     }
@@ -349,16 +349,16 @@ async function onWESChange(e) {
         const stSel = document.getElementById('stationSelect');
         const stOpt = stSel ? stSel.options[stSel.selectedIndex] : null;
 
-        setText('wesNo', opt.dataset.wesNo || '—');
-        setText('qpsNo', qpsOpt ? (qpsOpt.dataset.qpsId || '—') : '—');
-        setText('elementDesc', opt.dataset.desc || '—');
+        setText('wesNo', opt.dataset.wesNo || '�');
+        setText('qpsNo', qpsOpt ? (qpsOpt.dataset.qpsId || '�') : '�');
+        setText('elementDesc', opt.dataset.desc || '�');
         setText('wesDate', new Date().toLocaleDateString('en-GB'));
         setText('department', opt.dataset.dept || 'Assembly');
-        setText('area', opt.dataset.area || (stOpt ? stOpt.dataset.name : '—'));
-        setText('model', opt.dataset.model || '—');
+        setText('area', opt.dataset.area || (stOpt ? stOpt.dataset.name : '�'));
+        setText('model', opt.dataset.model || '�');
         setText('spec', 'All');
-        setText('carePoint', opt.dataset.care || '—');
-        setText('gspasNo', opt.dataset.gspas || '—');
+        setText('carePoint', opt.dataset.care || '�');
+        setText('gspasNo', opt.dataset.gspas || '�');
         setText('wesDesc', 'Loaded: ' + (opt.dataset.wesNo || videoId));
     }
 
@@ -371,9 +371,9 @@ async function onWESChange(e) {
     }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    LOAD VIDEO STEPS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 async function loadVideoSteps(videoId) {
     try {
         const resp = await apiFetch('/videos/' + videoId);
@@ -487,17 +487,17 @@ function enrichWESSheetFromVideoData(videoData) {
 
     // Tool / Attachment / NOM / VAR defaults
     if (!document.getElementById('toolContent').textContent.trim() ||
-        document.getElementById('toolContent').textContent === '—') {
+        document.getElementById('toolContent').textContent === '�') {
         setText('toolContent', 'Torque Wrench 25Nm');
         setText('attachmentContent', 'Standard Bit');
         setText('nomContent', '25');
-        setText('varContent', '±2');
+        setText('varContent', '�2');
     }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    RENDER WES TABLE ROWS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function renderWESTable() {
     renderWESTableToContainer('wesRows');
 }
@@ -531,7 +531,7 @@ function renderWESTableToContainer(containerId) {
         const stepId = step.id ? step.id.replace(/'/g, '') : '';
         const vidPath = step.segmentvideopath ? step.segmentvideopath.replace(/'/g, '') : '';
 
-        // ── Render icons set by creator (stacked vertically) ──
+        // -- Render icons set by creator (stacked vertically) --
         const ICON_MAP = {
             safety: '<span class="cross" title="Safety">+</span>',
             quality: '<div class="diamond" title="Quality"></div>',
@@ -556,7 +556,7 @@ function renderWESTableToContainer(containerId) {
                         <p>${escHtml(step.what)}</p>
                     </div>
                     <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" class="cp-btn" title="View Design/Process Risk (APQP/FMEA)">
-                        <span style="font-size:16px;">🛡️</span>
+                        <span style="font-size:16px;">???</span>
                         <span>Control<br>Plan</span>
                     </button>
                 </div>
@@ -579,7 +579,7 @@ function renderWESTableToContainer(containerId) {
                         <div class="comment-item-mine" style="background: white; padding: 12px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #6366f1; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                             <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">${new Date(c.created_at).toLocaleString()}</div>
                             <div style="font-size: 13px; color: #1e293b;">${escHtml(c.comment)}</div>
-                            ${c.is_flagged ? '<span class="flag-badge" style="background:#fee2e2; color:#ef4444; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-top:4px; display:inline-block;">🚩 FLAGGED</span>' : ''}
+                            ${c.is_flagged ? '<span class="flag-badge" style="background:#fee2e2; color:#ef4444; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-top:4px; display:inline-block;">?? FLAGGED</span>' : ''}
                         </div>
                     `).join('')}
                 </div>
@@ -589,7 +589,7 @@ function renderWESTableToContainer(containerId) {
                     <div class="comment-form-actions" style="display: flex; justify-content: space-between; align-items: center;">
                         <label class="flag-checkbox" style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #334155;">
                             <input type="checkbox" id="flag-${stepId}" style="width: 18px; height: 18px; cursor: pointer; accent-color: #6366f1;">
-                            <span>🚩 Flag this step for issues</span>
+                            <span>?? Flag this step for issues</span>
                         </label>
                         <button class="btn-submit-comment" onclick="submitComment('${stepId}')" style="padding: 12px 24px; background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);">Submit Comment</button>
                     </div>
@@ -600,7 +600,7 @@ function renderWESTableToContainer(containerId) {
                 <img src="${thumbSrc}" alt="Step ${step.stepnumber}" class="video-thumbnail"
                      onerror="this.src='${fallbackSvg}'">
                 <div class="play-overlay">
-                    <div class="play-icon">▶</div>
+                    <div class="play-icon">?</div>
                 </div>
                 <div class="thumbnail-caption">${Math.round(step.duration)}s</div>
             </div>
@@ -610,9 +610,9 @@ function renderWESTableToContainer(containerId) {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    VIDEO PLAYER (inline, inside progress section)
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 let _stepTagListener = null;
 
 /* Build the clickable step list in the sidebar */
@@ -624,7 +624,7 @@ function buildStepSidebar() {
         const btn = document.createElement('button');
         btn.className = 'step-jump-btn';
         btn.id = 'sidebar-step-' + i;
-        btn.title = 'STEP ' + s.stepnumber + (s.what ? ' — ' + s.what : '');
+        btn.title = 'STEP ' + s.stepnumber + (s.what ? ' � ' + s.what : '');
         btn.innerHTML = '<strong>STEP ' + s.stepnumber + '</strong>'
             + (s.what ? '<br><span style="font-weight:400;font-size:10px;opacity:.75;">'
                 + s.what.substring(0, 28) + '</span>' : '');
@@ -756,9 +756,9 @@ function nextStep() {
     }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    STEP VIDEO MODAL (thumbnail click)
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function playStepVideo(stepId, videoPath, index) {
     currentStepId = stepId;
     currentStepIndex = index || 0;
@@ -800,9 +800,9 @@ function startModalProgressTracking(stepId, videoEl) {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    PROGRESS TRACKING
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function startProgressTracking(step) {
     if (progressInterval) clearInterval(progressInterval);
     const videoEl = document.getElementById('videoPlayer');
@@ -892,9 +892,9 @@ function updateProgressDisplay(pct, completed, total) {
     if (text) text.textContent = Math.round(pct) + '%';
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    TRAINING HISTORY
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function updateHistoryEntry(videoId, videoData) {
     const wesNo = videoData.wes_number || videoId;
     const desc = videoData.description || '';
@@ -933,9 +933,9 @@ function updateHistoryProgress() {
     updateProfileStats();
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    LANGUAGE
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function updateLanguage(lang, source) {
     currentLanguage = lang;
 
@@ -970,9 +970,9 @@ function initLanguageTranslation() {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    TRANSCRIPT
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 async function viewTranscript() {
     if (!currentVideoId) return;
     const modal = document.getElementById('transcriptModal');
@@ -1023,9 +1023,9 @@ function downloadTranscript() {
     a.click();
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    WES NUMBER DIRECT RETRIEVAL
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function initWESNumberRetrieval() {
     const input = document.getElementById('loadWesInput');
     const btn = document.getElementById('loadWesBtn');
@@ -1063,9 +1063,9 @@ function initWESNumberRetrieval() {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    PROTECTION TABLE
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function loadProtectionTable(protectionData) {
     const table = document.getElementById('protectionTable');
     if (!table) return;
@@ -1089,11 +1089,11 @@ function loadProtectionTable(protectionData) {
     }
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    WORKING POSITION
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function loadWorkingPosition(positionData) {
-    setText('workingCode', positionData.code || '—');
+    setText('workingCode', positionData.code || '�');
     const grid = document.getElementById('workingGrid');
     if (!grid) return;
     grid.innerHTML = '';
@@ -1105,21 +1105,19 @@ function loadWorkingPosition(positionData) {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    LOGOUT
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function handleLogout() {
     jlrConfirm('Are you sure you want to logout?', 'Logout').then(function (ok) {
         if (!ok) return;
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/login.html';
+        if (typeof logout === 'function') logout();
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    UI HELPERS
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function showWESTemplate() {
     const el = document.getElementById('wesTemplate');
     if (el) el.style.display = 'block';
@@ -1173,7 +1171,7 @@ function showEmptyStates() {
 function showLoading() {
     const el = document.getElementById('loadingIndicator');
     if (el) el.classList.remove('hidden');
-    showPageLoading('Loading WES data…');
+    showPageLoading('Loading WES data�');
 }
 
 function hideLoading() {
@@ -1208,12 +1206,12 @@ function capitalize(s) {
 
 function toDict(v) {
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
-    return { en: String(v || '—') };
+    return { en: String(v || '�') };
 }
 
 function pickLang(dict, lang, fallback) {
-    if (!dict) return '—';
-    return dict[lang] || dict[fallback] || dict['en'] || Object.values(dict)[0] || '—';
+    if (!dict) return '�';
+    return dict[lang] || dict[fallback] || dict['en'] || Object.values(dict)[0] || '�';
 }
 
 function initModalClose() {
@@ -1223,16 +1221,16 @@ function initModalClose() {
     });
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    MODAL ALERT SYSTEM (replaces browser alerts)
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function jlrAlert(msg, type = 'info', title = null) {
     return new Promise(function (resolve) {
         const configs = {
-            success: { icon: '✅', bg: '#f0fdf4', border: '#22c55e', color: '#166534', defaultTitle: 'Success' },
-            error: { icon: '❌', bg: '#fff1f2', border: '#ef4444', color: '#9f1239', defaultTitle: 'Error' },
-            warning: { icon: '⚠️', bg: '#fffbeb', border: '#f59e0b', color: '#92400e', defaultTitle: 'Warning' },
-            info: { icon: 'ℹ️', bg: '#eff6ff', border: '#3b82f6', color: '#1e40af', defaultTitle: 'Info' },
+            success: { icon: '?', bg: '#f0fdf4', border: '#22c55e', color: '#166534', defaultTitle: 'Success' },
+            error: { icon: '?', bg: '#fff1f2', border: '#ef4444', color: '#9f1239', defaultTitle: 'Error' },
+            warning: { icon: '??', bg: '#fffbeb', border: '#f59e0b', color: '#92400e', defaultTitle: 'Warning' },
+            info: { icon: '??', bg: '#eff6ff', border: '#3b82f6', color: '#1e40af', defaultTitle: 'Info' },
         };
         const cfg = configs[type] || configs.info;
         const overlay = document.getElementById('jlrAlertOverlay');
@@ -1273,7 +1271,7 @@ function jlrConfirm(msg, title = 'Confirm Action') {
         const btnsEl = document.getElementById('jlrAlertBtns');
         const box = document.getElementById('jlrAlertBox');
 
-        iconEl.textContent = '❓';
+        iconEl.textContent = '?';
         iconEl.style.background = '#f0f9ff';
         titleEl.textContent = title;
         msgEl.textContent = msg;
@@ -1302,7 +1300,7 @@ function jlrConfirm(msg, title = 'Confirm Action') {
     });
 }
 
-function showPageLoading(text = 'Loading WES data…') {
+function showPageLoading(text = 'Loading WES data�') {
     const ov = document.getElementById('pageLoadingOverlay');
     const tx = document.getElementById('overlayText');
     if (tx) tx.textContent = text;
@@ -1314,9 +1312,9 @@ function hidePageLoading() {
     if (ov) ov.classList.remove('visible');
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    PRINT PDF GENERATION (Repeating Headers)
-   ═══════════════════════════════════════════════ */
+   ----------------------------------------------- */
 function generatePrintPDF() {
     const printArea = document.getElementById('wesPrintArea');
     if (!printArea) return;
@@ -1489,9 +1487,9 @@ async function submitComment(stepId) {
     }
 }
 
-/* ═══════════════════════════════════════════════════════════════
+/* ---------------------------------------------------------------
    PENDING APPROVALS & HISTORY
-═══════════════════════════════════════════════════════════════ */
+--------------------------------------------------------------- */
 let pendingData = { new: [], corrected: [], allotments: [] };
 let currentPendingType = 'new';
 
@@ -1508,7 +1506,7 @@ function togglePendingPanel() {
 async function loadPendingApprovals() {
     try {
         const listContainer = document.getElementById('pendingList');
-        listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#6b7280; font-size:13px; font-weight:600;">⏳ Loading pending queue...</div>';
+        listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#6b7280; font-size:13px; font-weight:600;">? Loading pending queue...</div>';
 
         const [vResp, aResp] = await Promise.all([
             apiFetch('/videos/pending'),
@@ -1526,7 +1524,7 @@ async function loadPendingApprovals() {
         renderPendingList();
     } catch (err) {
         console.error('Error loading pending:', err);
-        listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#ef4444; font-size:13px; font-weight:600;">❌ Error loading queue.</div>';
+        listContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#ef4444; font-size:13px; font-weight:600;">? Error loading queue.</div>';
     }
 }
 
@@ -1560,7 +1558,7 @@ function renderPendingList() {
                         ${item.label || 'Assignment'}
                     </div>
                     <div class="correction-desc">${item.notes || 'No notes provided'}</div>
-                    <div class="correction-date">Submitted By: ${item.submitted_by} • ${new Date(item.submitted_at).toLocaleString()}</div>
+                    <div class="correction-date">Submitted By: ${item.submitted_by} � ${new Date(item.submitted_at).toLocaleString()}</div>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
                     <button class="btn-view-correction" style="background:#10b981;" onclick="approveAllotment('${item._id}', '${item.label}')">Quick Approve</button>
@@ -1581,7 +1579,7 @@ function renderPendingList() {
                 <div class="correction-date">Uploaded: ${new Date(item.uploaded_at).toLocaleString()}</div>
             </div>
             <div style="display:flex; align-items:center; gap:10px;">
-                <button class="btn-history" onclick="viewHistory('${item.id}', '${item.wes_number}')">📜 History</button>
+                <button class="btn-history" onclick="viewHistory('${item.id}', '${item.wes_number}')">?? History</button>
                 <button class="btn-view-correction" onclick="viewPending('${item.id}', '${item.wes_number}')">Review & Approve</button>
             </div>
         </div>
@@ -1670,20 +1668,20 @@ async function viewHistory(videoId, wesNumber) {
                 const isEdit = h.type === 'edit';
                 const borderColor = isEdit ? '#3b82f6' : '#f59e0b';
                 const bgColor = isEdit ? '#eff6ff' : '#fffbeb';
-                const icon = isEdit ? '📝' : '💬';
+                const icon = isEdit ? '??' : '??';
 
                 let detailsHtml = '';
                 if (isEdit && h.details) {
                     detailsHtml = '<div style="margin-top:8px; font-size:11px; color:#475569; display:flex; flex-direction:column; gap:4px;">';
                     for (const field in h.details) {
                         const change = h.details[field];
-                        detailsHtml += `<div><strong>${field.toUpperCase()}:</strong> <span style="text-decoration:line-through; color:#94a3b8;">${change.old}</span> → <span style="color:#059669;">${change.new}</span></div>`;
+                        detailsHtml += `<div><strong>${field.toUpperCase()}:</strong> <span style="text-decoration:line-through; color:#94a3b8;">${change.old}</span> ? <span style="color:#059669;">${change.new}</span></div>`;
                     }
                     detailsHtml += '</div>';
                 } else {
                     detailsHtml = `<div style="margin-top:4px; font-size:13px; color:#334155;">${h.details}</div>`;
                     if (!isEdit && h.addressed) {
-                        detailsHtml += '<div style="margin-top:6px;"><span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700;">✅ ADDRESSED</span></div>';
+                        detailsHtml += '<div style="margin-top:6px;"><span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700;">? ADDRESSED</span></div>';
                     }
                 }
 
@@ -1711,9 +1709,9 @@ function closeHistoryModal() {
     document.getElementById('historyModal').style.display = 'none';
 }
 
-/* ═══════════════════════════════════════════════
+/* -----------------------------------------------
    LATEST HELPERS & APQP INTEGRATION
-═══════════════════════════════════════════════ */
+----------------------------------------------- */
 function showPageLoading(text = 'Loading...') {
     const overlay = document.getElementById('pageLoadingOverlay');
     const txt = document.getElementById('overlayText');
@@ -1748,10 +1746,10 @@ function jlrAlert(title, type = 'info', msg = '') {
     btnBox.appendChild(closeBtn);
 
     const colors = {
-        success: { bg: '#dcfce7', text: '#166534', icon: '✅' },
-        error: { bg: '#fee2e2', text: '#991b1b', icon: '❌' },
-        warning: { bg: '#fffbeb', text: '#92400e', icon: '🚩' },
-        info: { bg: '#e0e7ff', text: '#4338ca', icon: 'ℹ️' }
+        success: { bg: '#dcfce7', text: '#166534', icon: '?' },
+        error: { bg: '#fee2e2', text: '#991b1b', icon: '?' },
+        warning: { bg: '#fffbeb', text: '#92400e', icon: '??' },
+        info: { bg: '#e0e7ff', text: '#4338ca', icon: '??' }
     };
     const c = colors[type] || colors.info;
     iconEl.style.background = c.bg;
@@ -1761,11 +1759,11 @@ function jlrAlert(title, type = 'info', msg = '') {
     overlay.style.display = 'flex';
 }
 
-window.openAPQPFailuresForStep = async function(stepNum) {
+window.openAPQPFailuresForStep = async function (stepNum) {
     const modal = document.getElementById('apqpModal');
     const body = document.getElementById('apqpModalBody');
     if (modal) modal.style.display = 'block';
-    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">🔍 Loading failures for Step ' + stepNum + '...</div>';
+    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">?? Loading failures for Step ' + stepNum + '...</div>';
 
     try {
         let failures = [];
@@ -1774,7 +1772,7 @@ window.openAPQPFailuresForStep = async function(stepNum) {
         }
 
         if (!failures.length) {
-            body.innerHTML = '<div style="padding:40px; text-align:center; color:#9ca3af; font-size:14px;">No failure modes documented in GSPAS for this step.</div>';
+            body.innerHTML = '<div style="padding:40px; text-align:center; color:#9ca3af; font-size:14px;">No failure modes documented in gspas for this step.</div>';
             return;
         }
 
@@ -1792,9 +1790,9 @@ window.openAPQPFailuresForStep = async function(stepNum) {
     } catch (e) { body.innerHTML = 'Error loading APQP data from session.'; }
 }
 
-window.openAPQPControls = async function(failureId, stepNum) {
+window.openAPQPControls = async function (failureId, stepNum) {
     const body = document.getElementById('apqpModalBody');
-    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">🔍 Loading control plan...</div>';
+    body.innerHTML = '<div style="padding:40px; text-align:center; color:#6b7280; font-weight:600;">?? Loading control plan...</div>';
 
     try {
         let controls = [];
@@ -1803,9 +1801,9 @@ window.openAPQPControls = async function(failureId, stepNum) {
             if (f) controls = f.controls || [];
         }
 
-        let html = `<div style="margin-bottom:15px;"><button class="nav-btn" onclick="openAPQPFailuresForStep('${stepNum}')">⬅ Back to Failures</button></div>`;
+        let html = `<div style="margin-bottom:15px;"><button class="nav-btn" onclick="openAPQPFailuresForStep('${stepNum}')">? Back to Failures</button></div>`;
         html += `<table class="apqp-table"><thead><tr><th>Current Prevention Controls</th><th>Current Detection Controls</th><th>Freq</th><th>P</th><th>D</th><th>RPN</th></tr></thead><tbody>`;
-        
+
         if (!controls.length) {
             html += '<tr><td colspan="6" style="text-align:center; padding:20px; color:#9ca3af;">No control plans assigned for this failure mode.</td></tr>';
         } else {
@@ -1823,3 +1821,4 @@ window.openAPQPControls = async function(failureId, stepNum) {
         body.innerHTML = html + '</tbody></table>';
     } catch (e) { body.innerHTML = 'Error loading control plan.'; }
 }
+

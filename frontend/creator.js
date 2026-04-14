@@ -127,7 +127,7 @@ async function loadFetchStations(lineCode) {
         (Array.isArray(stations) ? stations : []).forEach(function (s) {
             const opt = document.createElement('option');
             opt.value = s._id || s.id;
-            opt.textContent = `${s.station_code || s.station_number || ''} — ${s.name || s.station_name || ''}`;
+            opt.textContent = `${s.station_code || s.station_number || ''} - ${s.name || s.station_name || ''}`;
             sel.appendChild(opt);
         });
         sel.disabled = false;
@@ -160,7 +160,7 @@ async function onFetchStationChange() {
         (Array.isArray(ops) ? ops : []).forEach(function (op) {
             const opt = document.createElement('option');
             opt.value = op.id;
-            opt.textContent = `${op.qps_id} — ${op.name || ''}`;
+            opt.textContent = `${op.qps_id} - ${op.name || ''}`;
             qpsSel.appendChild(opt);
         });
         qpsSel.disabled = false;
@@ -189,7 +189,7 @@ async function onFetchQPSChange() {
         (Array.isArray(items) ? items : []).forEach(function (w) {
             const opt = document.createElement('option');
             opt.value = w.id;  // this is the video_id
-            opt.textContent = `${w.wes_number} — ${w.description || ''}`;
+            opt.textContent = `${w.wes_number} - ${w.description || ''}`;
             wesSel.appendChild(opt);
         });
         wesSel.disabled = false;
@@ -399,7 +399,7 @@ async function onLineSelectChange() {
         (Array.isArray(stations) ? stations : []).forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id || s._id;
-            opt.textContent = `${s.station_code} — ${s.name || s.station_name}`;
+            opt.textContent = `${s.station_code} - ${s.name || s.station_name}`;
             stSel.appendChild(opt);
         });
         stSel.disabled = false;
@@ -429,7 +429,7 @@ async function onStationSelectChange() {
         (Array.isArray(operators) ? operators : []).forEach(op => {
             const opt = document.createElement('option');
             opt.value = op.id || op._id;
-            opt.textContent = `${op.qps_id} — ${op.name || ''}`;
+            opt.textContent = `${op.qps_id} - ${op.name || ''}`;
             qpsSel.appendChild(opt);
         });
         qpsSel.disabled = false;
@@ -460,7 +460,7 @@ async function onQPSSelectChange() {
         (Array.isArray(assigned) ? assigned : []).forEach(g => {
             const opt = document.createElement('option');
             opt.value = g.gspas_id;
-            opt.textContent = `${g.gspas_number} — ${g.process_title}`;
+            opt.textContent = `${g.gspas_number} - ${g.process_title}`;
             gSel.appendChild(opt);
         });
         gSel.disabled = false;
@@ -471,7 +471,7 @@ async function onQPSSelectChange() {
 
     // Auto-fetch next WES number
     const qpsOpt = document.getElementById('c_qps').options[document.getElementById('c_qps').selectedIndex];
-    const qpsId = qpsOpt ? qpsOpt.innerText.split(' — ')[0] : null;
+    const qpsId = qpsOpt ? qpsOpt.innerText.split(' - ')[0] : null;
     if (stationId && qpsId) fetchNextWESNumber(stationId, qpsId);
 }
 
@@ -497,7 +497,7 @@ async function onGspasSelectChange() {
         const resp = await apiFetch(`/erp/gspas/${val}/elements`);
         const elems = await resp.json();
         tbody.innerHTML = (elems || []).map((e,i) => `
-            <tr>
+            <tr style="border-bottom:1px solid #bbf7d0">
                 <td style="padding:6px 8px">${i+1}</td>
                 <td style="padding:6px 8px;font-family:monospace;font-weight:600">${e.elem_no}</td>
                 <td style="padding:6px 8px">${e.elem_text}</td>
@@ -657,14 +657,14 @@ async function handleSaveDetails() {
 
     creatorMeta = {
         line: (lineSel.value || '').trim(),
-        lineCode: lineSel.options[lineSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        lineCode: lineSel.options[lineSel.selectedIndex]?.innerText.split(' - ')[0] || '',
         station: (stSel.value || '').trim(),
-        stationCode: stSel.options[stSel.selectedIndex]?.innerText.split(' — ')[0] || '',
-        qps: qpsSel.options[qpsSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        stationCode: stSel.options[stSel.selectedIndex]?.innerText.split(' - ')[0] || '',
+        qps: qpsSel.options[qpsSel.selectedIndex]?.innerText.split(' - ')[0] || '',
         qpsOperatorId: qpsSel.value, // The mongo ID
         wesNo: (document.getElementById('c_wesNo').value || '').trim(),
         gspasId: (gSel.value || '').trim(),
-        gspasNo: gSel.options[gSel.selectedIndex]?.innerText.split(' — ')[0] || '',
+        gspasNo: gSel.options[gSel.selectedIndex]?.innerText.split(' - ')[0] || '',
         desc: (document.getElementById('c_desc').value || '').trim(),
         dept: (document.getElementById('c_dept').value || 'Assembly').trim(),
         area: (document.getElementById('c_area').value || '').trim(),
@@ -752,7 +752,7 @@ function handleDrop(event) {
     }
 }
 
-async function processVideoFile(file) {
+async function processVideoFile(file, existingFormData = null) {
     if (!creatorMeta.wesNo) {
         jlrAlert('Please fill and save WES Details first.');
         return;
@@ -768,13 +768,15 @@ async function processVideoFile(file) {
     const progressInterval = animateProcessingBar(barFill, barLabel);
 
     try {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('station_id', creatorMeta.station);
-        formData.append('qps_id', creatorMeta.qps);
-        formData.append('wes_number', creatorMeta.wesNo);
-        formData.append('wes_description', creatorMeta.desc);
-        if (creatorMeta.gspasId) formData.append('gspas_id', creatorMeta.gspasId);
+        const formData = existingFormData || new FormData();
+        if (!existingFormData) {
+            formData.append('file', file);
+            formData.append('station_id', creatorMeta.station);
+            formData.append('qps_id', creatorMeta.qps);
+            formData.append('wes_number', creatorMeta.wesNo);
+            formData.append('wes_description', creatorMeta.desc);
+            if (creatorMeta.gspasId) formData.append('gspas_id', creatorMeta.gspasId);
+        }
 
         const response = await fetch(`${API_BASE}/process-video`, {
             method: 'POST',
@@ -787,7 +789,28 @@ async function processVideoFile(file) {
             throw new Error(err.detail || 'Processing failed');
         }
 
-        processingResult = await response.json();
+        const result = await response.json();
+
+        // --- STAGE 1: RELEVANCE WARNING ---
+        if (result.status === 'warning') {
+            clearInterval(progressInterval);
+            barWrap.style.display = 'none';
+            document.getElementById('uploadZone').style.display = 'block';
+
+            const proceed = await jlrConfirm(
+                `⚠️ Relevance Warning (Score: ${result.relevance_score}/10)\n\n${result.warning_message}\n\nDo you want to proceed anyway and generate AI Risk analysis?`,
+                "AI Relevance Check"
+            );
+
+            if (proceed) {
+                formData.set('force_proceed', 'true');
+                return processVideoFile(file, formData); 
+            } else {
+                return;
+            }
+        }
+
+        processingResult = result;
         currentVideoId = processingResult.video_id;
         detectedLanguage = processingResult.detected_language || 'en';
         currentLanguage = detectedLanguage;
@@ -1085,8 +1108,12 @@ function renderWESTable() {
                 <div class="what-section" id="what-${stepId}" style="position:relative;">
                     <strong>WHAT</strong>
                     <div style="position:absolute; top:0; right:0; display:flex; gap:5px;">
-                        <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" style="background:#f59e0b;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;">⚠ FMEA</button>
-                        <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" style="background:#0284c7;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;">🛡 CP</button>
+                        <button onclick="openAPQPFailuresForStep('${step.stepnumber}')" 
+                                style="background:linear-gradient(135deg, #f59e0b, #0284c7); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:11px; font-weight:800; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.1); transition:all 0.2s;"
+                                onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.2)';"
+                                onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.1)';">
+                            ${((step.ai_pfmea && Object.keys(step.ai_pfmea).length > 0) || (step.ai_control_plan && Object.keys(step.ai_control_plan).length > 0)) ? '✨ ' : ''}Fmea/CP
+                        </button>
                     </div>
                     <p>${step.what}</p>
                 </div>
@@ -1637,6 +1664,44 @@ function hidePageLoading() {
    APQP / RISK DATA MODAL SYSTEM (Direct Propagation from GSPAS)
 ══════════════════════════════════════════════════════════════ */
 window._currentStepFailures = [];
+window._drillState = { layer: 'fmea', stepNum: null, failureMode: null, cpIdx: null };
+window._apqpData = { fmea: [], cp: [] };
+
+
+function updateAPQPBreadcrumbs(layer) {
+    let container = document.getElementById('apqpBreadcrumbs');
+    if (!container) {
+        const sub = document.getElementById('apqpModalSub');
+        if (sub) {
+            container = document.createElement('div');
+            container.id = 'apqpBreadcrumbs';
+            container.style = "margin-top:12px; display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;";
+            sub.parentNode.insertBefore(container, sub.nextSibling);
+        } else {
+            return;
+        }
+    }
+    window._drillState.layer = layer;
+    
+    const layers = [
+        { id: 'fmea', label: 'PFMEA', action: `openAPQPFailuresForStep('${window._drillState.stepNum}')` },
+        { id: 'causes', label: 'CAUSES', action: `renderAPQPCauses('${window._drillState.failureMode}')` },
+        { id: 'cp', label: 'CONTROL PLAN', action: `renderAPQPControlPlan('${window._drillState.failureMode}')` },
+        { id: 'reaction', label: 'REACTION', action: '' }
+    ];
+
+    let html = '';
+    let reached = false;
+    for (const l of layers) {
+        if (reached) break;
+        if (l.id === layer) reached = true;
+        
+        const isLast = (l.id === layer);
+        html += `<span onclick="${isLast ? '' : l.action}" style="cursor:${isLast ? 'default' : 'pointer'}; color:${isLast ? '#fff' : '#64748b'}; transition:all 0.2s;">${l.label}</span>`;
+        if (!isLast) html += `<span style="color:#475569; margin:0 4px;">/</span>`;
+    }
+    container.innerHTML = html;
+}
 
 window.openAPQPFailuresForStep = async function(stepNum) {
     const modal = document.getElementById('apqpModal');
@@ -1649,37 +1714,44 @@ window.openAPQPFailuresForStep = async function(stepNum) {
     if(sub) sub.textContent = `Creator Dashboard | WES Step ${stepNum}`;
     if(body) body.innerHTML = '<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-circle-notch fa-spin text-2xl mr-2"></i> Loading failure database...</div>';
 
+    window._drillState.stepNum = stepNum;
+    updateAPQPBreadcrumbs('fmea');
+
     try {
         let failures = [];
+        let cpData = [];
+        const gid = creatorMeta.gspasId;
         
-        // Priority 1: Use GSPAS FMEA data if it exists in the cached WES data
-        if (currentWESData && currentWESData.fmea && currentWESData.fmea.length > 0) {
-            failures = currentWESData.fmea
-                .filter(f => String(f.elem_no) === String(stepNum))
-                .map(f => ({
-                    PFMEA_ID: f.fmea_id || f._id,
-                    Failure_Mode: f.failure_mode || "Unknown",
-                    Effect: (f.effects || []).join("; "),
-                    Severity: f.severity || 0,
-                    SC: f.rpn > 50 ? "YES" : "No",
-                    _isGSPAS: true
-                }));
+        // Fetch all technical data (FMEA and CP)
+        if (gid) {
+           const [fResp, cResp] = await Promise.all([
+               apiFetch(`/apqp/failure-modes-by-step?wes_no=${currentWESData?.wes_number || ''}&step=${stepNum}`),
+               apiFetch(`/apqp/controls/${gid}`) 
+           ]);
+           if (fResp.ok) failures = await fResp.json();
+           if (cResp.ok) cpData = await cResp.json();
         }
 
-        // Priority 2: Fallback fetch (Workbook source)
-        if (failures.length === 0) {
-            // We use the wes_number or currentVideoId if available
-            const resp = await apiFetch(`/apqp/failure-modes-by-step?wes_no=${currentWESData?.wes_number || ''}&step=${stepNum}`);
-            if (resp.ok) failures = await resp.json();
+        window._apqpData = { fmea: failures, cp: cpData };
+        window._currentStepFailures = failures;
+
+        // Prepend AI Suggestions
+        const step = wesSteps.find(s => String(s.stepnumber) === String(stepNum));
+        const aiFailures = (step && step.ai_pfmea && step.ai_pfmea[currentLanguage]) ? step.ai_pfmea[currentLanguage] : [];
+
+        if (aiFailures.length > 0) {
+            failures = aiFailures.map((f, i) => ({
+                PFMEA_ID: `AI_${stepNum}_${i}`,
+                Failure_Mode: `✨ AI: ${f.failure_mode}`,
+                Effect: f.effect,
+                Severity: f.severity,
+                SC: "AI Suggestion",
+                _isAI: true,
+                _original: f
+            })).concat(failures);
         }
 
         window._currentStepFailures = failures;
-
-        if (!failures || failures.length === 0) {
-            if(body) body.innerHTML = `<div style="color:#64748b;text-align:center;padding:32px;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No matching Risk/PFMEA data found for Step ${stepNum}.</div>`;
-            return;
-        }
-
         renderFailureModesTable();
     } catch (err) {
         if(body) body.innerHTML = `<div style="color:#b91c1c;text-align:center;padding:32px;">Failed connecting to process safety data source.</div>`;

@@ -6,8 +6,8 @@ Run from backend folder: python seed_stations_19_25.py
 Adds:
   - Stations 19-25 (STATION 19 ... STATION 25)
   - 5 operators per new station (reusing same OPERATOR_NAMES, new QPS IDs)
-  - 5 planned WES *elements* per station (no video — "planned process")
-  - GSPAS assignments (cycling through existing GSPAS-2026-001..004)
+  - 5 planned WES *elements* per station (no video � "planned process")
+  - gspas assignments (cycling through existing gspas-2026-001..004)
   - Operator user-accounts in users collection (with qps_id tag)
 """
 
@@ -53,16 +53,16 @@ async def seed():
     print(f"  ADDING STATIONS 19-25 to {DB_NAME}")
     print(f"{'='*60}\n")
 
-    # ── Fetch existing GSPAS IDs ──────────────────────────────────
+    # -- Fetch existing gspas IDs ----------------------------------
     gspas_list = await db.gspas.find({}).to_list(None)
     if not gspas_list:
-        print("  ❌ No GSPAS found in DB — run seed_db.py first!")
+        print("  ? No gspas found in DB � run seed_db.py first!")
         client.close()
         return
     gspas_ids = [g["_id"] for g in gspas_list]
-    print(f"  Found {len(gspas_ids)} GSPAS entries")
+    print(f"  Found {len(gspas_ids)} gspas entries")
 
-    # ── Fetch creator user_id for uploaded_by reference ───────────
+    # -- Fetch creator user_id for uploaded_by reference -----------
     creator = await db.users.find_one({"role": "creator"})
     creator_id = str(creator["_id"]) if creator else "unknown"
 
@@ -74,13 +74,13 @@ async def seed():
         # Check if station already exists
         existing = await db.stations.find_one({"station_number": f"ST-{st_num:03d}"})
         if existing:
-            print(f"  ⚠️  Station ST-{st_num:03d} already exists, skipping")
+            print(f"  ??  Station ST-{st_num:03d} already exists, skipping")
             continue
 
         line  = "Line C"
         gspas = gspas_ids[(st_num - 1) % len(gspas_ids)]
 
-        # ── Insert station ──
+        # -- Insert station --
         r_st = await db.stations.insert_one({
             "station_number": f"ST-{st_num:03d}",
             "station_name":   st_name,
@@ -92,15 +92,15 @@ async def seed():
         })
         station_id = r_st.inserted_id
         total_stations += 1
-        print(f"\n  ✅ Created Station ST-{st_num:03d} — {st_name}")
+        print(f"\n  ? Created Station ST-{st_num:03d} � {st_name}")
 
-        # ── Insert 5 operators per station ──
+        # -- Insert 5 operators per station --
         for oi, (fname, pno) in enumerate(OPERATOR_NAMES):
             qps_id = f"QPS-{st_num:02d}-{oi+1:02d}"
 
             # Check for duplicate QPS
             if await db.operators.find_one({"qps_id": qps_id}):
-                print(f"     ⚠️  QPS {qps_id} exists, skipping")
+                print(f"     ??  QPS {qps_id} exists, skipping")
                 continue
 
             # Create user account for operator (with qps_id tag)
@@ -135,17 +135,17 @@ async def seed():
                 "created_at":          datetime.utcnow(),
             })
             total_operators += 1
-            print(f"     ✅ Operator {qps_id} — {fname}  (login: {uname} / operator123)")
+            print(f"     ? Operator {qps_id} � {fname}  (login: {uname} / operator123)")
 
-        # ── Insert 5 planned WES elements (no video) ──
+        # -- Insert 5 planned WES elements (no video) --
         for wi, proc_name in enumerate(WES_PROCESS_NAMES):
             wes_no   = f"WES-{st_num:02d}-{wi+1:02d}"
             elem_no  = f"ELEM-{st_num:02d}-{wi+1:02d}"
-            desc     = f"{st_name} — {proc_name}"
+            desc     = f"{st_name} � {proc_name}"
 
             # Skip if element already exists
             if await db.elements.find_one({"wes_number": wes_no}):
-                print(f"     ⚠️  WES {wes_no} already exists, skipping")
+                print(f"     ??  WES {wes_no} already exists, skipping")
                 continue
 
             r_elem = await db.elements.insert_one({
@@ -158,10 +158,10 @@ async def seed():
                 "department":       "Assembly",
                 "area":             "Body",
                 "care_point":       f"Ensure correct procedure for {proc_name}",
-                "has_video":        False,          # ← planned, no video yet
+                "has_video":        False,          # ? planned, no video yet
                 "has_fmea":         False,
                 "has_control_plan": False,
-                "planned":          True,           # ← marks as planned process
+                "planned":          True,           # ? marks as planned process
                 "status":           "Active",
                 "created_at":       datetime.utcnow(),
             })
@@ -175,7 +175,7 @@ async def seed():
             })
 
             total_elements += 1
-            print(f"     📋 Planned WES {wes_no} — {proc_name} (no video yet)")
+            print(f"     ?? Planned WES {wes_no} � {proc_name} (no video yet)")
 
     print(f"\n{'='*60}")
     print(f"  DONE!")
@@ -198,3 +198,4 @@ async def seed():
 
 if __name__ == "__main__":
     asyncio.run(seed())
+

@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime
 
@@ -43,3 +43,4 @@ async def restore_from_backup():
 
 if __name__ == "__main__":
     asyncio.run(restore_from_backup())
+

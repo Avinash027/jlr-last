@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 import openpyxl
 
 try:
@@ -14,3 +14,4 @@ try:
         
 except Exception as e:
     print(f"Error reading Excel: {e}")
+

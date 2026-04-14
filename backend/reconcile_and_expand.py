@@ -11,7 +11,7 @@ async def reconcile_data():
     client = AsyncIOMotorClient(os.getenv("MONGODB_URL", "mongodb://localhost:27017"))
     db = client[os.getenv("DB_NAME", "Manufacturing_ERP_Training")]
     
-    # ── 1. MAP OLD TO NEW ──────────────────────────────────────────────────
+    # -- 1. MAP OLD TO NEW --------------------------------------------------
     # Old codes were like "ST-001", new are "L1-ST-001"
     # Let's find all stations and create a mapping by core number
     all_stns = await db.stations.find().to_list(1000)
@@ -33,7 +33,7 @@ async def reconcile_data():
                 old_id_to_new_id[str(s["_id"])] = str(new_l1[target_code])
                 print(f"Mapping legacy {code} ({s['_id']}) -> {target_code} ({new_l1[target_code]})")
 
-    # ── 2. DATA MIGRATION ───────────────────────────────────────────────────
+    # -- 2. DATA MIGRATION ---------------------------------------------------
     collections_to_fix = [
         ("pfmea_records", "station_id"),
         ("station_element_map", "station_id"),
@@ -56,7 +56,7 @@ async def reconcile_data():
                 if target_st:
                     await db[coll_name].update_many({"station_id": new_id}, {"$set": {"station_number": target_st.get("station_code")}})
 
-    # ── 3. GENERATE LINE 2 STATIONS ─────────────────────────────────────────
+    # -- 3. GENERATE LINE 2 STATIONS -----------------------------------------
     print("\nGenerating Line 2 Stations...")
     l2_exists = await db.stations.count_documents({"line_code": "L2"})
     if l2_exists < 25:
@@ -83,7 +83,7 @@ async def reconcile_data():
     else:
         print("Line 2 already has stations.")
 
-    # ── 4. CLEANUP ──────────────────────────────────────────────────────────
+    # -- 4. CLEANUP ----------------------------------------------------------
     print("\nCleaning up orphaned/invalid stations...")
     # Delete stations with None/Empty code that are not L1
     await db.stations.delete_many({"station_code": None, "line_code": {"$ne": "L1"}})
@@ -96,3 +96,4 @@ async def reconcile_data():
 
 if __name__ == "__main__":
     asyncio.run(reconcile_data())
+

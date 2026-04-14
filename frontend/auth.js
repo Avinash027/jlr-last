@@ -1,4 +1,4 @@
-// API Base URL
+﻿// API Base URL
 const API_BASE = '';
 
 // Check if already logged in
@@ -164,7 +164,12 @@ if (document.getElementById('registerForm')) {
 }
 
 // Logout function (used in dashboard pages)
-function logout() {
+async function logout() {
+    try {
+        await apiFetch('/logout', { method: 'POST' });
+    } catch (e) {
+        console.error('Logout API failed:', e);
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     window.location.href = '/login';
