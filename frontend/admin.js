@@ -1,5 +1,5 @@
 /* ================================================================
-   ADMIN COMMAND CENTER — admin.js
+   ADMIN COMMAND CENTER â€” admin.js
    Super Admin Dashboard Logic
 ================================================================ */
 
@@ -52,15 +52,15 @@ function startClock() {
 
 // -- Panel navigation ----------------------------------------------
 const panelTitles = {
-    overview: { title: 'Admin Dashboard', breadcrumb: 'JLR WES › Super Admin › Overview' },
-    creator: { title: 'Creators', breadcrumb: 'JLR WES › Super Admin › Creators' },
-    approver: { title: 'Approvers', breadcrumb: 'JLR WES › Super Admin › Approvers' },
-    auditor: { title: 'Auditors', breadcrumb: 'JLR WES › Super Admin › Auditors' },
-    operators: { title: 'Operators', breadcrumb: 'JLR WES › Super Admin › Operators' },
-    workers: { title: 'Workers', breadcrumb: 'JLR WES › Super Admin › Workers' },
-    logs: { title: 'Activity Logs', breadcrumb: 'JLR WES › Super Admin › System Logs' },
-    videos: { title: 'All WES Videos', breadcrumb: 'JLR WES › Super Admin › Videos' },
-    stations: { title: 'Station Intelligence', breadcrumb: 'JLR WES › Super Admin › Stations' },
+    overview: { title: 'Admin Dashboard', breadcrumb: 'JLR WES â€º Super Admin â€º Overview' },
+    creator: { title: 'Creators', breadcrumb: 'JLR WES â€º Super Admin â€º Creators' },
+    approver: { title: 'Approvers', breadcrumb: 'JLR WES â€º Super Admin â€º Approvers' },
+    auditor: { title: 'Auditors', breadcrumb: 'JLR WES â€º Super Admin â€º Auditors' },
+    operators: { title: 'Operators', breadcrumb: 'JLR WES â€º Super Admin â€º Operators' },
+    workers: { title: 'Workers', breadcrumb: 'JLR WES â€º Super Admin â€º Workers' },
+    logs: { title: 'Activity Logs', breadcrumb: 'JLR WES â€º Super Admin â€º System Logs' },
+    videos: { title: 'All WES Videos', breadcrumb: 'JLR WES â€º Super Admin â€º Videos' },
+    stations: { title: 'Station Intelligence', breadcrumb: 'JLR WES â€º Super Admin â€º Stations' },
 };
 
 function showPanel(name) {
@@ -71,7 +71,7 @@ function showPanel(name) {
     panelEl.classList.add('active');
     const navEl = document.getElementById(`nav-${name}`);
     if (navEl) navEl.classList.add('active');
-    const meta = panelTitles[name] || { title: name, breadcrumb: `JLR WES › ${name}` };
+    const meta = panelTitles[name] || { title: name, breadcrumb: `JLR WES â€º ${name}` };
     document.getElementById('topBarTitle').textContent = meta.title;
     document.getElementById('topBarBreadcrumb').textContent = meta.breadcrumb;
     const roles = ['creator', 'approver', 'auditor'];
@@ -81,6 +81,7 @@ function showPanel(name) {
     if (name === 'logs' && !state.loaded.logs) loadLogsPanel();
     if (name === 'videos' && !state.loaded.videos) loadVideosPanel();
     if (name === 'stations' && !state.loaded.stations) loadStationsGrid();
+    if (name === 'proactive') loadProactivePanel();
 }
 
 // -- Toast ---------------------------------------------------------
@@ -100,7 +101,7 @@ async function adminLogout() {
 
 // -- Helpers -------------------------------------------------------
 function fmtDate(iso) {
-    if (!iso) return '—';
+    if (!iso) return 'â€”';
     try {
         return new Date(iso).toLocaleString('en-GB', {
             day: '2-digit', month: 'short', year: 'numeric',
@@ -153,8 +154,8 @@ function activityIconFor(action) {
 
 // -- Truncate text -------------------------------------------------
 function truncate(str, n = 80) {
-    if (!str) return '—';
-    return str.length > n ? str.substring(0, n) + '…' : str;
+    if (!str) return 'â€”';
+    return str.length > n ? str.substring(0, n) + 'â€¦' : str;
 }
 
 // -- Build activity item for role timeline -------------------------
@@ -240,7 +241,7 @@ function expandActivity(el, logJson) {
     if (log.wes_number && !log.changes && !log.comment) {
         html += `<div class="exp-section">
             <div class="exp-label">WES</div>
-            <div class="exp-content">${log.wes_number}${log.description ? ' — ' + log.description : ''}</div>
+            <div class="exp-content">${log.wes_number}${log.description ? ' â€” ' + log.description : ''}</div>
         </div>`;
     }
 
@@ -261,15 +262,15 @@ function buildOperatorCard(op) {
     const trainedLabel = op.trained_wes > 0
         ? `? ${op.trained_wes} trained`
         : '0 trained';
-    const stNum = op.station_number || '—';
+    const stNum = op.station_number || 'â€”';
 
     return `
     <div class="user-card role-user" id="card-${op._id}" data-name="${(op.full_name || op.username).toLowerCase()}">
         <div class="user-card-header">
             <div class="user-avatar avatar-user">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${op.full_name || '—'}</div>
-                <div class="user-username">@${op.username} · ${op.qps_id || ''}</div>
+                <div class="user-fullname">${op.full_name || 'â€”'}</div>
+                <div class="user-username">@${op.username} Â· ${op.qps_id || ''}</div>
             </div>
             <span class="user-role-badge badge-user" style="font-size:9px;background:rgba(245,158,11,.15);color:#fcd34d;border-color:rgba(245,158,11,.3)">${stNum}</span>
         </div>
@@ -287,7 +288,7 @@ function buildOperatorCard(op) {
             <button class="view-detail-btn" onclick="openUserDetail('${op._id}', 'operators')" style="margin:0;font-size:10px;padding:7px 4px">
                 <i class="fa-solid fa-eye"></i> View Activity
             </button>
-            <button class="view-detail-btn" onclick="openAssignModal('${op._id}', '${(op.full_name || op.username).replace(/'/g, '')}')" style="margin:0;font-size:10px;padding:7px 4px;background:rgba(245,158,11,0.12);color:#fcd34d;border-color:rgba(245,158,11,0.3)">
+            <button class="view-detail-btn" onclick="openOperatorAssignModal('${op._id}', '${(op.full_name || op.username).replace(/'/g, '')}')" style="margin:0;font-size:10px;padding:7px 4px;background:rgba(245,158,11,0.12);color:#fcd34d;border-color:rgba(245,158,11,0.3)">
                 <i class="fa-solid fa-thumbtack"></i> Assign
             </button>
         </div>
@@ -302,7 +303,7 @@ function buildWorkerCard(user, roleStats) {
         <div class="user-card-header">
             <div class="user-avatar avatar-user">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${user.full_name || '—'}</div>
+                <div class="user-fullname">${user.full_name || 'â€”'}</div>
                 <div class="user-username">@${user.username}</div>
             </div>
             <span class="user-role-badge badge-user">Worker</span>
@@ -332,7 +333,7 @@ function buildUserCard(user, roleStats) {
         <div class="user-card-header">
             <div class="user-avatar ${roleAvatarClass(role)}">${initials}</div>
             <div class="user-card-info">
-                <div class="user-fullname">${user.full_name || '—'}</div>
+                <div class="user-fullname">${user.full_name || 'â€”'}</div>
                 <div class="user-username">@${user.username}</div>
             </div>
             <span class="user-role-badge ${roleBadgeClass(role)}">${role}</span>
@@ -353,24 +354,24 @@ async function loadOverview() {
     try {
         const data = await api('/admin/overview');
 
-        document.getElementById('ov-total-users').textContent = data.total_users ?? '—';
-        document.getElementById('ov-total-videos').textContent = data.total_videos ?? '—';
-        document.getElementById('ov-total-edits').textContent = data.total_edits ?? '—';
-        document.getElementById('ov-total-comments').textContent = data.total_comments ?? '—';
-        document.getElementById('ov-flagged').textContent = data.flagged_issues ?? '—';
-        document.getElementById('ov-stations').textContent = data.total_stations ?? '—';
+        document.getElementById('ov-total-users').textContent = data.total_users ?? 'â€”';
+        document.getElementById('ov-total-videos').textContent = data.total_videos ?? 'â€”';
+        document.getElementById('ov-total-edits').textContent = data.total_edits ?? 'â€”';
+        document.getElementById('ov-total-comments').textContent = data.total_comments ?? 'â€”';
+        document.getElementById('ov-flagged').textContent = data.flagged_issues ?? 'â€”';
+        document.getElementById('ov-stations').textContent = data.total_stations ?? 'â€”';
 
         const roles = ['creator', 'approver', 'auditor'];
         roles.forEach(r => {
             const el = document.getElementById(`cnt-${r}`);
-            if (el) el.textContent = data.role_counts?.[r] ?? '—';
+            if (el) el.textContent = data.role_counts?.[r] ?? 'â€”';
         });
         const logsEl = document.getElementById('cnt-logs');
-        if (logsEl) logsEl.textContent = data.total_edits ?? '—';
+        if (logsEl) logsEl.textContent = data.total_edits ?? 'â€”';
         const vidsEl = document.getElementById('cnt-videos');
-        if (vidsEl) vidsEl.textContent = data.total_videos ?? '—';
+        if (vidsEl) vidsEl.textContent = data.total_videos ?? 'â€”';
 
-        document.getElementById('ov-users-change').textContent = `Roles: ${roles.map(r => data.role_counts?.[r] ?? 0).join(' · ')}`;
+        document.getElementById('ov-users-change').textContent = `Roles: ${roles.map(r => data.role_counts?.[r] ?? 0).join(' Â· ')}`;
         document.getElementById('ov-videos-change').textContent = `WES: ${data.total_videos ?? 0}`;
 
 
@@ -383,6 +384,7 @@ async function loadOverview() {
         } else {
             logsContainer.innerHTML = recentLogs.map(l => buildActivityItem(l, true)).join('');
         }
+        loadVolatilityRadar();
 
     } catch (err) {
         console.error('Overview load error:', err);
@@ -396,7 +398,7 @@ async function loadOperatorsPanel(force = false) {
     if (state.loaded.operators && !force) return;
     const grid = document.getElementById('grid-operators');
     if (!grid) return;
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading operators…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading operatorsâ€¦</span></div>`;
 
     try {
         const data = await api('/admin/operators-list');
@@ -424,7 +426,7 @@ async function loadWorkersPanel(force = false) {
     if (state.loaded.workers && !force) return;
     const grid = document.getElementById('grid-workers');
     if (!grid) return;
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading workers…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading workersâ€¦</span></div>`;
 
     try {
         const data = await api('/admin/workers-list');
@@ -450,7 +452,7 @@ async function loadWorkersPanel(force = false) {
 // -- ROLE PANEL (creator/approver/auditor) -------------------------
 async function loadRolePanel(role) {
     const grid = document.getElementById(`grid-${role}`);
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading ${role}s…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading ${role}sâ€¦</span></div>`;
 
     try {
         const data = await api(`/admin/users?role=${role}`);
@@ -536,7 +538,7 @@ async function openUserDetail(userId, role) {
         edits.forEach(e => timeline.push({
             ...e,
             action: `Edited WES step${e.step_number ? ' #' + e.step_number : ''}`,
-            description: `Edited step — WES: ${e.wes_number || '—'}`,
+            description: `Edited step â€” WES: ${e.wes_number || 'â€”'}`,
             sort_time: e.edited_at
         }));
 
@@ -550,7 +552,7 @@ async function openUserDetail(userId, role) {
         videos.forEach(v => timeline.push({
             ...v,
             action: '?? Uploaded / Created WES video',
-            description: `WES video created — ${v.wes_number || v.filename || '—'}`,
+            description: `WES video created â€” ${v.wes_number || v.filename || 'â€”'}`,
             sort_time: v.uploaded_at
         }));
 
@@ -585,7 +587,7 @@ function closeDetail(event) {
 // -- LOGS PANEL ----------------------------------------------------
 async function loadLogsPanel() {
     const container = document.getElementById('logs-container');
-    container.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading all activity logs…</span></div>`;
+    container.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading all activity logsâ€¦</span></div>`;
 
     try {
         const data = await api('/admin/edit-logs?limit=200');
@@ -614,13 +616,13 @@ function renderLogs(logs, container) {
 
     const rows = logs.map((l, i) => {
         const { icon } = activityIconFor(l.action || 'edit');
-        const wes = l.wes_number || '—';
-        const stepNum = l.step_number ? `Step ${l.step_number}` : '—';
-        const who = l.editor_name || l.username || '—';
+        const wes = l.wes_number || 'â€”';
+        const stepNum = l.step_number ? `Step ${l.step_number}` : 'â€”';
+        const who = l.editor_name || l.username || 'â€”';
         const when = timeAgo(l.edited_at || l.created_at);
 
         // Changed fields summary
-        let changedFields = '—';
+        let changedFields = 'â€”';
         if (l.changes && Object.keys(l.changes).length > 0) {
             changedFields = Object.keys(l.changes).map(k => `<span class="chip-field">${k}</span>`).join(' ');
         }
@@ -688,7 +690,7 @@ function openLogDetail(rowEl, idx) {
     if (log.step_number) html += `<div class="log-meta-item"><span class="log-meta-lbl">Step</span><span class="log-meta-val">#${log.step_number}</span></div>`;
     if (log.step_title) html += `<div class="log-meta-item"><span class="log-meta-lbl">Step Title</span><span class="log-meta-val">${truncate(log.step_title, 60)}</span></div>`;
     if (log.description) html += `<div class="log-meta-item"><span class="log-meta-lbl">Description</span><span class="log-meta-val">${truncate(log.description, 60)}</span></div>`;
-    html += `<div class="log-meta-item"><span class="log-meta-lbl">Edited by</span><span class="log-meta-val">${log.editor_name || log.username || '—'}</span></div>`;
+    html += `<div class="log-meta-item"><span class="log-meta-lbl">Edited by</span><span class="log-meta-val">${log.editor_name || log.username || 'â€”'}</span></div>`;
     html += `<div class="log-meta-item"><span class="log-meta-lbl">When</span><span class="log-meta-val">${fmtDate(log.edited_at)}</span></div>`;
     html += '</div>';
 
@@ -781,7 +783,7 @@ function renderVideoGrid(videos) {
             <div class="user-avatar avatar-creator" style="font-size:20px">??</div>
             <div class="user-card-info">
                 <div class="user-fullname">${v.wes_number || 'No WES #'}</div>
-                <div class="user-username" style="font-size:10px">${v.filename || '—'}</div>
+                <div class="user-username" style="font-size:10px">${v.filename || 'â€”'}</div>
             </div>
             <span style="font-size:11px;color:${sc};font-weight:700">${si} ${status}</span>
         </div>
@@ -801,7 +803,7 @@ function renderVideoGrid(videos) {
         </div>
         <div style="margin: 8px 0 6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap">
             ${station}
-            <span style="font-size:10px;color:#475569">by <span style="color:#a5b4fc">${v.uploaded_by || '—'}</span></span>
+            <span style="font-size:10px;color:#475569">by <span style="color:#a5b4fc">${v.uploaded_by || 'â€”'}</span></span>
         </div>
         <button class="view-detail-btn" style="margin-top:6px" onclick="openWESViewer('${v._id}', '${v.wes_number || 'WES'}')">
             ?? View Full WES
@@ -825,7 +827,7 @@ async function openWESViewer(videoId, wesNumber) {
     const body = document.getElementById('wesViewerBody');
     overlay.classList.add('open');
     document.getElementById('wesViewerTitle').textContent = `?? ${wesNumber}`;
-    body.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading WES data…</span></div>`;
+    body.innerHTML = `<div class="loading-state"><div class="spinner"></div><span class="loading-text">Loading WES dataâ€¦</span></div>`;
 
     try {
         const wes = await api(`/admin/video-detail/${videoId}`);
@@ -848,13 +850,13 @@ function renderWESViewer(wes, container) {
     let html = `
     <div class="wes-meta-header">
         <div class="wes-meta-grid">
-            <div class="wes-meta-item"><span class="wes-meta-lbl">WES Number</span><span class="wes-meta-val wes-num-big">${wes.wes_number || '—'}</span></div>
-            <div class="wes-meta-item"><span class="wes-meta-lbl">Station</span><span class="wes-meta-val">${wes.station_number || '—'}${wes.station_name ? ' · ' + wes.station_name : ''}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">WES Number</span><span class="wes-meta-val wes-num-big">${wes.wes_number || 'â€”'}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">Station</span><span class="wes-meta-val">${wes.station_number || 'â€”'}${wes.station_name ? ' Â· ' + wes.station_name : ''}</span></div>
             <div class="wes-meta-item"><span class="wes-meta-lbl">Language</span><span class="wes-meta-val">${wes.detected_language || 'multilingual'}</span></div>
             <div class="wes-meta-item"><span class="wes-meta-lbl">Status</span><span class="wes-meta-val" style="color:${sc}">? ${wes.review_status || 'pending'}</span></div>
-            <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded By</span><span class="wes-meta-val">${wes.uploaded_by || '—'}</span></div>
+            <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded By</span><span class="wes-meta-val">${wes.uploaded_by || 'â€”'}</span></div>
             <div class="wes-meta-item"><span class="wes-meta-lbl">Uploaded At</span><span class="wes-meta-val">${fmtDate(wes.uploaded_at)}</span></div>
-            <div class="wes-meta-item" style="grid-column:1/-1"><span class="wes-meta-lbl">Description</span><span class="wes-meta-val" style="color:#e2e8f0">${wes.description || '—'}</span></div>
+            <div class="wes-meta-item" style="grid-column:1/-1"><span class="wes-meta-lbl">Description</span><span class="wes-meta-val" style="color:#e2e8f0">${wes.description || 'â€”'}</span></div>
         </div>
         <div class="wes-step-count-badge">${wes.step_count} Steps</div>
     </div>`;
@@ -880,7 +882,7 @@ function renderWESViewer(wes, container) {
                         <span class="comment-flag">${c.is_flagged ? '??' : '??'}</span>
                         <div>
                             <div class="comment-text">"${c.comment}"</div>
-                            <div class="comment-meta">by ${c.by} · ${fmtDate(c.created_at)}</div>
+                            <div class="comment-meta">by ${c.by} Â· ${fmtDate(c.created_at)}</div>
                         </div>
                     </div>`).join('')}
                 </div>`
@@ -939,6 +941,176 @@ function handleLogout() {
 }
 
 // ================================================================
+//  PROACTIVE CHANGE MANAGEMENT
+// ================================================================
+
+async function loadProactivePanel() {
+    state.loaded.proactive = true;
+    const tbody = document.getElementById('proactive-requests-tbody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:40px;"><div class="spinner"></div></td></tr>';
+    
+    try {
+        const reqs = await api('/admin/change-requests');
+        if (!reqs || reqs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:40px; color:var(--text-muted);">No pending changes detected.</td></tr>';
+            document.getElementById('proactive-count').style.display = 'none';
+            return;
+        }
+        
+        const pendingCount = reqs.filter(r => r.status === 'pending').length;
+        if (pendingCount > 0) {
+            document.getElementById('proactive-count').textContent = pendingCount;
+            document.getElementById('proactive-count').style.display = 'inline-flex';
+        } else {
+            document.getElementById('proactive-count').style.display = 'none';
+        }
+
+        tbody.innerHTML = reqs.map(r => `
+            <tr>
+                <td><span style="font-weight:700; color:var(--accent-4)">${r.gspas_number || 'UNKNOWN'}</span></td>
+                <td><span class="status-badge" style="background:rgba(99,102,241,0.1); color:#6366f1;">V${r.version || '1.0'}</span></td>
+                <td><div style="font-size:12px; color:var(--text-main)">${fmtDate(r.submitted_at)}</div><div style="font-size:10px; color:var(--text-muted)">by ${r.submitted_by}</div></td>
+                <td>
+                    <div style="display:flex; gap:6px;">
+                        ${r.changes.added?.length ? `<span class="volatility-badge tag-added">+${r.changes.added.length}</span>` : ''}
+                        ${r.changes.removed?.length ? `<span class="volatility-badge tag-removed">-${r.changes.removed.length}</span>` : ''}
+                        ${r.changes.modified?.length ? `<span class="volatility-badge tag-mod">?${r.changes.modified.length}</span>` : ''}
+                    </div>
+                </td>
+                <td><span class="status-badge ${r.status === 'pending' ? 'status-pending' : 'status-complete'}">${r.status.toUpperCase()}</span></td>
+                <td>
+                    ${r.status === 'pending' ? 
+                        `<button class="md-add-btn" onclick="openDiffModal('${r._id}')" style="padding:6px 12px; font-size:11px;">Review Diff</button>` : 
+                        `<div style="font-size:11px; color:var(--text-muted)">Reviewed by ${r.reviewed_by}</div>`
+                    }
+                </td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:40px; color:var(--red);">Error: ${err.message}</td></tr>`;
+    }
+}
+
+async function loadVolatilityRadar() {
+    const container = document.getElementById('volatility-container');
+    try {
+        const data = await api('/admin/analytics/volatility');
+        if (!data || data.length === 0) {
+            container.innerHTML = '<div style="grid-column: 1/-1; padding: 40px; text-align:center; color:var(--text-muted);">No volatility detected in last 30 days.</div>';
+            return;
+        }
+        
+        container.innerHTML = data.map(r => `
+            <div class="volatility-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                    <div>
+                        <div style="font-weight:800; font-size:15px; color:var(--text-main);">${r.gspas_number}</div>
+                        <div style="font-size:11px; color:var(--text-muted);">Last Change: ${fmtDate(r.last_change)}</div>
+                    </div>
+                    <span class="volatility-badge volatility-${r.risk_level}">${r.risk_level} RISK</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="flex:1; height:4px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">
+                        <div style="width:${Math.min(r.change_count * 20, 100)}%; height:100%; background:${r.risk_level === 'high' ? 'var(--red)' : 'var(--gold)'}"></div>
+                    </div>
+                    <div style="font-size:12px; font-weight:700;">${r.change_count} UPDATES</div>
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<div style="grid-column: 1/-1; padding: 20px; color:var(--red);">Failed to load radar: ${err.message}</div>`;
+    }
+}
+
+async function openDiffModal(requestId) {
+    const overlay = document.getElementById('diffModalOverlay');
+    const container = document.getElementById('diffDataContainer');
+    overlay.style.display = 'flex';
+    container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:50px;"><div class="spinner"></div></div>';
+    
+    try {
+        const reqs = await api('/admin/change-requests');
+        const req = reqs.find(r => r._id === requestId);
+        if (!req) throw new Error('Request details not found');
+        
+        const changes = req.changes;
+        let html = '';
+        
+        // Build the Diff View
+        html += `<div class="diff-side">
+                    <div class="diff-header">Current State (WES)</div>
+                    ${changes.removed.length === 0 && changes.modified.length === 0 ? 
+                        '<div style="color:var(--text-muted); font-size:12px">No steps affected/removed</div>' : ''}
+                    ${changes.removed.map(e => `
+                        <div class="diff-item diff-removed">
+                            <span class="diff-tag tag-removed">REMOVED</span>
+                            <strong>${e.elem_no}</strong>: ${e.elem_text}
+                        </div>
+                    `).join('')}
+                    ${changes.modified.map(m => `
+                        <div class="diff-item diff-modified">
+                            <span class="diff-tag tag-mod">OLD</span>
+                            <strong>${m.old.elem_no}</strong>: ${m.old.elem_text}
+                        </div>
+                    `).join('')}
+                 </div>`;
+                 
+        html += `<div class="diff-side">
+                    <div class="diff-header">Proposed Changes (GSPAS)</div>
+                    ${changes.added.length === 0 && changes.modified.length === 0 ? 
+                        '<div style="color:var(--text-muted); font-size:12px">No steps added/modified</div>' : ''}
+                    ${changes.added.map(e => `
+                        <div class="diff-item diff-added">
+                            <span class="diff-tag tag-added">NEW</span>
+                            <strong>${e.elem_no}</strong>: ${e.elem_text}
+                        </div>
+                    `).join('')}
+                    ${changes.modified.map(m => `
+                        <div class="diff-item diff-modified">
+                            <span class="diff-tag tag-mod">NEW</span>
+                            <strong>${m.new.elem_no}</strong>: ${m.new.elem_text}
+                        </div>
+                    `).join('')}
+                 </div>`;
+        
+        container.innerHTML = html;
+        
+        document.getElementById('btn-approve-change').onclick = () => approveChangeRequest(requestId);
+    } catch (err) {
+        container.innerHTML = `<div style="grid-column: 1/-1; padding: 40px; color:var(--red); text-align:center;">Error: ${err.message}</div>`;
+    }
+}
+
+async function closeDiffModal(e) {
+    if (e.target.id === 'diffModalOverlay' || e.target.className === 'detail-close' || e.target.className === 'md-modal-cancel') {
+        document.getElementById('diffModalOverlay').style.display = 'none';
+    }
+}
+
+async function approveChangeRequest(requestId) {
+    const btn = document.getElementById('btn-approve-change');
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Approving...';
+    
+    try {
+        const comments = prompt('Any comments for this approval?', 'Engineering update approved.');
+        await api(`/admin/change-requests/${requestId}/approve`, {
+            method: 'POST',
+            body: JSON.stringify({ comments: comments || 'Approved' })
+        });
+        showToast('Change Request Approved!', '?');
+        document.getElementById('diffModalOverlay').style.display = 'none';
+        loadProactivePanel();
+    } catch (err) {
+        showToast(err.message, '?');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+    }
+}
+
+// ================================================================
 //  STATION INTELLIGENCE
 // ================================================================
 
@@ -948,7 +1120,7 @@ const healthBarColor = { healthy: '#10b981', warning: '#ef4444', 'in-progress': 
 async function loadStationsGrid(force = false) {
     if (state.loaded.stations && !force) return;
     const grid = document.getElementById('stationGrid');
-    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading station intelligence…</span></div>`;
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div><span class="loading-text">Loading station intelligenceâ€¦</span></div>`;
     document.getElementById('stationDetailPane').style.display = 'none';
 
     try {
@@ -1024,7 +1196,7 @@ async function openStationDetail(stationId, stationNum) {
 
     const pane = document.getElementById('stationDetailPane');
     pane.style.display = 'block';
-    pane.innerHTML = `<div class="station-detail-pane"><div class="loading-state" style="padding:30px"><div class="spinner"></div><span class="loading-text">Loading ${stationNum} intelligence…</span></div></div>`;
+    pane.innerHTML = `<div class="station-detail-pane"><div class="loading-state" style="padding:30px"><div class="spinner"></div><span class="loading-text">Loading ${stationNum} intelligenceâ€¦</span></div></div>`;
 
     // Scroll to detail pane
     setTimeout(() => pane.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
@@ -1050,8 +1222,8 @@ function renderStationDetail(data) {
     <div class="station-detail-pane">
         <div class="station-detail-header">
             <div>
-                <div class="station-detail-title">?? ${st.station_number} — ${st.station_name}</div>
-                <div class="station-detail-sub">${st.line} · ${st.area} · ${st.status}</div>
+                <div class="station-detail-title">?? ${st.station_number} â€” ${st.station_name}</div>
+                <div class="station-detail-sub">${st.line} Â· ${st.area} Â· ${st.status}</div>
             </div>
             <div class="station-summary-chips">
                 <span class="ssum-chip ssum-total">?? ${sm.total_processes} Total WES</span>
@@ -1074,7 +1246,7 @@ function renderStationDetail(data) {
                         <div class="gspas-icon">??</div>
                         <div>
                             <div class="gspas-label">${gspas.gspas_number}</div>
-                            <div class="gspas-meta">${gspas.model} ${gspas.variant} · ${gspas.revision}</div>
+                            <div class="gspas-meta">${gspas.model} ${gspas.variant} Â· ${gspas.revision}</div>
                         </div>
                     </div>
                     <div class="gspas-right">
@@ -1099,7 +1271,7 @@ function renderStationDetail(data) {
                                 <div class="qps-icon">??</div>
                                 <div>
                                     <div class="qps-id-label">${qps.qps_id}</div>
-                                    <div class="qps-name">${qps.operator_name} · ${qps.qualification_level}</div>
+                                    <div class="qps-name">${qps.operator_name} Â· ${qps.qualification_level}</div>
                                 </div>
                             </div>
                             <div class="qps-right">
@@ -1129,13 +1301,13 @@ function renderStationDetail(data) {
                             const trainPct = wes.training_pct || 0;
                             const trainLabel = wes.has_video
                                 ? `${wes.trained_users}/${wes.total_users}`
-                                : `—`;
+                                : `â€”`;
 
                             const auditCell = wes.has_video
                                 ? (wes.audit_status === 'fully_audited' ? '? Audited'
                                     : wes.audit_status === 'partially_audited' ? '?? Partial'
                                         : '? Not audited')
-                                : '—';
+                                : 'â€”';
 
                             const auditStyle = wes.audit_status === 'fully_audited'
                                 ? 'color:#10b981'
@@ -1144,7 +1316,7 @@ function renderStationDetail(data) {
 
                             const flagCell = wes.flagged_count > 0
                                 ? `?? ${wes.flagged_count}`
-                                : `<span style="color:#334155">—</span>`;
+                                : `<span style="color:#334155">â€”</span>`;
 
                             const opTrainIcon = wes.op_trained
                                 ? `<span title="This operator trained" style="color:#10b981;margin-left:3px;font-size:10px">?</span>`
@@ -1160,7 +1332,7 @@ function renderStationDetail(data) {
                                 <div class="wes-training-cell">
                                     ${wes.has_video ? `
                                     <div class="train-bar"><div class="train-bar-fill" style="width:${trainPct}%"></div></div>
-                                    <span class="train-pct">${trainLabel}</span>` : `<span class="train-pct">—</span>`}
+                                    <span class="train-pct">${trainLabel}</span>` : `<span class="train-pct">â€”</span>`}
                                 </div>
                                 <div class="wes-audit-cell" style="${auditStyle}">${auditCell}</div>
                                 <div class="wes-flag-cell">${flagCell}</div>
@@ -1199,7 +1371,7 @@ function toggleQps(id) {
 }
 
 // -----------------------------------------------------------
-//  ASSIGN MODAL — 3-step wizard
+//  ASSIGN MODAL â€” 3-step wizard
 // -----------------------------------------------------------
 let _assignModalOperatorId = null;
 let _assignModalOperatorName = '';
@@ -1208,7 +1380,7 @@ let _assignSelectedStations = new Set(); // station ids selected in step 1
 let _assignSelectedQPS = [];           // [{station_id, qps_id}]
 let _assignSelectedWorkingStations = new Set();
 
-async function openAssignModal(operatorId, operatorName) {
+async function openOperatorAssignModal(operatorId, operatorName) {
     _assignModalOperatorId = operatorId;
     _assignModalOperatorName = operatorName;
     _assignSelectedStations = new Set();
@@ -1250,7 +1422,7 @@ async function openAssignModal(operatorId, operatorName) {
 
 function _buildAssignModalHTML() {
     return `
-    <div class="assign-modal-backdrop" onclick="closeAssignModal(event)">
+    <div class="assign-modal-backdrop" onclick="closeOperatorAssignModal(event)">
         <div class="assign-modal-inner" onclick="event.stopPropagation()">
             <!-- content injected by step renders -->
         </div>
@@ -1280,17 +1452,17 @@ function _renderAssignStep1() {
     inner.innerHTML = `
     <div class="assign-modal-header">
         <div>
-            <div class="assign-modal-title">?? Assign — ${_assignModalOperatorName}</div>
-            <div class="assign-modal-sub">Step 1 of 2 — Select Training Stations</div>
+            <div class="assign-modal-title">?? Assign â€” ${_assignModalOperatorName}</div>
+            <div class="assign-modal-sub">Step 1 of 2 â€” Select Training Stations</div>
         </div>
-        <button onclick="closeAssignModal()" class="assign-close-btn">?</button>
+        <button onclick="closeOperatorAssignModal()" class="assign-close-btn">?</button>
     </div>
     <div class="assign-step-body">
         <div class="assign-section-label">Select stations to assign for training</div>
         <div class="assign-check-grid">${stationsHtml}</div>
     </div>
     <div class="assign-modal-footer">
-        <button onclick="closeAssignModal()" class="assign-btn-cancel">Cancel</button>
+        <button onclick="closeOperatorAssignModal()" class="assign-btn-cancel">Cancel</button>
         <button onclick="_renderAssignStep2()" class="assign-btn-next">Next ?</button>
     </div>`;
 }
@@ -1317,7 +1489,7 @@ function _renderAssignStep2() {
     let qpsHtml = '';
     selectedStObjs.forEach(st => {
         qpsHtml += `<div class="assign-sub-section">
-            <div class="assign-sub-label">${st.station_number} — ${st.station_name}</div>
+            <div class="assign-sub-label">${st.station_number} â€” ${st.station_name}</div>
             <div class="assign-check-grid">
             ${(st.qps_list || []).map(q => {
             const key = `${st.id}||${q.qps_id}`;
@@ -1349,10 +1521,10 @@ function _renderAssignStep2() {
     inner.innerHTML = `
     <div class="assign-modal-header">
         <div>
-            <div class="assign-modal-title">?? Assign — ${_assignModalOperatorName}</div>
-            <div class="assign-modal-sub">Step 2 of 2 — Select QPS, Working Station & Deadline</div>
+            <div class="assign-modal-title">?? Assign â€” ${_assignModalOperatorName}</div>
+            <div class="assign-modal-sub">Step 2 of 2 â€” Select QPS, Working Station & Deadline</div>
         </div>
-        <button onclick="closeAssignModal()" class="assign-close-btn">?</button>
+        <button onclick="closeOperatorAssignModal()" class="assign-close-btn">?</button>
     </div>
     <div class="assign-step-body">
         ${selectedStObjs.length === 0
@@ -1388,7 +1560,7 @@ async function submitAssignment() {
     const deadline = deadlineEl && deadlineEl.value ? deadlineEl.value + 'T00:00:00' : null;
 
     const btn = document.querySelector('#assignModal .assign-btn-next');
-    if (btn) { btn.disabled = true; btn.textContent = '? Saving…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '? Savingâ€¦'; }
 
     try {
         await api('/admin/assign-operator', {
@@ -1400,7 +1572,7 @@ async function submitAssignment() {
                 deadline,
             }),
         });
-        closeAssignModal();
+        closeOperatorAssignModal();
         showToast(`? Assigned ${qpsSelections.length} QPS to ${_assignModalOperatorName}`, '??');
         // Refresh operators panel to show updated counts
         state.loaded.operators = false;
@@ -1411,7 +1583,7 @@ async function submitAssignment() {
     }
 }
 
-function closeAssignModal(event) {
+function closeOperatorAssignModal(event) {
     if (event && event.target !== document.querySelector('#assignModal .assign-modal-backdrop')) return;
     const m = document.getElementById('assignModal');
     if (m) m.style.display = 'none';

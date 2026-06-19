@@ -1636,6 +1636,96 @@ async def get_video_full(video_id: str, current_user: dict = Depends(get_current
     elements_col = get_elements_collection()
     stations_col = get_stations_collection()
 
+    # Support virtual WES identifiers (virtual:<gspas_id>) for creator pre-upload flow.
+    if isinstance(video_id, str) and video_id.startswith("virtual:"):
+        from database import get_database
+        db = get_database()
+        gid = (video_id.split(":", 1)[1] or "").strip()
+        if not gid:
+            raise HTTPException(status_code=400, detail="Invalid virtual WES id")
+
+        gspas = await db.gspas.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+        if not gspas:
+            gspas = await db.gspas.find_one({"_id": gid})
+        if not gspas:
+            raise HTTPException(status_code=404, detail=f"GSPAS not found for virtual id={video_id}")
+
+        gid_or = [{"gspas_id": gid}]
+        if ObjectId.is_valid(gid):
+            gid_or.append({"gspas_id": ObjectId(gid)})
+        elements = await db.gspas_elements_v2.find({"$or": gid_or}).sort("sort_no", 1).to_list(1000)
+
+        steps = []
+        for i, e in enumerate(elements):
+            elem_no = e.get("elem_no") or str(i + 1).zfill(4)
+            elem_text = e.get("elem_text") or e.get("element_text") or ""
+            steps.append({
+                "_id": f"virtual-{gid}-{i+1}",
+                "step_number": elem_no,
+                "what": elem_text,
+                "how": "",
+                "why": "",
+                "start_time": 0,
+                "end_time": 0,
+                "segment_video_path": "",
+                "thumbnail_path": "",
+                "elem_no": elem_no
+            })
+
+        station = None
+        station_id = ""
+        qps_id = ""
+        map_doc = await db.gspas_station_map.find_one({
+            "$and": [
+                {"$or": gid_or},
+                {"status": {"$in": ["active", "draft"]}}
+            ]
+        }, sort=[("sequence", 1)])
+        if map_doc:
+            sid = map_doc.get("station_id")
+            station_id = str(sid) if sid else ""
+            if sid and ObjectId.is_valid(str(sid)):
+                station = await db.stations.find_one({"_id": ObjectId(str(sid))})
+            elif sid:
+                station = await db.stations.find_one({"_id": sid})
+            if not station and station_id:
+                station = await db.stations.find_one({"_id": station_id})
+
+            opid = str(map_doc.get("operator_id") or "")
+            if opid:
+                op = await db.operators.find_one({"_id": ObjectId(opid)}) if ObjectId.is_valid(opid) else None
+                if not op:
+                    op = await db.operators.find_one({"user_id": opid})
+                if op:
+                    qps_id = op.get("qps_id", "")
+
+        return {
+            "id": "",
+            "wes_number": gspas.get("gspas_number", ""),
+            "description": gspas.get("process_title", ""),
+            "station_id": station_id,
+            "station_number": (station.get("station_code") or station.get("station_number", "")) if station else "",
+            "station_name": (station.get("name") or station.get("station_name", "")) if station else "",
+            "qps_id": qps_id,
+            "gspas_id": gid,
+            "department": "",
+            "area": "",
+            "model": gspas.get("model_code", ""),
+            "spec": "",
+            "tool": "",
+            "attachment": "",
+            "nom": "",
+            "var_field": "",
+            "care_point": "",
+            "video_path": "",
+            "vtt_path": "",
+            "transcript": "",
+            "transcript_translations": {},
+            "detected_language": "en",
+            "uploaded_at": "",
+            "steps": steps
+        }
+
     video = None
     # -- Try 1: lookup by video _id --
     try:
@@ -2046,16 +2136,24 @@ async def erp_delete_gspas(gspas_id: str, current_user: dict = Depends(get_curre
     return {"status": "success", "message": f"Record {gno} archived successfully"}
 
 @app.get("/erp/stations")
-async def get_stations(current_user: dict = Depends(get_current_user)):
+async def get_stations(line_code: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     stations_col = get_stations_collection()
-    stations = await stations_col.find({"status": "Active"}).sort("station_number", 1).to_list(None)
+    query = {}
+    if line_code:
+        query["$or"] = [{"line": line_code}, {"line_code": line_code}]
+    stations = await stations_col.find(query).sort("station_number", 1).to_list(None)
     result = []
     for s in stations:
         result.append({
             "id":             str(s["_id"]),
+            "_id":            str(s["_id"]),
+            "station_id":     str(s["_id"]),
             "station_number": s.get("station_number", ""),
+            "station_code":   s.get("station_code", s.get("station_number", "")),
             "station_name":   s.get("station_name", ""),
+            "name":           s.get("name", s.get("station_name", "")),
             "line":           s.get("line", ""),
+            "line_code":      s.get("line_code", s.get("line", "")),
             "area":           s.get("area", ""),
             "status":         s.get("status", "Active"),
         })
@@ -2065,13 +2163,20 @@ async def get_stations(current_user: dict = Depends(get_current_user)):
 @app.get("/erp/stations/{station_id}/operators")
 async def get_station_operators(station_id: str, current_user: dict = Depends(get_current_user)):
     operators_col = get_operators_collection()
-    operators = await operators_col.find({"station_id": station_id}).sort("qps_id", 1).to_list(None)
+    st = await get_stations_collection().find_one({"_id": ObjectId(station_id)}) if ObjectId.is_valid(station_id) else None
+    or_conds = [{"station_id": station_id}, {"working_station_ids": station_id}]
+    if st:
+        if st.get("station_number"):
+            or_conds.append({"station_number": st["station_number"]})
+        if st.get("station_code"):
+            or_conds.append({"station_code": st["station_code"]})
+    operators = await operators_col.find({"$or": or_conds}).sort("qps_id", 1).to_list(None)
     result = []
     for op in operators:
         result.append({
             "id":                  str(op["_id"]),
             "qps_id":              op.get("qps_id", ""),
-            "name":                op.get("name", ""),
+            "name":                op.get("operator_name", op.get("name", "")),
             "pno":                 op.get("pno", ""),
             "qualification_level": op.get("qualification_level", ""),
             "status":              op.get("status", "Active"),
@@ -2081,84 +2186,144 @@ async def get_station_operators(station_id: str, current_user: dict = Depends(ge
 
 @app.get("/erp/operators/{operator_id}/wes")
 async def get_operator_wes(operator_id: str, current_user: dict = Depends(get_current_user)):
-    operators_col = get_operators_collection()
     try:
-        op = await operators_col.find_one({"_id": ObjectId(operator_id)})
-    except Exception:
-        op = None
+        operators_col = get_operators_collection()
+        op = await operators_col.find_one(
+            {"_id": ObjectId(operator_id) if ObjectId.is_valid(operator_id) else operator_id}
+        )
+        if not op:
+            raise HTTPException(status_code=404, detail="Operator not found")
 
-    if not op:
-        raise HTTPException(status_code=404, detail="Operator not found")
+        op_qps = op.get("qps_id", "")
+        station_id = op.get("station_id", "")
+        if not station_id and op.get("user_id"):
+            assignment = await get_operator_assignments_collection().find_one(
+                {"operator_user_id": str(op.get("user_id")), "qps_id": op_qps}
+            )
+            if assignment:
+                station_id = assignment.get("station_id", "")
+        if not station_id:
+            raise HTTPException(status_code=400, detail="Operator has no station assignment")
 
-    station_id    = op.get("station_id", "")
-    elements_col  = get_elements_collection()
-    videos_col    = get_videos_collection()
-    sem_col       = get_station_element_map_collection()
+        station_variants = [station_id]
+        if isinstance(station_id, str) and ObjectId.is_valid(station_id):
+            station_variants.append(ObjectId(station_id))
+        if isinstance(station_id, ObjectId):
+            station_variants.append(str(station_id))
 
-    mappings    = await sem_col.find({"station_id": station_id}).to_list(None)
-    element_ids = [m["element_id"] for m in mappings]
+        gspas_map_col = get_gspas_station_map_collection()
+        op_ids = [operator_id, str(op.get("_id", "")), str(op.get("user_id", ""))]
+        map_query = {
+            "station_id": {"$in": station_variants},
+            "status": {"$in": ["active", "draft"]},
+            "operator_id": {"$in": [x for x in op_ids if x]}
+        }
+        assigned_maps = await gspas_map_col.find(map_query).sort("sequence", 1).to_list(200)
+        if not assigned_maps:
+            assigned_maps = await gspas_map_col.find({
+                "station_id": {"$in": station_variants},
+                "status": {"$in": ["active", "draft"]}
+            }).sort("sequence", 1).to_list(200)
 
-    result = []
-    seen_video_ids = set()
+        gspas_ids = []
+        seen_gspas = set()
+        for m in assigned_maps:
+            gid = str(m.get("gspas_id", "") or "")
+            if gid and gid not in seen_gspas:
+                seen_gspas.add(gid)
+                gspas_ids.append(gid)
 
-    # -- Approach 1: SEM ? element ? video (for seeded/structured data) --
-    for elem_id in element_ids:
-        video = await videos_col.find_one({"element_id": elem_id})
-        if not video:
-            continue
-        vid_id = str(video["_id"])
-        if vid_id in seen_video_ids:
-            continue
-        seen_video_ids.add(vid_id)
+        gspas_col = get_gspas_collection()
+        gspas_elements_col = get_gspas_elements_v2_collection()
+        videos_col = get_videos_collection()
 
-        try:
-            elem = await elements_col.find_one({"_id": ObjectId(elem_id)})
-        except Exception:
-            elem = None
-
-        result.append({
-            "id":             vid_id,
-            "wes_number":     video.get("wes_number",  elem.get("wes_number",  "") if elem else ""),
-            "description":    video.get("description", elem.get("description", "") if elem else ""),
-            "element_id":     elem_id,
-            "gspas_number":   elem.get("gspas_id",   "") if elem else "",
-            "department":     elem.get("department", "") if elem else "",
-            "area":           elem.get("area",       "") if elem else "",
-            "model":          elem.get("model",      "") if elem else "",
-            "care_point":     elem.get("care_point", "") if elem else "",
-            "station_number": op.get("station_number", ""),
-        })
-
-    # -- Approach 2: direct station_id lookup on videos (catches creator uploads) --
-    direct_videos = await videos_col.find({"station_id": station_id}).to_list(None)
-    for video in direct_videos:
-        vid_id = str(video["_id"])
-        if vid_id in seen_video_ids:
-            continue              # already included above
-        seen_video_ids.add(vid_id)
-
-        elem_id = video.get("element_id", "")
-        elem = None
-        if elem_id:
+        result = []
+        for gid in gspas_ids:
             try:
-                elem = await elements_col.find_one({"_id": ObjectId(elem_id)})
+                gid_variants = [gid]
+                if ObjectId.is_valid(gid):
+                    gid_variants.append(ObjectId(gid))
+                gspas = await gspas_col.find_one({"_id": ObjectId(gid)}) if ObjectId.is_valid(gid) else None
+                if not gspas:
+                    continue
+
+                video_query = {
+                    "gspas_id": {"$in": gid_variants},
+                    "station_id": {"$in": station_variants}
+                }
+                if op_qps:
+                    video_query["qps_id"] = op_qps
+
+                video = await videos_col.find_one(
+                    {**video_query, "review_status": "approved"},
+                    sort=[("uploaded_at", -1)]
+                )
+                if not video:
+                    video = await videos_col.find_one(video_query, sort=[("uploaded_at", -1)])
+                if not video:
+                    wes_no = gspas.get("gspas_number", "")
+                    if wes_no:
+                        video = await videos_col.find_one(
+                            {"wes_number": wes_no, "station_id": {"$in": station_variants}},
+                            sort=[("uploaded_at", -1)]
+                        )
+                    if not video and wes_no:
+                        video = await videos_col.find_one(
+                            {"wes_number": wes_no},
+                            sort=[("uploaded_at", -1)]
+                        )
+
+                elem_query = {"$or": [{"gspas_id": gid}]}
+                if ObjectId.is_valid(gid):
+                    elem_query["$or"].append({"gspas_id": ObjectId(gid)})
+                elem_count = await gspas_elements_col.count_documents(elem_query)
+
+                if video:
+                    result.append({
+                        "id": str(video["_id"]),
+                        "video_id": str(video["_id"]),
+                        "is_virtual": False,
+                        "has_video": True,
+                        "wes_number": video.get("wes_number", gspas.get("gspas_number", "")),
+                        "description": video.get("description", gspas.get("process_title", "")),
+                        "gspas_id": gid,
+                        "gspas_number": gspas.get("gspas_number", ""),
+                        "department": video.get("department", ""),
+                        "area": video.get("area", ""),
+                        "model": video.get("model", ""),
+                        "care_point": video.get("care_point", ""),
+                        "station_number": op.get("station_number", ""),
+                        "qps_id": op_qps,
+                        "elements_count": elem_count
+                    })
+                else:
+                    result.append({
+                        "id": f"virtual:{gid}",
+                        "video_id": None,
+                        "is_virtual": True,
+                        "has_video": False,
+                        "wes_number": gspas.get("gspas_number", ""),
+                        "description": gspas.get("process_title", ""),
+                        "gspas_id": gid,
+                        "gspas_number": gspas.get("gspas_number", ""),
+                        "department": "",
+                        "area": "",
+                        "model": "",
+                        "care_point": "",
+                        "station_number": op.get("station_number", ""),
+                        "qps_id": op_qps,
+                        "elements_count": elem_count
+                    })
             except Exception:
-                pass
+                logger.exception("Skipping malformed gspas map row in main.py /erp/operators/{operator_id}/wes")
+                continue
 
-        result.append({
-            "id":             vid_id,
-            "wes_number":     video.get("wes_number",  elem.get("wes_number",  "") if elem else ""),
-            "description":    video.get("description", elem.get("description", "") if elem else ""),
-            "element_id":     elem_id,
-            "gspas_number":   elem.get("gspas_id",   "") if elem else "",
-            "department":     elem.get("department", "") if elem else "",
-            "area":           elem.get("area",       "") if elem else "",
-            "model":          elem.get("model",      "") if elem else "",
-            "care_point":     elem.get("care_point", "") if elem else "",
-            "station_number": op.get("station_number", ""),
-        })
-
-    return result
+        return result
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unhandled error in main.py /erp/operators/{operator_id}/wes")
+        return []
 
 
 @app.get("/erp/wes/{wes_number}")

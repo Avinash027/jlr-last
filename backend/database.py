@@ -84,7 +84,7 @@ def get_execution_logs_collection():
 def get_station_groups_collection():
     return get_database().station_groups
 
-# ── Feature 3 GSPAS sub-collections ──────────────────────────────
+#  Feature 3 GSPAS sub-collections 
 def get_gspas_tools_collection():
     return get_database().gspas_tools
 
@@ -100,7 +100,7 @@ def get_gspas_cp_collection():
 def get_gspas_elements_v2_collection():
     return get_database().gspas_elements_v2
 
-# ── Feature 7 & 8 collections ────────────────────────────────────
+#  Feature 7 & 8 collections 
 def get_approval_queue_collection():
     return get_database().approval_queue
 
@@ -149,7 +149,7 @@ async def init_db():
                 "full_name": "Default Creator",
                 "created_at": datetime.utcnow()
             })
-            print("✅ Default creator account created")
+            print(" Default creator account created")
 
         # Create operator user if not exist
         operator_exists = await users.find_one({"username": "operator"})
@@ -162,7 +162,7 @@ async def init_db():
                 "full_name": "Default Operator",
                 "created_at": datetime.utcnow()
             })
-            print("✅ Default operator account created")
+            print(" Default operator account created")
 
         # Create ADMIN super user if not exist
         admin_exists = await users.find_one({"username": "ADMIN"})
@@ -175,13 +175,13 @@ async def init_db():
                 "full_name": "Super Administrator",
                 "created_at": datetime.utcnow()
             })
-            print("✅ ADMIN super user account created (username: ADMIN, password: ADMIN123)")
+            print(" ADMIN super user account created (username: ADMIN, password: ADMIN123)")
 
-        # ── Migrate: drop obsolete unique indexes that conflict with new schema ──
+        #  Migrate: drop obsolete unique indexes that conflict with new schema 
         for _idx in ("station_number_1",):
             try:
                 await db.stations.drop_index(_idx)
-                print(f"  ✓ Dropped old index: {_idx}")
+                print(f"   Dropped old index: {_idx}")
             except Exception:
                 pass
 
@@ -231,19 +231,19 @@ async def init_db():
         # Seed master data
         await seed_master_data(db)
 
-        print("✅ Database initialized successfully with ERP schema")
+        print(" Database initialized successfully with ERP schema")
     except Exception as e:
-        print(f"⚠️  Database initialization skipped or failed: {e}")
+        print(f"  Database initialization skipped or failed: {e}")
 
 async def seed_sample_data(db):
-    """Legacy stub — delegate to new master data seeder"""
+    """Legacy stub  delegate to new master data seeder"""
     await seed_master_data(db)
 
 
 async def seed_master_data(db):
     """Seed Lines, Models, and 50 Stations per the Feature-1 spec."""
 
-    # ── Lines ────────────────────────────────────────────────────────
+    #  Lines 
     existing_line = await db.lines.find_one({})
     if not existing_line:
         lines = [
@@ -252,11 +252,11 @@ async def seed_master_data(db):
         ]
         for ln in lines:
             await db.lines.insert_one(ln)
-        print("  ✓ Seeded 2 production lines")
+        print("   Seeded 2 production lines")
     else:
-        print("ℹ️  Lines already seeded")
+        print("  Lines already seeded")
 
-    # ── Models ───────────────────────────────────────────────────────
+    #  Models 
     existing_model = await db.models.find_one({})
     if not existing_model:
         jlr_models = [
@@ -273,11 +273,11 @@ async def seed_master_data(db):
         for m in jlr_models:
             m["created_at"] = datetime.utcnow()
             await db.models.insert_one(m)
-        print("  ✓ Seeded 9 JLR vehicle models")
+        print("   Seeded 9 JLR vehicle models")
     else:
-        print("ℹ️  Models already seeded")
+        print("  Models already seeded")
 
-    # ── Stations ─────────────────────────────────────────────────────
+    #  Stations 
     existing_station = await db.stations.find_one({"station_code": {"$exists": True}})
     if not existing_station:
         station_names = [
@@ -285,7 +285,7 @@ async def seed_master_data(db):
             "Front Suspension Assembly","Rear Suspension Assembly", "Engine Mounting",
             "Transmission Fitting",    "Brake System Installation","Fuel System Assembly",
             "Exhaust System Fitting",  "Electrical Harness Routing","Dashboard Assembly",
-            "Interior Trim — Front",   "Interior Trim — Rear",    "Door Assembly",
+            "Interior Trim  Front",   "Interior Trim  Rear",    "Door Assembly",
             "Door Fitting & Alignment","Glass Installation",       "Seat Installation",
             "HVAC System Fitting",     "Final Electrical Check",   "Wheel & Tyre Fitment",
             "Fluid Filling Station",   "Quality Inspection Gate",  "Final Audit & Sign-off",
@@ -305,8 +305,8 @@ async def seed_master_data(db):
                     "status":         "active",
                     "created_at":     datetime.utcnow(),
                 })
-        print("  ✓ Seeded 50 stations (25 × L1, 25 × L2)")
+        print("   Seeded 50 stations (25  L1, 25  L2)")
     else:
-        print("ℹ️  New-schema stations already seeded")
+        print("  New-schema stations already seeded")
 
-    print("✅ Master data seeding complete")
+    print(" Master data seeding complete")

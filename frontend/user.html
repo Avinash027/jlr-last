@@ -722,7 +722,7 @@
         }
 
         
-        /* -- Loading Indicator — animated spinner --- */
+        /* -- Loading Indicator â€” animated spinner --- */
         .loading-indicator {
             display: flex;
             align-items: center;
@@ -1120,7 +1120,7 @@
             border-left: 4px solid #10b981;
         }
 
-        /* Process Number — 70% step label | 30% icon col */
+        /* Process Number â€” 70% step label | 30% icon col */
         .process-number {
             border-right: 1px solid #000;
             font-size: 13px;
@@ -1833,6 +1833,41 @@
         #wesPrintArea {
             display: none;
         }
+        /* Task Center Sidebar */
+        .task-sidebar {
+            position: fixed;
+            top: 0;
+            right: -360px;
+            width: 360px;
+            height: 100vh;
+            background: #ffffff;
+            box-shadow: -5px 0 25px rgba(0,0,0,0.15);
+            z-index: 4000;
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+        }
+        .dark-mode .task-sidebar { background: #111827; box-shadow: -5px 0 25px rgba(0,0,0,0.5); }
+        .task-sidebar.active { right: 0; }
+        .task-header { padding: 20px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+        .dark-mode .task-header { border-color: #374151; }
+        .task-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .task-item { 
+            background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 12px;
+            transition: all 0.2s; border-left: 4px solid #6366f1;
+        }
+        .dark-mode .task-item { background: #1f2937; border-color: #374151; }
+        .task-item:hover { transform: translateX(-4px); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .task-meta { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .task-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; color: #111827; }
+        .dark-mode .task-title { color: #f9fafb; }
+        .task-desc { font-size: 12px; color: #4b5563; line-height: 1.5; margin-bottom: 12px; }
+        .dark-mode .task-desc { color: #9ca3af; }
+        .task-badge {
+            background: #ef4444; color: white; border-radius: 50%; width: 18px; height: 18px;
+            font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+            position: absolute; top: 0; right: 0; border: 2px solid white;
+        }
     </style>
 </head>
 
@@ -1846,23 +1881,23 @@
                 <!-- LEFT SIDEBAR -->
                 <div class="pm-sidebar">
                     <div class="profile-avatar-large" id="profileAvatarLarge">AS</div>
-                    <div class="pm-name" id="profileName">Loading…</div>
+                    <div class="pm-name" id="profileName">Loadingâ€¦</div>
                     <div class="pm-role">Operator</div>
 
                     <div class="pm-meta">
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">QPS / PNO</span>
-                            <span class="pm-meta-value" id="profilePNO">—</span>
+                            <span class="pm-meta-value" id="profilePNO">â€”</span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Blood Group</span>
                             <span class="pm-meta-value">
-                                <span class="blood-group" id="profileBloodGroup">—</span>
+                                <span class="blood-group" id="profileBloodGroup">â€”</span>
                             </span>
                         </div>
                         <div class="pm-meta-row">
                             <span class="pm-meta-label">Today</span>
-                            <span class="pm-meta-value" id="profileDate">—</span>
+                            <span class="pm-meta-value" id="profileDate">â€”</span>
                         </div>
                     </div>
                 </div>
@@ -1923,7 +1958,7 @@
                 Your browser does not support the video tag.
             </video>
             <div style="color:white;text-align:center;margin-top:10px;">
-                <strong id="modalStepTitle">—</strong>
+                <strong id="modalStepTitle">â€”</strong>
             </div>
         </div>
     </div>
@@ -1976,6 +2011,10 @@
         <div class="nav-right">
             <button id="themeToggle" onclick="toggleTheme()" class="nav-btn" title="Toggle Light/Dark" style="padding:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
                 <i class="fa-solid fa-moon" id="themeIcon"></i>
+            </button>
+            <button class="nav-btn" id="taskCenterBtn" onclick="toggleTaskSidebar()" style="position:relative; padding:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
+                <i class="fa-solid fa-list-check"></i>
+                <div class="task-badge" id="taskCountBadge" style="display:none">0</div>
             </button>
             <span class="nav-role-badge">?? User</span>
             <div class="user-avatar" id="userAvatar" onclick="openProfileModal()">U</div>
@@ -2056,7 +2095,7 @@
                     <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px">
                         <div>
                             <div style="font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:1px">My Station</div>
-                            <div id="opStationCode" style="font-size:18px;font-weight:800;color:#1e293b;margin-top:2px">—</div>
+                            <div id="opStationCode" style="font-size:18px;font-weight:800;color:#1e293b;margin-top:2px">â€”</div>
                         </div>
                         <div style="font-size:12px;color:#0284c7;font-weight:600;background:#e0f2fe;padding:4px 10px;border-radius:6px" id="opProcessCount">0 Processes</div>
                     </div>
@@ -2234,7 +2273,7 @@
 
                 <div class="video-section" id="videoSection" style="display: none;">
 
-                    <!-- Hidden language select — still wired to updateLanguage() -->
+                    <!-- Hidden language select â€” still wired to updateLanguage() -->
                     <select id="languageSelectViewing" onchange="updateLanguage(this.value, 'viewing')"
                         style="display:none;">
                         <option value="en">en</option>
@@ -2280,7 +2319,7 @@
         </div>
         <div class="section-card" id="viewingSection" style="display:none;">
             <div class="section-header">
-                <span>VIEWING MODE — ALL STEPS</span>
+                <span>VIEWING MODE â€” ALL STEPS</span>
                 <span class="mode-badge viewing-badge">VIEWING MODE</span>
             </div>
 
@@ -2333,6 +2372,20 @@
     </div>
 
     <div id="wesPrintArea"></div>
+    <!-- Task Center Sidebar -->
+    <div class="task-sidebar" id="taskSidebar">
+        <div class="task-header">
+            <h3 style="font-weight:800; font-size:16px;">Task Center</h3>
+            <button onclick="toggleTaskSidebar()" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--text-muted)">&times;</button>
+        </div>
+        <div class="task-list" id="taskListContainer">
+            <div style="text-align:center; padding:40px; color:var(--text-muted)">
+                <div class="spinner" style="margin-bottom:15px"></div>
+                Initializing tasks...
+            </div>
+        </div>
+    </div>
+
     <script src="/static/auth.js"></script>
 <script></script>
 <script></script>

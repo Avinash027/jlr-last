@@ -1247,24 +1247,39 @@ async def get_station_operators(station_id: str, current_user: dict = Depends(ge
 async def get_operator_wes(operator_id: str, current_user: dict = Depends(get_current_user)):
     op = await get_operators_collection().find_one({"_id": ObjectId(operator_id) if ObjectId.is_valid(operator_id) else operator_id})
     if not op: raise HTTPException(status_code=404, detail="Operator not found")
-    mappings = await get_station_element_map_collection().find({"station_id": op.get("station_id", "")}).to_list(None)
+    station_id = op.get("station_id", "")
+    op_qps = op.get("qps_id", "")
+    assigned_maps = await get_gspas_station_map_collection().find({
+        "station_id": station_id,
+        "operator_id": operator_id,
+        "status": "active"
+    }).to_list(None)
+    gspas_ids = [m["gspas_id"] for m in assigned_maps if m.get("gspas_id")]
+    query = {"station_id": station_id}
+    if op_qps:
+        query["qps_id"] = op_qps
+    if gspas_ids:
+        query["gspas_id"] = {"$in": gspas_ids}
+    videos = await get_videos_collection().find(query).to_list(None)
     result, seen_video_ids = [], set()
-    for elem_id in [m["element_id"] for m in mappings]:
-        video = await get_videos_collection().find_one({"element_id": elem_id})
-        if not video: continue
-        vid_id = str(video["_id"])
-        if vid_id in seen_video_ids: continue
-        seen_video_ids.add(vid_id)
-        elem = await get_elements_collection().find_one({"_id": ObjectId(elem_id) if ObjectId.is_valid(elem_id) else elem_id}) if elem_id else None
-        result.append({"id": vid_id, "wes_number": video.get("wes_number", elem.get("wes_number", "") if elem else ""), "description": video.get("description", elem.get("description", "") if elem else ""), "element_id": elem_id, "gspas_number": elem.get("gspas_id", "") if elem else "", "department": elem.get("department", "") if elem else "", "area": elem.get("area", "") if elem else "", "model": elem.get("model", "") if elem else "", "care_point": elem.get("care_point", "") if elem else "", "station_number": op.get("station_number", "")})
-    direct_videos = await get_videos_collection().find({"station_id": op.get("station_id", "")}).to_list(None)
-    for video in direct_videos:
+    for video in videos:
         vid_id = str(video["_id"])
         if vid_id in seen_video_ids: continue
         seen_video_ids.add(vid_id)
         elem_id = video.get("element_id", "")
         elem = await get_elements_collection().find_one({"_id": ObjectId(elem_id) if ObjectId.is_valid(elem_id) else elem_id}) if elem_id else None
-        result.append({"id": vid_id, "wes_number": video.get("wes_number", elem.get("wes_number", "") if elem else ""), "description": video.get("description", elem.get("description", "") if elem else ""), "element_id": elem_id, "gspas_number": elem.get("gspas_id", "") if elem else "", "department": elem.get("department", "") if elem else "", "area": elem.get("area", "") if elem else "", "model": elem.get("model", "") if elem else "", "care_point": elem.get("care_point", "") if elem else "", "station_number": op.get("station_number", "")})
+        result.append({
+            "id": vid_id,
+            "wes_number": video.get("wes_number", elem.get("wes_number", "") if elem else ""),
+            "description": video.get("description", elem.get("description", "") if elem else ""),
+            "element_id": elem_id,
+            "gspas_number": video.get("gspas_id", elem.get("gspas_id", "") if elem else "") if video.get("gspas_id") else (elem.get("gspas_id", "") if elem else ""),
+            "department": elem.get("department", "") if elem else "",
+            "area": elem.get("area", "") if elem else "",
+            "model": elem.get("model", "") if elem else "",
+            "care_point": elem.get("care_point", "") if elem else "",
+            "station_number": op.get("station_number", "")
+        })
     return result
 
 @app.get("/erp/wes/{wes_number}")
@@ -3870,9 +3885,9 @@ async def operator_my_station(current_user: dict = Depends(get_current_user)):
     """Return the station and line for the currently logged-in operator (via QPS assignment)."""
     from database import get_database
     db = get_database()
-    user_id = str(current_user.get("_id", ""))
+    user_id = str(current_user.get("user_id", ""))
     # Look up QPS assignment → station
-    assignment = await db.operator_assignments.find_one({"user_id": user_id, "is_active": True})
+    assignment = await db.operator_assignments.find_one({"operator_user_id": user_id})
     if not assignment:
         # Fallback: check user record for station_number
         sn = current_user.get("station_number")
@@ -3898,10 +3913,24 @@ async def operator_my_processes(current_user: dict = Depends(get_current_user)):
     if not station:
         return {"processes": [], "station": None}
     station_id = station["_id"]
-    # Active GSPAS maps for this station
-    maps = await db.gspas_station_map.find(
-        {"station_id": station_id, "status": "active"}
-    ).sort("sequence", 1).to_list(50)
+    # Active GSPAS maps for this station, filtered by the logged-in operator when possible
+    op = await db.operators.find_one({"user_id": str(current_user.get("user_id", ""))})
+    map_query = {"station_id": station_id, "status": "active"}
+    if op:
+        operator_ids = [str(op["_id"])]
+        if op.get("user_id"):
+            operator_ids.append(str(op["user_id"]))
+        map_query["$or"] = [
+            {"operator_id": {"$in": operator_ids}},
+            {"operator_id": {"$in": [None, "", []]}},
+            {"operator_id": {"$exists": False}}
+        ]
+    maps = await db.gspas_station_map.find(map_query).sort("sequence", 1).to_list(50)
+    if op and not maps:
+        # Fallback to station-wide assignments if the operator has no operator-specific GSPAS maps
+        maps = await db.gspas_station_map.find(
+            {"station_id": station_id, "status": "active"}
+        ).sort("sequence", 1).to_list(50)
     processes = []
     today = date.today()
     for m in maps:
@@ -4014,25 +4043,31 @@ async def approve_queue_item(item_id: str, body: ApprovalDecision, current_user:
     # Side effects per entity_type
     et = item.get("entity_type")
     eid = item.get("entity_id")
-    if et == "gspas_routing" and ObjectId.is_valid(eid):
-        await db.gspas_station_map.update_one({"_id": ObjectId(eid)}, {"$set": {
-            "status": "active", "approved_by": current_user.get("username"), "approved_at": now
-        }})
-    elif et == "wes_version" and ObjectId.is_valid(eid):
-        # Activate this WES version, archive previous live version
-        wv = await db.wes_versions.find_one({"_id": ObjectId(eid)})
-        if wv:
-            await db.videos.update_many(
-                {"_id": ObjectId(wv["video_id"]), "review_status": "approved"},
-                {"$set": {"review_status": "archived_version"}}
-            )
-            await db.videos.update_one({"_id": ObjectId(wv["video_id"])}, {"$set": {
-                "review_status": "approved", "approved_by": current_user.get("username"), "approved_at": now,
-                "version": wv.get("version", 2)
+    try:
+        if et == "gspas_routing" and ObjectId.is_valid(eid):
+            await db.gspas_station_map.update_one({"_id": ObjectId(eid)}, {"$set": {
+                "status": "active", "approved_by": current_user.get("username"), "approved_at": now
             }})
-    elif et == "gspas_version" and ObjectId.is_valid(eid):
-        # Activate new GSPAS version, archive old
-        await _activate_gspas_version(db, eid, current_user.get("username"), now)
+        elif et == "wes_version" and ObjectId.is_valid(eid):
+            # Activate this WES version, archive previous live version
+            wv = await db.wes_versions.find_one({"_id": ObjectId(eid)})
+            if wv:
+                await db.videos.update_many(
+                    {"_id": ObjectId(wv["video_id"]), "review_status": "approved"},
+                    {"$set": {"review_status": "archived_version"}}
+                )
+                await db.videos.update_one({"_id": ObjectId(wv["video_id"])}, {"$set": {
+                    "review_status": "approved", "approved_by": current_user.get("username"), "approved_at": now,
+                    "version": wv.get("version", 2)
+                }})
+        elif et == "gspas_version" and ObjectId.is_valid(eid):
+            # Activate new GSPAS version, archive old
+            await _activate_gspas_version(db, eid, current_user.get("username"), now)
+    except Exception as e:
+        print(f"[APPROVAL ERROR] Failed to process side effects for {et}/{eid}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Approval succeeded but side effects failed: {str(e)}")
     return serialize_doc(await db.approval_queue.find_one({"_id": ObjectId(item_id)}))
 
 @app.post("/erp/approval-queue/{item_id}/reject")
@@ -4072,46 +4107,52 @@ async def approval_queue_stats(current_user: dict = Depends(get_current_user)):
 
 async def _activate_gspas_version(db, gspas_id: str, approved_by: str, now: datetime):
     """Archive the currently active version; activate the given draft version."""
-    new_doc = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
-    if not new_doc: return
-    gspas_number = new_doc.get("gspas_number")
-    # Archive old active
-    await db.gspas.update_many(
-        {"gspas_number": gspas_number, "status": "active"},
-        {"$set": {"status": "archived", "archived_at": now}}
-    )
-    # Activate new
-    await db.gspas.update_one(
-        {"_id": ObjectId(gspas_id)},
-        {"$set": {"status": "active", "approved_by": approved_by, "approved_at": now}}
-    )
-    # ── MIGRATE ASSIGNMENTS ──
-    # All station mapping that pointed to ANY old version of this GSPAS should now point to the NEW one
-    # Note: station_id/gspas_id can be string or ObjectId in old records
-    old_ids = await db.gspas.find({"gspas_number": gspas_number, "status": "archived"}).to_list(100)
-    old_id_list = [str(o["_id"]) for o in old_ids] + [o["_id"] for o in old_ids]
-    
-    await db.gspas_station_map.update_many(
-        {"gspas_id": {"$in": old_id_list}},
-        {"$set": {"gspas_id": str(gspas_id)}} # Use string consistently for new assignments
-    )
+    try:
+        new_doc = await db.gspas.find_one({"_id": ObjectId(gspas_id)})
+        if not new_doc: return
+        gspas_number = new_doc.get("gspas_number")
+        # Archive old active
+        await db.gspas.update_many(
+            {"gspas_number": gspas_number, "status": "active"},
+            {"$set": {"status": "archived", "archived_at": now}}
+        )
+        # Activate new
+        await db.gspas.update_one(
+            {"_id": ObjectId(gspas_id)},
+            {"$set": {"status": "active", "approved_by": approved_by, "approved_at": now}}
+        )
+        # ── MIGRATE ASSIGNMENTS ──
+        # All station mapping that pointed to ANY old version of this GSPAS should now point to the NEW one
+        # Note: station_id/gspas_id can be string or ObjectId in old records
+        old_ids = await db.gspas.find({"gspas_number": gspas_number, "status": "archived"}).to_list(100)
+        old_id_list = [str(o["_id"]) for o in old_ids] + [o["_id"] for o in old_ids]
+        
+        await db.gspas_station_map.update_many(
+            {"gspas_id": {"$in": old_id_list}},
+            {"$set": {"gspas_id": str(gspas_id)}} # Use string consistently for new assignments
+        )
 
-    # Auto-link: match existing video_steps to new elements by elem_no
-    elements = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).to_list(200)
-    elem_map = {e.get("elem_no"): str(e["_id"]) for e in elements}
-    steps = await db.video_steps.find({"gspas_id": gspas_id}).to_list(500)
-    for step in steps:
-        en = step.get("elem_no")
-        if en and en in elem_map:
-            await db.video_steps.update_one(
-                {"_id": step["_id"]},
-                {"$set": {"element_v2_id": elem_map[en], "link_status": "linked"}}
-            )
-        elif en:
-            await db.video_steps.update_one(
-                {"_id": step["_id"]},
-                {"$set": {"link_status": "orphan_no_element"}}
-            )
+        # Auto-link: match existing video_steps to new elements by elem_no
+        elements = await db.gspas_elements_v2.find({"gspas_id": gspas_id}).to_list(200)
+        elem_map = {e.get("elem_no"): str(e["_id"]) for e in elements}
+        steps = await db.video_steps.find({"gspas_id": gspas_id}).to_list(500)
+        for step in steps:
+            en = step.get("elem_no")
+            if en and en in elem_map:
+                await db.video_steps.update_one(
+                    {"_id": step["_id"]},
+                    {"$set": {"element_v2_id": elem_map[en], "link_status": "linked"}}
+                )
+            elif en:
+                await db.video_steps.update_one(
+                    {"_id": step["_id"]},
+                    {"$set": {"link_status": "orphan_no_element"}}
+                )
+    except Exception as e:
+        print(f"[ACTIVATE-GSPAS] Error activating GSPAS version {gspas_id}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise
 
 @app.get("/erp/gspas/{gspas_id}/versions")
 async def get_gspas_versions(gspas_id: str, current_user: dict = Depends(get_current_user)):

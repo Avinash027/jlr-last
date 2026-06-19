@@ -1,0 +1,18 @@
+# Ignore file for Google Cloud SDK deployments
+.gcloudignore
+.git
+.venv
+frontend/uploads
+.env
+backend/.env
+update/backend/.env
+*.log
+node_modules/
+__pycache__/
+*.pyc
+*.mp4
+*.mkv
+*.avi
+*.mov
+tmp/
+scratch/

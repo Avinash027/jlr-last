@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------
-   user.js — WES Training & Viewing System
+   user.js â€” WES Training & Viewing System
    Connects to real backend via Station ? QPS ? WES cascade
    Preserves ALL original functionality:
    - Mode switching (training / viewing)
@@ -35,6 +35,7 @@ let currentWESData = null;  // full element doc
 let selectedStationId = null;
 let selectedQPSId = null;
 let selectedVideoId = null;
+let _currentWESHasVideo = false;
 
 // BUG 4 FIX: Track listener references to prevent ghost listener accumulation
 let _progressListener = null;
@@ -91,16 +92,12 @@ async function loadMyAssignments() {
         _operatorDeadline = data.deadline || null;
         if (_isOperator && _operatorDeadline) { _showDeadlineBanner(_operatorDeadline); }
         
-        // Gap 4: Setup UI based on role
-        if (_isOperator) {
-            const menu = document.getElementById('stationCascadeMenu');
-            if (menu) menu.style.display = 'none'; // Hide generic dropdowns
-            
-            const dash = document.getElementById('operatorDashboard');
-            if (dash) dash.style.display = 'block'; // Show operator grid
-            
-            await loadMyProcesses(); // New API call
-        }
+        // Keep legacy dropdown cascade visible; operator dashboard is no longer the default path.
+        const menu = document.getElementById('stationCascadeMenu');
+        if (menu) menu.style.display = 'flex';
+
+        const dash = document.getElementById('operatorDashboard');
+        if (dash) dash.style.display = 'none';
     } catch (e) { console.warn('Could not load assignments:', e); }
 }
 
@@ -114,7 +111,7 @@ async function loadMyProcesses() {
         const resp = await apiFetch('/operator/my-processes');
         if (!resp.ok) throw new Error('Failed to load processes');
         const data = await resp.json();
-        if (stEl && data.station) stEl.textContent = `${data.station.station_code||'—'} — ${data.station.name||''}`;
+        if (stEl && data.station) stEl.textContent = `${data.station.station_code||'â€”'} â€” ${data.station.name||''}`;
         const procs = data.processes || [];
         if (cntEl) cntEl.textContent = `${procs.length} process(es)`;
         
@@ -148,7 +145,7 @@ async function loadMyProcesses() {
             return `<div style="background:#fff;border-radius:12px;padding:16px;${bd};display:flex;flex-direction:column;transition:transform 0.2s">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                     <div style="display:flex;align-items:center;gap:6px">
-                        <span style="font-size:11px;font-family:monospace;color:#64748b;font-weight:700">${p.gspas_number||'—'}</span>
+                        <span style="font-size:11px;font-family:monospace;color:#64748b;font-weight:700">${p.gspas_number||'â€”'}</span>
                         ${p.is_local ? `<span style="font-size:9px;background:#f3e8ff;color:#a855f7;padding:1px 4px;border-radius:3px;font-weight:700">LOCAL</span>` : ''}
                         ${p.is_completed ? `<span style="color:#10b981;font-size:12px">?</span>` : ''}
                     </div>
@@ -188,7 +185,7 @@ async function operatorPlayWES(wesId, gspasNo) {
     document.getElementById('wesTemplate').style.display = 'none';
     clearVideoSection();
     showLoading();
-    setText('gspasNo', gspasNo || '—');
+    setText('gspasNo', gspasNo || 'â€”');
     setText('wesNo', 'Loading...');
     try {
         // Fetch full process details to get element dependencies
@@ -246,9 +243,9 @@ function setUserInitials(user) {
 }
 
 function populateProfileModal(user) {
-    setText('profilePNO', user.pno || user.username || '—');
-    setText('profileName', user.full_name || user.username || '—');
-    setText('profileBloodGroup', user.blood_group || '—');
+    setText('profilePNO', user.pno || user.username || 'â€”');
+    setText('profileName', user.full_name || user.username || 'â€”');
+    setText('profileBloodGroup', user.blood_group || 'â€”');
     // Today's date in the sidebar
     const today = new Date();
     setText('profileDate', today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
@@ -293,9 +290,9 @@ function renderTrainingHistory() {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong style="font-size:11px;">${h.wesNumber || '—'}</strong></td>
-            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || '—'}</td>
-            <td style="font-size:11px;">${h.station || '—'}</td>
+            <td><strong style="font-size:11px;">${h.wesNumber || 'â€”'}</strong></td>
+            <td style="max-width:180px;white-space:normal;font-size:11px;color:#6b7280;">${h.description || 'â€”'}</td>
+            <td style="font-size:11px;">${h.station || 'â€”'}</td>
             <td>
                 <div style="display:flex;align-items:center;gap:8px;">
                     <div class="progress-bar-small" style="flex:1;">
@@ -305,7 +302,7 @@ function renderTrainingHistory() {
                 </div>
             </td>
             <td><span class="status-badge ${badgeClass}">${capitalize(h.status || 'not-started')}</span></td>
-            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || '—'}</td>
+            <td style="font-size:11px;color:#9ca3af;">${h.lastUpdated || 'â€”'}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -341,7 +338,7 @@ function switchMode(mode) {
         // Show progress card, hide viewing section
         if (progressCard) progressCard.style.display = 'block';
         if (viewingSection) viewingSection.style.display = 'none';
-        if (videoSection) videoSection.style.display = wesSteps.length > 0 ? 'block' : 'none';
+        if (videoSection) videoSection.style.display = (_currentWESHasVideo && wesSteps.length > 0) ? 'block' : 'none';
 
         renderWESTableToContainer('wesRowsTraining');
 
@@ -357,7 +354,7 @@ function switchMode(mode) {
             modeBadge.className = 'mode-badge viewing-badge';
         }
 
-        // Hide both extra cards — render steps directly into the main WES header card
+        // Hide both extra cards â€” render steps directly into the main WES header card
         if (progressCard) progressCard.style.display = 'none';
         if (viewingSection) viewingSection.style.display = 'none';
         if (videoSection) videoSection.style.display = 'none';
@@ -413,7 +410,7 @@ async function loadLines() {
         (Array.isArray(lines) ? lines : []).forEach(function(l) {
             const opt = document.createElement('option');
             opt.value = l.line_code;
-            opt.textContent = l.line_code + ' — ' + (l.name || '');
+            opt.textContent = l.line_code + ' â€” ' + (l.name || '');
             sel.appendChild(opt);
         });
         sel.disabled = false;
@@ -441,18 +438,18 @@ async function onLineChange(e) {
         const stations = await resp.json();
 
         sel.innerHTML = '<option value="">Select a station...</option>';
-        (Array.isArray(stations) ? stations : []).filter(function(s) { return _isStationAllowed(s.id); }).forEach(function (s) {
+        (Array.isArray(stations) ? stations : []).filter(function(s) { return _isStationAllowed(s.id || s._id); }).forEach(function (s) {
             const opt = document.createElement('option');
             opt.value = s.id || s._id;
             // Use station_code or station_number and name correctly
-            opt.textContent = (s.station_code || s.station_number || 'STN') + ' — ' + (s.name || s.station_name || '—');
+            opt.textContent = (s.station_code || s.station_number || 'STN') + ' â€” ' + (s.name || s.station_name || 'â€”');
             opt.dataset.num = s.station_number || '';
             opt.dataset.name = s.name || s.station_name || '';
             opt.dataset.line = s.line_code || '';
             sel.appendChild(opt);
         });
         sel.disabled = false;
-        setText('stationDesc', stations.length + ' stations at ' + lineCode);
+        setText('stationDesc', (Array.isArray(stations) ? stations : []).filter(function(s) { return _isStationAllowed(s.id || s._id); }).length + ' stations at ' + lineCode);
 
     } catch (e) {
         sel.innerHTML = '<option value="">? Failed</option>';
@@ -461,7 +458,25 @@ async function onLineChange(e) {
 }
 
 async function loadStations() {
-    // Legacy - replaced by Line -> Station flow
+    // Rebuild station/qps/wes list when mode changes (training/viewing filters differ).
+    const lineSel = document.getElementById('lineSelect');
+    const stationSel = document.getElementById('stationSelect');
+    const qpsSel = document.getElementById('qpsSelect');
+    if (!lineSel || !lineSel.value) return;
+
+    const prevStation = stationSel ? stationSel.value : '';
+    const prevQps = qpsSel ? qpsSel.value : '';
+
+    await onLineChange({ target: lineSel });
+
+    if (prevStation && stationSel && Array.from(stationSel.options).some(o => o.value === prevStation)) {
+        stationSel.value = prevStation;
+        await onStationChange({ target: stationSel });
+    }
+    if (prevQps && qpsSel && Array.from(qpsSel.options).some(o => o.value === prevQps)) {
+        qpsSel.value = prevQps;
+        await onQPSChange({ target: qpsSel });
+    }
 }
 
 async function onStationChange(e) {
@@ -498,7 +513,7 @@ async function onStationChange(e) {
             o.value = op.id || op._id;
             // Handle name variation: name or operator_name
             const opName = op.name || op.operator_name || 'Unknown Operator';
-            o.textContent = (op.qps_id || 'QPS') + ' — ' + opName;
+            o.textContent = (op.qps_id || 'QPS') + ' â€” ' + opName;
             o.dataset.qpsId = op.qps_id || '';
             o.dataset.name = opName;
             qpsSel.appendChild(o);
@@ -541,12 +556,21 @@ async function onQPSChange(e) {
         wesSel.innerHTML = '<option value="">Select WES...</option>';
         (Array.isArray(list) ? list : []).forEach(function (w) {
             const o = document.createElement('option');
+            const hasVideo = !!w.has_video;
+            const baseLabel = (w.wes_number || w.gspas_number || w.id);
+            const descLabel = w.description ? (' - ' + w.description.substring(0, 50)) : '';
+
             o.value = w.id;
-            o.textContent = (w.wes_number || w.id) + (w.description ? ' — ' + w.description.substring(0, 50) : '');
+            o.textContent = hasVideo
+                ? (baseLabel + descLabel)
+                : (baseLabel + descLabel + ' [Video Pending]');
             o.dataset.wesNo = w.wes_number || '';
             o.dataset.desc = w.description || '';
-            o.dataset.videoId = w.id;
+            o.dataset.videoId = w.video_id || '';
+            o.dataset.hasVideo = hasVideo ? '1' : '0';
+            o.dataset.isVirtual = w.is_virtual ? '1' : '0';
             o.dataset.gspas = w.gspas_number || '';
+            o.dataset.gspasId = w.gspas_id || '';
             o.dataset.dept = w.department || '';
             o.dataset.area = w.area || '';
             o.dataset.model = w.model || '';
@@ -554,24 +578,59 @@ async function onQPSChange(e) {
             wesSel.appendChild(o);
         });
         wesSel.disabled = false;
-        setText('wesDesc', list.length + ' WES elements available');
+        setText('wesDesc', list.length + ' WES option(s) available');
 
     } catch (e) {
-        wesSel.innerHTML = '<option value="">? Failed</option>';
-        setText('wesDesc', 'Error loading WES');
         console.error('onQPSChange error:', e);
+        // Fallback for intermittent /erp/operators/{id}/wes failures:
+        // derive WES options from /operator/my-processes.
+        try {
+            const pResp = await apiFetch('/operator/my-processes');
+            if (!pResp.ok) throw new Error('Fallback HTTP ' + pResp.status);
+            const pdata = await pResp.json();
+            const procs = Array.isArray(pdata.processes) ? pdata.processes : [];
+
+            wesSel.innerHTML = '<option value="">Select WES...</option>';
+            procs.forEach(function (p) {
+                const hasVideo = !!p.wes_id;
+                const o = document.createElement('option');
+                o.value = hasVideo ? String(p.wes_id) : ('virtual:' + String(p.gspas_id || ''));
+                o.textContent = hasVideo
+                    ? ((p.gspas_number || o.value) + ' - ' + (p.process_title || ''))
+                    : ((p.gspas_number || o.value) + ' - ' + (p.process_title || '') + ' [Video Pending]');
+                o.dataset.wesNo = p.gspas_number || '';
+                o.dataset.desc = p.process_title || '';
+                o.dataset.videoId = hasVideo ? String(p.wes_id) : '';
+                o.dataset.hasVideo = hasVideo ? '1' : '0';
+                o.dataset.isVirtual = hasVideo ? '0' : '1';
+                o.dataset.gspas = p.gspas_number || '';
+                o.dataset.gspasId = p.gspas_id || '';
+                o.dataset.dept = '';
+                o.dataset.area = (pdata.station && pdata.station.name) ? pdata.station.name : '';
+                o.dataset.model = '';
+                o.dataset.care = '';
+                wesSel.appendChild(o);
+            });
+            wesSel.disabled = false;
+            setText('wesDesc', procs.length + ' WES option(s) available (fallback)');
+            return;
+        } catch (fallbackErr) {
+            console.error('onQPSChange fallback error:', fallbackErr);
+            wesSel.innerHTML = '<option value="">? Failed</option>';
+            setText('wesDesc', 'Error loading WES');
+        }
     }
 }
 
 async function onWESChange(e) {
-    const videoId = e.target.value;
+    const selectedId = e.target.value;
     const opt = e.target.options[e.target.selectedIndex];
-    selectedVideoId = videoId;
+    selectedVideoId = selectedId;
 
     hideWESTemplate();
     clearVideoSection();
 
-    if (!videoId) {
+    if (!selectedId) {
         setText('wesDesc', 'Select a WES');
         return;
     }
@@ -583,25 +642,88 @@ async function onWESChange(e) {
         const stSel = document.getElementById('stationSelect');
         const stOpt = stSel ? stSel.options[stSel.selectedIndex] : null;
 
-        setText('wesNo', opt.dataset.wesNo || '—');
-        setText('qpsNo', qpsOpt ? (qpsOpt.dataset.qpsId || '—') : '—');
-        setText('elementDesc', opt.dataset.desc || '—');
+        setText('wesNo', opt.dataset.wesNo || '-');
+        setText('qpsNo', qpsOpt ? (qpsOpt.dataset.qpsId || '-') : '-');
+        setText('elementDesc', opt.dataset.desc || '-');
         setText('wesDate', new Date().toLocaleDateString('en-GB'));
         setText('department', opt.dataset.dept || 'Assembly');
-        setText('area', opt.dataset.area || (stOpt ? stOpt.dataset.name : '—'));
-        setText('model', opt.dataset.model || '—');
+        setText('area', opt.dataset.area || (stOpt ? stOpt.dataset.name : '-'));
+        setText('model', opt.dataset.model || '-');
         setText('spec', 'All');
-        setText('carePoint', opt.dataset.care || '—');
-        setText('gspasNo', opt.dataset.gspas || '—');
-        setText('wesDesc', 'Loaded: ' + (opt.dataset.wesNo || videoId));
+        setText('carePoint', opt.dataset.care || '-');
+        setText('gspasNo', opt.dataset.gspas || '-');
+        setText('wesDesc', 'Loaded: ' + (opt.dataset.wesNo || selectedId));
     }
 
     showLoading();
 
     try {
-        await loadVideoSteps(videoId);
+        const hasVideo = !!(opt && opt.dataset.hasVideo === '1' && opt.dataset.videoId);
+        if (hasVideo) {
+            await loadVideoSteps(opt.dataset.videoId);
+        } else {
+            await loadVirtualWESSteps(opt ? opt.dataset.gspasId : '');
+        }
     } finally {
         hideLoading();
+    }
+}
+
+async function loadVirtualWESSteps(gspasId) {
+    if (!gspasId) {
+        showEmptyStates();
+        return;
+    }
+    try {
+        const resp = await apiFetch('/erp/gspas/' + gspasId + '/elements');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const elements = await resp.json();
+
+        detectedLanguage = 'en';
+        currentLanguage = 'en';
+        currentVideoId = null;
+        _currentWESHasVideo = false;
+        currentFullVideoPath = '';
+
+        wesSteps = (Array.isArray(elements) ? elements : []).map(function (elem, i) {
+            const elemNo = elem.elem_no || elem.element_number || String(i + 1).padStart(4, '0');
+            const elemText = elem.elem_text || elem.element_text || '';
+            const whatDict = { en: elemText };
+            return {
+                id: 'virtual-' + gspasId + '-' + i,
+                stepnumber: elemNo,
+                duration: 0,
+                start_time: 0,
+                end_time: 0,
+                segmentvideopath: '',
+                thumbnailpath: '',
+                whatTranslations: whatDict,
+                howTranslations: { en: '' },
+                whyTranslations: { en: '' },
+                what: elemText,
+                how: '',
+                why: '',
+                icons: []
+            };
+        });
+
+        totalStepsCount = wesSteps.length;
+        currentStepIndex = 0;
+        currentWESData = { steps: wesSteps };
+
+        showWESTemplate();
+        hideEmptyStates();
+        renderWESTableToContainer('wesRowsTraining');
+        renderWESTableToContainer('wesRowsViewing');
+
+        const vs = document.getElementById('videoSection');
+        if (vs) vs.style.display = 'none';
+        const tBtn = document.getElementById('viewTranscriptBtn');
+        if (tBtn) tBtn.style.display = 'none';
+        setText('wesDesc', 'WES structure loaded. Video pending upload by creator.');
+    } catch (e) {
+        console.error('loadVirtualWESSteps error:', e);
+        showEmptyStates();
     }
 }
 
@@ -618,6 +740,7 @@ async function loadVideoSteps(videoId) {
         detectedLanguage = videoData.detected_language || 'en';
         currentLanguage = detectedLanguage;
         currentVideoId = videoId;
+        _currentWESHasVideo = true;
         // Store the full video path for the player
         currentFullVideoPath = videoData.video_path
             ? (API_BASE + '/' + videoData.video_path.replace(/^\//, ''))
@@ -720,11 +843,11 @@ function enrichWESSheetFromVideoData(videoData) {
 
     // Tool / Attachment / NOM / VAR defaults
     if (!document.getElementById('toolContent').textContent.trim() ||
-        document.getElementById('toolContent').textContent === '—') {
+        document.getElementById('toolContent').textContent === 'â€”') {
         setText('toolContent', 'Torque Wrench 25Nm');
         setText('attachmentContent', 'Standard Bit');
         setText('nomContent', '25');
-        setText('varContent', '±2');
+        setText('varContent', 'Â±2');
     }
 }
 
@@ -834,7 +957,7 @@ function buildStepSidebar() {
         const btn = document.createElement('button');
         btn.className = 'step-jump-btn';
         btn.id = 'sidebar-step-' + i;
-        btn.title = 'STEP ' + s.stepnumber + (s.what ? ' — ' + s.what : '');
+        btn.title = 'STEP ' + s.stepnumber + (s.what ? ' â€” ' + s.what : '');
         btn.innerHTML = '<strong>STEP ' + s.stepnumber + '</strong>'
             + (s.what ? '<br><span style="font-weight:400;font-size:10px;opacity:.75;">'
                 + s.what.substring(0, 28) + '</span>' : '');
@@ -970,6 +1093,10 @@ function nextStep() {
    STEP VIDEO MODAL (thumbnail click)
 ----------------------------------------------- */
 function playStepVideo(stepId, videoPath, index) {
+    if (!videoPath) {
+        jlrAlert('Video is not uploaded yet for this WES step.');
+        return;
+    }
     currentStepId = stepId;
     currentStepIndex = index || 0;
 
@@ -1333,7 +1460,7 @@ function loadProtectionTable(protectionData) {
    WORKING POSITION
 ----------------------------------------------- */
 function loadWorkingPosition(positionData) {
-    setText('workingCode', positionData.code || '—');
+    setText('workingCode', positionData.code || 'â€”');
     const grid = document.getElementById('workingGrid');
     if (!grid) return;
     grid.innerHTML = '';
@@ -1372,6 +1499,7 @@ function hideWESTemplate() {
 function clearVideoSection() {
     wesSteps = [];
     currentVideoId = null;
+    _currentWESHasVideo = false;
     currentStepId = null;
     currentStepIndex = 0;
     totalStepsCount = 0;
@@ -1444,12 +1572,12 @@ function capitalize(s) {
 
 function toDict(v) {
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
-    return { en: String(v || '—') };
+    return { en: String(v || 'â€”') };
 }
 
 function pickLang(dict, lang, fallback) {
-    if (!dict) return '—';
-    return dict[lang] || dict[fallback] || dict['en'] || Object.values(dict)[0] || '—';
+    if (!dict) return 'â€”';
+    return dict[lang] || dict[fallback] || dict['en'] || Object.values(dict)[0] || 'â€”';
 }
 
 function initModalClose() {
@@ -1642,7 +1770,7 @@ function jlrConfirm(msg, title = 'Confirm Action') {
     });
 }
 
-function showPageLoading(text = 'Loading WES data…') {
+function showPageLoading(text = 'Loading WES dataâ€¦') {
     const ov = document.getElementById('pageLoadingOverlay');
     const tx = document.getElementById('overlayText');
     if (tx) tx.textContent = text;
@@ -1781,12 +1909,12 @@ window.toggleAPQPControls = async function(pfmeaId) {
                     controls = currentWESData.control_plan
                         .filter(c => String(c.fmea_id) === String(pfmeaId))
                         .map(c => ({
-                            Characteristic: c.operation_description || "—",
-                            Specification: c.specification_tolerance || "—",
-                            Device: c.control || "—",
-                            Method: c.evaluation_measurement_method || "—",
-                            Frequency: c.sample_frequency || "—",
-                            Sample_Size: c.sample_size || "—",
+                            Characteristic: c.operation_description || "â€”",
+                            Specification: c.specification_tolerance || "â€”",
+                            Device: c.control || "â€”",
+                            Method: c.evaluation_measurement_method || "â€”",
+                            Frequency: c.sample_frequency || "â€”",
+                            Sample_Size: c.sample_size || "â€”",
                             Reaction_Plan: "Check SOP",
                             Owner: "Operator",
                             Efficacy: "Verified"
@@ -1833,7 +1961,7 @@ window.toggleAPQPControls = async function(pfmeaId) {
                         <td style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; color:#334155;">${c.Sample_Size}</td>
                         <td style="padding:10px; border-right:1px solid #e2e8f0; color:#9f1239; font-weight:500; background:#fff1f2;">${c.Reaction || 'No explicit reaction'}</td>
                         <td style="padding:10px; border-right:1px solid #e2e8f0; text-align:center; color:#475569;">${c.Responsibility || 'Operator'}</td>
-                        <td style="padding:10px; text-align:center; font-weight:700; color:#059669;">${c.Effectiveness || '—'}</td>
+                        <td style="padding:10px; text-align:center; font-weight:700; color:#059669;">${c.Effectiveness || 'â€”'}</td>
                     </tr>
                 `).join('');
 
@@ -1857,92 +1985,113 @@ window.closeAPQPModal = function() {
 
 
 // ==========================================
-// OPERATOR TASK CENTER
+// OPERATOR TASK CENTER (Proactive Change MGMT)
 // ==========================================
+let taskPollingInterval = null;
+
 async function loadOperatorTasks() {
+    const list = document.getElementById('taskListContainer');
+    const badge = document.getElementById('taskCountBadge');
+    
     try {
         const res = await fetch('/operator/tasks', {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
-        if(res.ok) {
-            const tasks = await res.json();
-            renderTaskCenter(tasks);
+        if (!res.ok) return;
+        
+        const tasks = await res.json();
+        
+        // Update Badge
+        if (tasks.length > 0) {
+            badge.textContent = tasks.length;
+            badge.style.display = 'flex';
+            // If sidebar is closed, maybe pulse the button?
+        } else {
+            badge.style.display = 'none';
         }
-    } catch(err) {
-        console.error("Task fetch error", err);
+
+        if (tasks.length === 0) {
+            list.innerHTML = `
+                <div style="text-align:center; padding:60px 20px; color:var(--text-muted)">
+                    <div style="font-size:40px; margin-bottom:15px; opacity:0.3;"><i class="fa-solid fa-check-circle"></i></div>
+                    <div style="font-weight:700; color:var(--text-main)">All caught up!</div>
+                    <div style="font-size:12px; margin-top:5px">No pending process updates for your station.</div>
+                </div>`;
+            return;
+        }
+
+        list.innerHTML = tasks.map(t => `
+            <div class="task-item" id="task-${t._id}">
+                <div class="task-meta">${t.type.replace('_', ' ')} â€¢ ${fmtTaskDate(t.created_at)}</div>
+                <div class="task-title">${t.description}</div>
+                <div class="task-desc">Engineering has updated the process GSPAS structure. Please review the new steps and update your workspace accordingly.</div>
+                <button onclick="completeTask('${t._id}')" class="video-btn" style="width:100%; padding:8px; font-size:12px; background:#10b981">
+                    <i class="fa-solid fa-check"></i> Mark as Understood
+                </button>
+            </div>
+        `).join('');
+
+    } catch (err) {
+        console.error("Task fetch error:", err);
     }
 }
 
-function renderTaskCenter(tasks) {
-    let container = document.getElementById('taskCenterContainer');
-    if(!container) {
-        container = document.createElement('div');
-        container.id = 'taskCenterContainer';
-        container.style.cssText = `
-            position: fixed;
-            right: 20px;
-            bottom: 20px;
-            width: 320px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            z-index: 1000;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        `;
-        document.body.appendChild(container);
+function toggleTaskSidebar() {
+    const sidebar = document.getElementById('taskSidebar');
+    sidebar.classList.toggle('active');
+    if (sidebar.classList.contains('active')) {
+        loadOperatorTasks();
     }
-    
-    if(tasks.length === 0) {
-        container.style.display = 'none';
-        return;
-    }
-    container.style.display = 'flex';
-    
-    let html = `
-        <div style="background: #ef4444; color: white; padding: 10px 15px; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between;">
-            <span><i class="fa-solid fa-bell"></i> Pending Tasks (${tasks.length})</span>
-            <span style="cursor:pointer;" onclick="document.getElementById('taskCenterContainer').style.display='none'">?</span>
-        </div>
-        <div style="padding: 10px; max-height: 300px; overflow-y: auto;">
-    `;
-    
-    tasks.forEach(t => {
-        html += `
-        <div style="border-left: 3px solid #ef4444; background: var(--bg); padding: 10px; margin-bottom: 8px; border-radius: 4px; font-size: 12px;">
-            <div style="font-weight: 600; color: var(--text-main); margin-bottom: 4px;">?? ${t.description}</div>
-            <div style="color: var(--text-muted); margin-bottom: 8px;">Action: ${t.type.replace('_', ' ')}</div>
-            <button onclick="completeTask('${t._id}', this)" style="background: var(--accent); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; width: 100%;">Mark as Done</button>
-        </div>`;
-    });
-    
-    html += `</div>`;
-    container.innerHTML = html;
 }
 
-window.completeTask = async function(taskId, btnEl) {
-    btnEl.textContent = "Completing...";
+window.completeTask = async function(taskId) {
+    const btn = document.querySelector(`#task-${taskId} button`);
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+    }
+    
     try {
         const res = await fetch(`/operator/tasks/${taskId}/complete`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            headers: { 
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json'
+            }
         });
-        if(res.ok) {
-            btnEl.parentElement.remove();
-            loadOperatorTasks();
-            alert("Task completed successfully");
+        
+        if (res.ok) {
+            const item = document.getElementById(`task-${taskId}`);
+            item.style.opacity = '0.5';
+            item.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                loadOperatorTasks();
+            }, 300);
+        } else {
+            throw new Error("Failed to complete");
         }
-    } catch(err) {
-        alert("Failed to complete task");
-        btnEl.textContent = "Mark as Done";
+    } catch (err) {
+        jlrAlert("Failed to complete task. Please try again.", "error");
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Mark as Understood';
+        }
     }
 };
 
-// Hook into init flow
-const origInitUser = window.onload;
-window.onload = function() {
-    if(origInitUser) origInitUser();
-    loadOperatorTasks();
-};
+function fmtTaskDate(iso) {
+    if (!iso) return 'Recent';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+}
+
+// Global Initialization
+(function initProactiveChangeLogic() {
+    window.addEventListener('load', () => {
+        loadOperatorTasks();
+        // Poll every 2 minutes
+        taskPollingInterval = setInterval(loadOperatorTasks, 120000);
+    });
+})();
+
+

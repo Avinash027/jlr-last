@@ -1,7 +1,10 @@
 import subprocess
 import sys
 
-project_id = "project-35a19390-6fd7-4e66-8ed"
+project_id = "supple-apricot-499604-n8"
+region = "us-central1"
+service_name = "jlr-erp-backend"
+bucket_name = "jlr-video-uploads-supple-apricot-499604-n8"
 
 def run_cmd(cmd):
     print(f"Running: {' '.join(cmd)}")
@@ -9,7 +12,7 @@ def run_cmd(cmd):
     process.wait()
     if process.returncode != 0:
         print(f"Command failed with exit code {process.returncode}")
-        # sys.exit(process.returncode)
+        sys.exit(process.returncode)
 
 # 1. Enable APIs
 print("Enabling necessary GCP APIs...")
@@ -17,25 +20,44 @@ run_cmd([
     "gcloud", "services", "enable", 
     "run.googleapis.com", 
     "cloudbuild.googleapis.com", 
-    "artifactregistry.googleapis.com", 
+    "artifactregistry.googleapis.com",
+    "secretmanager.googleapis.com",
     "--project", project_id
 ])
 
-# 2. Deploy to Cloud Run
+# 2. Deploy to Cloud Run with GCS Volume Mount and Secret Manager secrets
 print("Starting Cloud Run Deployment...")
-mongo_uri = "mongodb+srv://avinash106shinde_db_user:lVdmgTHL8hQeiYXU@cluster0.9uhcbta.mongodb.net/Manufacturing_ERP_Training?retryWrites=true&w=majority&appName=Cluster0"
-gemini_key = "AIzaSyDL87lcuy8SnPjtz3Ti0nx-jjn6FCkbp3k"
-groq_key = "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"
 
-env_vars = f"GEMINI_API_KEY={gemini_key},GROQ_API_KEY={groq_key},MONGODB_URL={mongo_uri}"
+# Set up environment variables
+env_vars = (
+    f"PROJECT_ID={project_id},"
+    f"LOCATION={region},"
+    f"GCS_BUCKET_NAME={bucket_name},"
+    "DB_NAME=Manufacturing_ERP_Training,"
+    "GEMINI_MODEL=gemini-2.5-flash"
+)
+
+# Reference secrets stored in GCP Secret Manager (must exist and be granted access)
+secrets = "MONGODB_URL=MONGODB_URL:latest,GROQ_API_KEY=GROQ_API_KEY:latest"
+
+# Cloud Storage volume mount flags
+volume_flag = f"name=uploads-vol,type=cloud-storage,bucket={bucket_name}"
+mount_flag = "volume=uploads-vol,mount-path=/frontend/uploads"
 
 run_cmd([
-    "gcloud", "run", "deploy", "jlr-erp-backend",
+    "gcloud", "run", "deploy", service_name,
     "--source", ".",
-    "--region", "us-central1",
+    "--region", region,
     "--project", project_id,
     "--allow-unauthenticated",
     "--port", "8000",
     "--set-env-vars", env_vars,
+    "--set-secrets", secrets,
+    "--add-volume", volume_flag,
+    "--add-volume-mount", mount_flag,
+    "--use-http2",
     "--quiet"
 ])
+
+print("\nDeployment completed successfully!")
+

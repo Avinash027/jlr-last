@@ -24,4 +24,5 @@ COPY frontend/ /frontend/
 EXPOSE 8000
 
 # Execute server binding explicitly to gemini.py
-CMD ["sh", "-c", "uvicorn gemini:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "hypercorn gemini:app --bind 0.0.0.0:${PORT:-8000}"]
+

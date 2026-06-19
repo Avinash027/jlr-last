@@ -17,6 +17,8 @@ let detectedLanguage = 'en';
 let currentLanguage = 'en';
 let transcriptTranslations = {};
 let creatorMeta = {};   // WES details from the form
+let _pendingUpdateIntent = null; // { mode: 'full' | 'stepwise', notificationId: string }
+let _updateCache = {};
 
 /* ── Config ─────────────────────────────────────────────────── */
 // API_BASE is defined in auth.js
@@ -37,7 +39,7 @@ document.addEventListener('DOMContentLoaded', function () {
 /* ══════════════════════════════════════════════════════════════
    NEW / FETCH TOGGLE
 ══════════════════════════════════════════════════════════════ */
-let _creatorMode = 'new'; // 'new' | 'fetch'
+let _creatorMode = 'new'; // 'new' | 'fetch' | 'corrections' | 'updates'
 
 function setCreatorMode(mode) {
     _creatorMode = mode;
@@ -45,15 +47,17 @@ function setCreatorMode(mode) {
     const btnNew = document.getElementById('toggleNew');
     const btnFetch = document.getElementById('toggleFetch');
     const btnCorr = document.getElementById('toggleCorrections');
+    const btnUpdates = document.getElementById('toggleUpdates');
     const detailsCont = document.getElementById('detailsContent');
     const fetchPanel = document.getElementById('fetchPanel');
     const correctionsPanel = document.getElementById('correctionsPanel');
+    const updatesPanel = document.getElementById('updatesPanel');
     const fetchStatus = document.getElementById('fetchStatus');
     const layoutToolbar = document.getElementById('layoutToolbar');
 
     // Reset button classes
-    [btnNew, btnFetch, btnCorr].forEach(b => {
-        if (b) b.classList.remove('active', 'fetch-active', 'corrections-active');
+    [btnNew, btnFetch, btnCorr, btnUpdates].forEach(b => {
+        if (b) b.classList.remove('active', 'fetch-active', 'corrections-active', 'updates-active');
     });
 
     if (mode === 'new') {
@@ -61,6 +65,7 @@ function setCreatorMode(mode) {
         if (detailsCont) detailsCont.classList.remove('hidden');
         if (fetchPanel) fetchPanel.style.display = 'none';
         if (correctionsPanel) correctionsPanel.style.display = 'none';
+        if (updatesPanel) updatesPanel.style.display = 'none';
         if (fetchStatus) fetchStatus.textContent = '';
         if (layoutToolbar) layoutToolbar.style.display = 'none';
     } else if (mode === 'fetch') {
@@ -71,6 +76,7 @@ function setCreatorMode(mode) {
             fetchPanel.classList.add('visible');
         }
         if (correctionsPanel) correctionsPanel.style.display = 'none';
+        if (updatesPanel) updatesPanel.style.display = 'none';
 
         // Hide training elements until actually fetched
         document.getElementById('wesHeaderCard').style.display = 'none';
@@ -81,8 +87,22 @@ function setCreatorMode(mode) {
         if (detailsCont) detailsCont.classList.add('hidden');
         if (fetchPanel) fetchPanel.style.display = 'none';
         if (correctionsPanel) correctionsPanel.style.display = 'flex';
+        if (updatesPanel) updatesPanel.style.display = 'none';
 
         loadCorrections();
+
+        // Hide training elements
+        document.getElementById('wesHeaderCard').style.display = 'none';
+        document.getElementById('uploadCard').style.display = 'none';
+        if (layoutToolbar) layoutToolbar.style.display = 'none';
+    } else if (mode === 'updates') {
+        if (btnUpdates) btnUpdates.classList.add('active', 'updates-active');
+        if (detailsCont) detailsCont.classList.add('hidden');
+        if (fetchPanel) fetchPanel.style.display = 'none';
+        if (correctionsPanel) correctionsPanel.style.display = 'none';
+        if (updatesPanel) updatesPanel.style.display = 'flex';
+        if (fetchStatus) fetchStatus.textContent = '';
+        loadUpdates();
 
         // Hide training elements
         document.getElementById('wesHeaderCard').style.display = 'none';
@@ -236,9 +256,12 @@ async function fetchAndLoadWES(overriddenId) {
         /* ── Set creator state so upload + steps work correctly ── */
         creatorMeta = {
             station: d.station_id,
+            stationCode: d.station_number || '',
             stationName: d.station_name,
             qps: d.qps_id,
             wesNo: d.wes_number,
+            gspasId: d.gspas_id,
+            gspasNo: d.gspas_number || d.wes_number || '',
             gspas: d.gspas_id,
             desc: d.description,
             dept: d.department,
@@ -311,7 +334,12 @@ async function fetchAndLoadWES(overriddenId) {
 
         /* ── Reveal sections (Header only in fetch, Upload only if needed) ── */
         document.getElementById('wesHeaderCard').style.display = 'block';
-        document.getElementById('uploadCard').style.display = 'none';
+        const uploadCard = document.getElementById('uploadCard');
+        const uploadZone = document.getElementById('uploadZone');
+        const processingWrap = document.getElementById('processingBarWrap');
+        if (uploadCard) uploadCard.style.display = _pendingUpdateIntent ? 'block' : 'none';
+        if (uploadZone) uploadZone.style.display = 'block';
+        if (processingWrap) processingWrap.style.display = 'none';
 
         const wesContent = document.getElementById('wesSheetContent');
         if (wesContent) wesContent.classList.remove('hidden');
@@ -325,10 +353,30 @@ async function fetchAndLoadWES(overriddenId) {
         await loadAllComments();
         renderWESTable();
 
-        if (statusEl) statusEl.textContent = `✅ Loaded: ${d.wes_number}`;
+        let handledUpdateIntent = false;
+        if (_pendingUpdateIntent) {
+            const intent = _pendingUpdateIntent;
+            _pendingUpdateIntent = null;
+            handledUpdateIntent = true;
+
+            if (intent.mode === 'stepwise') {
+                if (currentVideoId) {
+                    if (statusEl) statusEl.textContent = `✅ Loaded update WES: ${d.wes_number}. Use "Add Step" to upload only changed steps.`;
+                    openAddStepModal();
+                } else {
+                    if (statusEl) statusEl.textContent = `⚠ No base video found for ${d.wes_number}. Upload full video first, then use step-wise upload.`;
+                    await jlrAlert('No base WES video exists for step-wise update. Please upload full video once, then use Add Step for incremental changes.', 'warning');
+                }
+            } else {
+                if (statusEl) statusEl.textContent = `✅ Loaded update WES: ${d.wes_number}. Upload full video to regenerate all steps.`;
+            }
+        }
+
+        if (statusEl && !handledUpdateIntent) statusEl.textContent = `✅ Loaded: ${d.wes_number}`;
         document.getElementById('wesHeaderCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     } catch (e) {
+        _pendingUpdateIntent = null;
         if (statusEl) statusEl.textContent = '⚠ Failed to load WES: ' + e.message;
         console.error('fetchAndLoadWES:', e);
     } finally {
@@ -1873,3 +1921,189 @@ window.viewCP = (stepNum) => openAPQPFailuresForStep(stepNum);
 window.saveTimestamps = function() {
     jlrAlert('Timestamps successfully saved to /videos/' + currentVideoId, 'success');
 };
+
+/* UPDATES MODE */
+async function loadUpdates(forceReload = false) {
+    const listEl = document.getElementById('updatesList');
+    if (!listEl) return;
+
+    listEl.innerHTML = '<div style="text-align:center; padding: 20px; color:#2563eb; font-size:13px;">Loading version updates...</div>';
+
+    try {
+        const resp = await apiFetch('/notifications');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+
+        const notifications = await resp.json();
+        const updates = (Array.isArray(notifications) ? notifications : [])
+            .filter(n => n && n.type === 'gspas_change')
+            .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+
+        if (!updates.length) {
+            listEl.innerHTML = '<div style="text-align:center; padding: 20px; color:#16a34a; font-size:13px; font-weight:600;">No pending version updates right now.</div>';
+            return;
+        }
+
+        const enriched = await Promise.all(updates.map(u => getUpdateRecord(u, forceReload)));
+        listEl.innerHTML = enriched.map(renderUpdateRow).join('');
+    } catch (e) {
+        listEl.innerHTML = `<div style="text-align:center; padding: 20px; color:#ef4444; font-size:13px;">Error loading updates: ${escapeHtml(e.message || 'Unknown error')}</div>`;
+    }
+}
+
+async function getUpdateRecord(notification, forceReload = false) {
+    const notifId = String(notification._id || notification.id || '');
+    if (!notifId) return notification;
+    if (!forceReload && _updateCache[notifId]) return _updateCache[notifId];
+
+    const out = { ...notification };
+    const trackerId = String(notification.change_tracker_id || '');
+
+    if (trackerId) {
+        try {
+            const tr = await apiFetch(`/admin/change-tracker/${trackerId}`);
+            if (tr.ok) out.tracker = await tr.json();
+        } catch (e) { /* fallback below */ }
+    }
+
+    if (!out.tracker) {
+        try {
+            const detailResp = await apiFetch(`/notifications/${notifId}/detail`);
+            if (detailResp.ok) {
+                const detail = await detailResp.json();
+                if (detail && detail.tracker) out.tracker = detail.tracker;
+            }
+        } catch (e) { /* keep base notification */ }
+    }
+
+    _updateCache[notifId] = out;
+    return out;
+}
+
+function renderUpdateRow(item) {
+    const notifId = String(item._id || item.id || '');
+    const tracker = item.tracker || {};
+    const summary = tracker.change_summary || item.change_summary || {};
+
+    const oldVersion = tracker.old_version ?? '-';
+    const newVersion = tracker.new_version ?? parseVersionFromTitle(item.title);
+    const gspasNo = String(item.gspas_number || tracker.gspas_number || 'Unknown GSPAS');
+
+    const added = Number(summary.added_count || 0);
+    const removed = Number(summary.removed_count || 0);
+    const modified = Number(summary.modified_count || 0);
+    const req = Array.isArray(tracker.videos_required) ? tracker.videos_required.length : 0;
+    const done = Array.isArray(tracker.videos_uploaded) ? tracker.videos_uploaded.length : 0;
+    const status = String(tracker.status || 'pending').replace(/_/g, ' ');
+    const created = item.created_at ? new Date(item.created_at).toLocaleString() : '-';
+
+    return `
+        <div class="update-item">
+            <div class="update-main">
+                <div class="update-title">
+                    <span>${escapeHtml(gspasNo)}</span>
+                    <span style="font-size:11px;color:#1e40af;background:#dbeafe;padding:2px 8px;border-radius:999px;">V${escapeHtml(String(oldVersion))} to V${escapeHtml(String(newVersion))}</span>
+                </div>
+                <div class="update-meta">
+                    Added: <b>${added}</b> | Removed: <b>${removed}</b> | Modified: <b>${modified}</b><br>
+                    Video updates: <b>${done}</b>/<b>${req}</b> | Status: <b>${escapeHtml(status)}</b><br>
+                    Updated on: ${escapeHtml(created)}
+                </div>
+            </div>
+            <div class="update-actions">
+                <button class="btn-update-action btn-update-full" onclick="openUpdateForUpload('${escapeJsArg(notifId)}','full')">Upload Full</button>
+                <button class="btn-update-action btn-update-step" onclick="openUpdateForUpload('${escapeJsArg(notifId)}','stepwise')">Upload Step-wise</button>
+            </div>
+        </div>
+    `;
+}
+
+async function openUpdateForUpload(notificationId, mode) {
+    const statusEl = document.getElementById('fetchStatus');
+    if (statusEl) statusEl.textContent = 'Resolving update assignment and WES...';
+
+    try {
+        const detail = await getUpdateRecord({ _id: notificationId }, false);
+        const target = await resolveUpdateTarget(detail, mode);
+        if (!target || !target.id) throw new Error('No matching WES assignment found for this update');
+
+        _pendingUpdateIntent = { mode, notificationId };
+        setCreatorMode('fetch');
+        await fetchAndLoadWES(target.id);
+
+        if (statusEl && mode === 'stepwise' && !target.hasVideo) {
+            statusEl.textContent = `No base video found for ${target.wesNumber || 'this WES'}. Upload full video first.`;
+        }
+    } catch (e) {
+        _pendingUpdateIntent = null;
+        if (statusEl) statusEl.textContent = 'Update open failed: ' + (e.message || 'Unknown error');
+        console.error('openUpdateForUpload:', e);
+    }
+}
+
+async function resolveUpdateTarget(item, mode) {
+    const tracker = item.tracker || {};
+    const gspasId = String(item.gspas_id || tracker.gspas_id || '');
+    const gspasNo = String(item.gspas_number || tracker.gspas_number || '');
+    const stations = Array.isArray(tracker.affected_stations) ? tracker.affected_stations : [];
+
+    for (const st of stations) {
+        const stationId = String(st.station_id || '');
+        if (!stationId) continue;
+
+        const opsResp = await apiFetch(`/erp/stations/${stationId}/operators`);
+        if (!opsResp.ok) continue;
+        const operators = await opsResp.json();
+
+        for (const op of (Array.isArray(operators) ? operators : [])) {
+            const opId = String(op.id || op._id || '');
+            if (!opId) continue;
+
+            const wesResp = await apiFetch(`/erp/operators/${opId}/wes`);
+            if (!wesResp.ok) continue;
+            const wesRows = await wesResp.json();
+            const rows = Array.isArray(wesRows) ? wesRows : [];
+
+            const matches = rows.filter(r => {
+                const rowGspas = String(r.gspas_id || '');
+                const rowWes = String(r.wes_number || '');
+                return (gspasId && rowGspas === gspasId) || (gspasNo && rowWes === gspasNo);
+            });
+
+            if (!matches.length) continue;
+
+            const withVideo = matches.find(r => !r.is_virtual && (r.has_video || r.video_id));
+            if (mode === 'stepwise' && withVideo) {
+                return { id: withVideo.id, hasVideo: true, wesNumber: withVideo.wes_number || gspasNo };
+            }
+
+            const first = matches[0];
+            return {
+                id: first.id || (gspasId ? `virtual:${gspasId}` : ''),
+                hasVideo: Boolean(withVideo || (!first.is_virtual && (first.has_video || first.video_id))),
+                wesNumber: first.wes_number || gspasNo
+            };
+        }
+    }
+
+    if (gspasId) return { id: `virtual:${gspasId}`, hasVideo: false, wesNumber: gspasNo };
+    return null;
+}
+
+function parseVersionFromTitle(title) {
+    const matches = String(title || '').match(/V(\d+)/gi) || [];
+    if (!matches.length) return '-';
+    return matches[matches.length - 1].replace(/[^0-9]/g, '');
+}
+
+function escapeHtml(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeJsArg(value) {
+    return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}

@@ -39,6 +39,7 @@
             --purple: #8e795d;
             --cyan: #005a32;
             --orange: #f97316;
+            --modal-bg: #0e1110;
         }
 
         :root.light-mode {
@@ -3112,14 +3113,29 @@
         }
 
         .md-modal {
-            background: #0e1110;
-            border: 1px solid rgba(0, 66, 37, 0.3);
+            background: var(--modal-bg, #0e1110);
+            border: 1px solid var(--border);
             border-radius: 16px;
             padding: 32px;
-            width: 480px;
+            width: min(95vw, 560px);
             max-width: 95vw;
+            max-height: 90vh;
+            overflow: hidden;
             box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
             animation: modalSlideInMD 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: width 0.3s ease, max-width 0.3s ease;
+        }
+
+        .md-modal.md-modal-wide {
+            width: min(96vw, 1480px);
+            max-width: 1480px;
+            max-height: 92vh;
+        }
+
+        .md-modal #mdModalBody {
+            max-height: calc(92vh - 170px);
+            overflow: auto;
+            padding-right: 2px;
         }
 
         @keyframes modalSlideInMD {
@@ -3545,6 +3561,38 @@
             color: #fff;
             border-color: rgba(255, 255, 255, 0.25);
         }
+
+        /* ============================================================
+           PROACTIVE CHANGE MANAGEMENT STYLES
+        ============================================================ */
+        .volatility-card {
+            background: rgba(239, 68, 68, 0.05);
+            border: 1px solid rgba(239, 68, 68, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.3s;
+        }
+        .volatility-card:hover { border-color: var(--red); background: rgba(239, 68, 68, 0.1); }
+        .volatility-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .volatility-high { background: #fee2e2; color: #ef4444; }
+        
+        .diff-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .diff-side { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 15px; }
+        .diff-header { font-size: 12px; font-weight: 800; color: var(--text-muted); margin-bottom: 15px; text-transform: uppercase; }
+        .diff-item { padding: 10px; border-radius: 6px; margin-bottom: 8px; font-size: 13px; border: 1px solid transparent; }
+        .diff-added { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.2); }
+        .diff-removed { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); text-decoration: line-through; opacity: 0.7; }
+        .diff-modified { background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); }
+        .diff-tag { font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+        .tag-added { background: #10b981; color: white; }
+        .tag-removed { background: #ef4444; color: white; }
+        .tag-mod { background: #3b82f6; color: white; }
     </style>
 </head>
 
@@ -3588,6 +3636,11 @@
                 <span class="nav-icon"><i class="fa-solid fa-user-check"></i></span>
                 <span class="nav-label">Approvers</span>
                 <span class="nav-count cyan" id="cnt-approver">—</span>
+            </div>
+            <div class="nav-item" id="nav-proactive" onclick="showPanel('proactive')">
+                <span class="nav-icon"><i class="fa-solid fa-bolt"></i></span>
+                <span class="nav-label">Proactive Changes</span>
+                <span class="nav-count red" id="proactive-count" style="display:none">0</span>
             </div>
 
             <div class="nav-item" id="nav-auditor" onclick="showPanel('auditor')">
@@ -3667,6 +3720,12 @@
                 <span class="nav-label">Orphan Report</span>
                 <span class="nav-count amber" id="cnt-orphans">—</span>
             </div>
+
+            <div class="nav-item" id="nav-changetracker" onclick="showPanel('changetracker')">
+                <span class="nav-icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+                <span class="nav-label">Change Tracker</span>
+                <span class="nav-count cyan" id="cnt-changetracker">—</span>
+            </div>
         </nav>
 
         <div class="sidebar-footer">
@@ -3696,6 +3755,12 @@
                 </div>
             </div>
             <div class="top-bar-actions">
+                <!-- Notification Bell -->
+                <button id="notifBellBtn" onclick="toggleNotifPanel()" title="Notifications"
+                    style="position:relative; background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px; width:36px; height:36px; color:var(--text-main); cursor:pointer; display:flex; align-items:center; justify-content:center; margin-right:8px; font-size:15px;">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="notifBadge" style="display:none; position:absolute; top:-4px; right:-4px; background:#ef4444; color:#fff; font-size:9px; font-weight:800; min-width:16px; height:16px; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:0 4px;">0</span>
+                </button>
                 <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode"
                     style="background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px; width:36px; height:36px; color:var(--text-main); cursor:pointer; display:flex; align-items:center; justify-content:center; margin-right:8px;">
                     <i class="fa-solid fa-moon" id="themeIcon"></i>
@@ -3752,6 +3817,21 @@
                     <div class="stat-value" id="ov-stations">—</div>
                     <div class="stat-label">Stations</div>
                     <span class="stat-change change-num" style="font-size:9px">Click to explore →</span>
+                </div>
+            </div>
+
+            <!-- Change Volatility Radar -->
+            <div style="margin-top:28px;">
+                <div class="section-header-row" style="margin-bottom:14px;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="font-size:16px;font-weight:800;"><i class="fa-solid fa-tower-broadcast" style="color:var(--red)"></i> Volatility Radar</span>
+                        <div class="status-badge" style="background:rgba(239,68,68,0.1);color:#ef4444;font-size:10px;">HIGH RISK DETECTION</div>
+                    </div>
+                </div>
+                <div class="diff-container" id="volatility-container" style="grid-template-columns: repeat(3, 1fr);">
+                    <div style="grid-column: 1/-1; padding: 40px; text-align:center; color:var(--text-muted); background:var(--card-bg); border-radius:12px; border:1px dashed var(--border);">
+                        Initializing volatility scan...
+                    </div>
                 </div>
             </div>
 
@@ -4564,6 +4644,40 @@
             </div>
         </div>
 
+        <!-- Proactive Changes Panel -->
+        <div class="content-panel" id="panel-proactive">
+            <div class="overview-header">
+                <div>
+                    <div class="overview-title">Proactive Change Management</div>
+                    <div class="overview-subtitle">Manage engineering changes detected from GSPAS updates</div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-header-row">
+                    <div style="font-weight:700; font-size:14px; color:var(--text-main);">Pending Engineering Changes</div>
+                    <button class="md-add-btn" onclick="loadProactivePanel()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                </div>
+                <div class="md-table-wrap">
+                    <table class="md-table">
+                        <thead>
+                            <tr>
+                                <th>GSPAS NO</th>
+                                <th>VERSION</th>
+                                <th>DETECTION DATE</th>
+                                <th>CHANGES</th>
+                                <th>STATUS</th>
+                                <th>ACTION</th>
+                            </tr>
+                        </thead>
+                        <tbody id="proactive-requests-tbody">
+                            <tr><td colspan="6" style="text-align:center; padding:40px; color:var(--text-muted);">No pending changes detected.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
     </main>
 
     <!-- ================================================================
@@ -4614,6 +4728,42 @@
         </div>
     </div>
 
+
+    <!-- ================================================================
+     DIFFERENTIAL REVIEW MODAL
+================================================================ -->
+    <div class="detail-overlay" id="diffModalOverlay" onclick="closeDiffModal(event)"
+        style="display:none; align-items:flex-start; padding-top:40px;">
+        <div class="detail-modal" style="width:1100px; max-width:95vw; background:var(--admin-bg);">
+            <div class="detail-header">
+                <div>
+                    <div class="detail-fullname">Differential Review</div>
+                    <div class="detail-role">Analyzing GSPAS Changes vs Current WES</div>
+                </div>
+                <div class="detail-close" onclick="closeDiffModal(event)"></div>
+            </div>
+            <div class="detail-body" style="padding:24px;">
+                <div class="diff-container" id="diffDataContainer">
+                    <!-- Diff rows will be injected here -->
+                    <div style="grid-column: 1/-1; text-align:center; padding:50px;">
+                        <div class="spinner"></div>
+                        <p style="margin-top:15px; color:var(--text-muted)">Generating differential analysis...</p>
+                    </div>
+                </div>
+
+                <div style="margin-top:24px; padding-top:24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                    <div style="color:var(--text-muted); font-size:12px;">
+                        <i class="fa-solid fa-circle-info"></i> Approving will trigger operator tasks for any added steps.
+                    </div>
+                    <div style="display:flex; gap:12px;">
+                        <button class="md-modal-cancel" onclick="closeDiffModal(event)">Cancel</button>
+                        <button class="md-modal-save" id="btn-approve-change" style="background:var(--green); border-color:var(--green)">Approve Change</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ================================================================
      WES VIEWER MODAL
 ================================================================ -->
@@ -4633,6 +4783,57 @@
 
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
+
+    <!-- ================================================================
+     NOTIFICATION PANEL (Slide-out)
+    ================================================================ -->
+    <div id="notifPanelOverlay" style="display:none; position:fixed; inset:0; z-index:8000; background:rgba(0,0,0,0.4); backdrop-filter:blur(3px)" onclick="closeNotifPanel()">
+        <div id="notifPanel" onclick="event.stopPropagation()" style="position:absolute; right:0; top:0; bottom:0; width:420px; max-width:95vw; background:#0a0f1c; border-left:1px solid rgba(99,102,241,0.2); overflow-y:auto; animation:slideInRight 0.25s ease-out; box-shadow:-10px 0 40px rgba(0,0,0,0.5)">
+            <div style="padding:20px 20px 12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.06)">
+                <div style="font-size:16px; font-weight:800; color:#e2e8f0"><i class="fa-solid fa-bell" style="color:#818cf8; margin-right:8px"></i>Notifications</div>
+                <div style="display:flex; gap:8px">
+                    <button onclick="markAllNotifRead()" style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.2); border-radius:6px; color:#a5b4fc; font-size:10px; padding:4px 10px; cursor:pointer; font-family:inherit">Mark All Read</button>
+                    <button onclick="closeNotifPanel()" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2); border-radius:6px; color:#fca5a5; width:28px; height:28px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div id="notifList" style="padding:12px">
+                <div style="padding:40px; text-align:center; color:#475569"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION DETAIL MODAL -->
+    <div id="notifDetailOverlay" style="display:none; position:fixed; inset:0; z-index:9000; background:rgba(0,0,0,0.7); backdrop-filter:blur(6px); align-items:center; justify-content:center" onclick="closeNotifDetail()">
+        <div onclick="event.stopPropagation()" style="background:#0e1726; border:1px solid rgba(99,102,241,0.25); border-radius:16px; width:90vw; max-width:900px; max-height:85vh; overflow-y:auto; animation:modalSlideInMD 0.3s ease-out">
+            <div style="padding:20px 24px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; justify-content:space-between; align-items:center">
+                <div id="notifDetailTitle" style="font-size:16px; font-weight:800; color:#e2e8f0">Notification Detail</div>
+                <button onclick="closeNotifDetail()" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2); border-radius:8px; color:#fca5a5; width:32px; height:32px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="notifDetailBody" style="padding:24px">
+                <div style="padding:40px; text-align:center; color:#475569"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================
+     CHANGE TRACKER PANEL
+    ================================================================ -->
+    <div class="content-panel" id="panel-changetracker">
+        <div class="section-header-row">
+            <div class="section-title"><i class="fa-solid fa-arrows-rotate" style="color:#06b6d4; margin-right:8px"></i> Change Tracker <span class="section-count" id="title-count-changetracker">—</span></div>
+            <div style="display:flex; gap:8px">
+                <select id="ct-status-filter" onchange="loadChangeTracker()" style="background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px; color:var(--text-main); padding:6px 12px; font-size:12px; font-family:inherit">
+                    <option value="">All</option>
+                    <option value="pending">Pending</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+        </div>
+        <div id="ct-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:16px; margin-top:16px">
+            <div style="padding:80px; text-align:center; color:#475569; grid-column:1/-1"><div class="spinner"></div></div>
+        </div>
+    </div>
 
     <!-- ================================================================
      MASTER DATA CRUD MODAL
@@ -5061,6 +5262,7 @@
 
         function closeMdModal() {
             document.getElementById('mdModalOverlay').classList.remove('open');
+            document.querySelector('.md-modal')?.classList.remove('md-modal-wide');
             _mdCtx = { type: null, id: null };
         }
 
@@ -6751,37 +6953,327 @@
             document.getElementById('mdModalTitle').textContent = ` Compare: ${label}`;
             const body = document.getElementById('mdModalBody');
             body.innerHTML = `<div style="padding:40px;text-align:center"><div class="spinner"></div><div style="margin-top:12px;color:#64748b">Fetching versions...</div></div>`;
+            // Widen modal for comparison view
+            document.querySelector('.md-modal').classList.add('md-modal-wide');
             document.getElementById('mdModalOverlay').classList.add('open');
 
             try {
                 const data = await api(`/erp/gspas/${new_id}/compare`);
                 const vN = data.v_new;
                 const vO = data.v_old;
+                const oldElements = (vO?.elements || []).map((e, idx) => ({
+                    id: `old-${idx}`,
+                    no: String(e.elem_no || e.element_number || '').trim(),
+                    text: String(e.elem_text || e.element_text || '').trim(),
+                    idx
+                }));
+                const newElements = (vN?.elements || []).map((e, idx) => ({
+                    id: `new-${idx}`,
+                    no: String(e.elem_no || e.element_number || '').trim(),
+                    text: String(e.elem_text || e.element_text || '').trim(),
+                    idx
+                }));
 
-                let h = `
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-height:60vh;overflow-y:auto;padding-right:8px">
-                <!-- Column Old -->
-                <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:12px">
-                    <div style="font-weight:700;color:#64748b;margin-bottom:12px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">Current Active (V${vO?.meta?.version || '—'})</div>
-                    ${!vO?.meta ? `<div style="color:#475569;font-size:12px;padding:20px;text-align:center">No active version found.</div>` : `
-                        <table style="width:100%;border-collapse:collapse;font-size:11px;color:#94a3b8">
-                            <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.05)"><th style="text-align:left;padding:6px">No</th><th style="text-align:left;padding:6px">Element Text</th></tr></thead>
-                            <tbody>${vO.elements.map(e => `<tr style="border-bottom:1px solid rgba(255,255,255,0.02)"><td style="padding:6px;font-weight:700">${e.elem_no || e.element_number || '—'}</td><td style="padding:6px">${e.elem_text || e.element_text || '—'}</td></tr>`).join('')}</tbody>
+                const normalizeText = (t) => (t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+                const tokenSimilarity = (a, b) => {
+                    const ta = new Set(normalizeText(a).split(' ').filter(x => x.length > 2));
+                    const tb = new Set(normalizeText(b).split(' ').filter(x => x.length > 2));
+                    if (!ta.size && !tb.size) return 1;
+                    if (!ta.size || !tb.size) return 0;
+                    let inter = 0;
+                    ta.forEach(x => { if (tb.has(x)) inter += 1; });
+                    const union = ta.size + tb.size - inter;
+                    return union ? (inter / union) : 0;
+                };
+
+                const oldByNo = new Map(oldElements.map(r => [r.no, r]));
+                const newByNo = new Map(newElements.map(r => [r.no, r]));
+                const stateOld = new Map();
+                const stateNew = new Map();
+                const detailMap = new Map();
+
+                const setState = (side, key, patch) => {
+                    const base = side === 'old' ? (stateOld.get(key) || {}) : (stateNew.get(key) || {});
+                    const merged = { type: 'unchanged', badges: [], ...base, ...patch };
+                    if (side === 'old') stateOld.set(key, merged);
+                    else stateNew.set(key, merged);
+                };
+
+                oldElements.forEach(o => {
+                    const n = newByNo.get(o.no);
+                    if (!n) return;
+                    const sameText = normalizeText(o.text) === normalizeText(n.text);
+                    if (!sameText) {
+                        setState('old', o.id, { type: 'text_changed', pairNo: n.no });
+                        setState('new', n.id, { type: 'text_changed', pairNo: o.no });
+                    } else if (o.idx !== n.idx) {
+                        setState('old', o.id, { type: 'reordered', pairNo: n.no, oldPos: o.idx + 1, newPos: n.idx + 1 });
+                        setState('new', n.id, { type: 'reordered', pairNo: o.no, oldPos: o.idx + 1, newPos: n.idx + 1 });
+                    }
+                });
+
+                let removed = oldElements.filter(o => !newByNo.has(o.no));
+                let added = newElements.filter(n => !oldByNo.has(n.no));
+
+                const claimPair = (o, n, mode, score = null) => {
+                    setState('old', o.id, { type: 'renumbered', pairNo: n.no, oldNo: o.no, newNo: n.no, score, renumberMode: mode });
+                    setState('new', n.id, { type: 'renumbered', pairNo: o.no, oldNo: o.no, newNo: n.no, score, renumberMode: mode });
+                    detailMap.set(o.id, {
+                        caseType: 'Renumbered',
+                        oldNo: o.no, oldText: o.text, newNo: n.no, newText: n.text,
+                        note: mode === 'same_text'
+                            ? 'Element number changed, text is same.'
+                            : 'Element number changed and text is edited.'
+                    });
+                    detailMap.set(n.id, detailMap.get(o.id));
+                };
+
+                for (const o of [...removed]) {
+                    const i = added.findIndex(n => normalizeText(n.text) && normalizeText(n.text) === normalizeText(o.text));
+                    if (i >= 0) {
+                        const n = added[i];
+                        claimPair(o, n, 'same_text');
+                        removed = removed.filter(x => x.id !== o.id);
+                        added = added.filter(x => x.id !== n.id);
+                    }
+                }
+
+                for (const o of [...removed]) {
+                    let best = null;
+                    let bestScore = 0;
+                    for (const n of added) {
+                        const s = tokenSimilarity(o.text, n.text);
+                        if (s > bestScore) { bestScore = s; best = n; }
+                    }
+                    if (best && bestScore >= 0.45) {
+                        claimPair(o, best, 'text_changed', bestScore);
+                        removed = removed.filter(x => x.id !== o.id);
+                        added = added.filter(x => x.id !== best.id);
+                    }
+                }
+
+                removed.forEach(o => setState('old', o.id, { type: 'removed' }));
+                added.forEach(n => setState('new', n.id, { type: 'added' }));
+
+                oldElements.forEach(o => {
+                    const st = stateOld.get(o.id) || { type: 'unchanged' };
+                    const n = st.pairNo ? newByNo.get(st.pairNo) : newByNo.get(o.no);
+                    detailMap.set(o.id, detailMap.get(o.id) || {
+                        caseType: st.type === 'text_changed' ? 'Text Changed'
+                            : st.type === 'reordered' ? 'Reordered'
+                            : st.type === 'renumbered' ? 'Renumbered'
+                            : st.type === 'removed' ? 'Removed'
+                            : 'Unchanged',
+                        oldNo: o.no, oldText: o.text,
+                        newNo: n ? n.no : '—',
+                        newText: n ? n.text : '—',
+                        note: st.type === 'removed' ? 'Step removed from new version.'
+                            : st.type === 'added' ? 'New step added in new version.'
+                            : st.type === 'reordered' ? `Position changed from ${st.oldPos} to ${st.newPos}.`
+                            : st.type === 'text_changed' ? 'Same element number, text changed.'
+                            : 'No meaningful change.'
+                    });
+                });
+                newElements.forEach(n => {
+                    const st = stateNew.get(n.id) || { type: 'unchanged' };
+                    const o = st.pairNo ? oldByNo.get(st.pairNo) : oldByNo.get(n.no);
+                    detailMap.set(n.id, detailMap.get(n.id) || {
+                        caseType: st.type === 'added' ? 'Added'
+                            : st.type === 'renumbered' ? 'Renumbered'
+                            : st.type === 'text_changed' ? 'Text Changed'
+                            : st.type === 'reordered' ? 'Reordered'
+                            : 'Unchanged',
+                        oldNo: o ? o.no : '—',
+                        oldText: o ? o.text : '—',
+                        newNo: n.no,
+                        newText: n.text,
+                        note: st.type === 'added' ? 'New step introduced in this version.'
+                            : st.type === 'renumbered' ? 'Old step mapped to new number.'
+                            : st.type === 'reordered' ? `Position changed from ${st.oldPos} to ${st.newPos}.`
+                            : st.type === 'text_changed' ? 'Same element number, text changed.'
+                            : 'No meaningful change.'
+                    });
+                });
+
+                const summary = { added: 0, removed: 0, text_changed: 0, renumbered: 0, reordered: 0, unchanged: 0 };
+                oldElements.forEach(o => {
+                    const t = (stateOld.get(o.id) || { type: 'unchanged' }).type;
+                    if (t === 'removed' || t === 'text_changed' || t === 'renumbered' || t === 'reordered' || t === 'unchanged') {
+                        summary[t] += 1;
+                    }
+                });
+                newElements.forEach(n => {
+                    const t = (stateNew.get(n.id) || { type: 'unchanged' }).type;
+                    if (t === 'added') summary.added += 1;
+                });
+
+                const kindLabel = {
+                    added: 'Added',
+                    removed: 'Removed',
+                    text_changed: 'Text',
+                    renumbered: 'Renumbered',
+                    reordered: 'Reordered',
+                    unchanged: 'Unchanged'
+                };
+                const kindColor = {
+                    added: '#22c55e',
+                    removed: '#ef4444',
+                    text_changed: '#facc15',
+                    renumbered: '#38bdf8',
+                    reordered: '#c084fc',
+                    unchanged: '#64748b'
+                };
+                const isLight = document.documentElement.classList.contains('light-mode');
+                const cmpUI = {
+                    shellBg: 'var(--card-hover)',
+                    shellBorder: 'var(--border)',
+                    shellText: 'var(--text-muted)',
+                    panelOldBg: 'var(--card-bg)',
+                    panelOldBorder: 'var(--border)',
+                    panelNewBg: isLight ? 'rgba(99,102,241,0.09)' : 'rgba(99,102,241,0.05)',
+                    panelNewBorder: isLight ? 'rgba(99,102,241,0.22)' : 'rgba(99,102,241,0.12)',
+                    panelOldHead: 'var(--text-muted)',
+                    panelNewHead: isLight ? '#4f46e5' : '#818cf8',
+                    tableHeadOld: 'var(--text-muted)',
+                    tableHeadNew: 'var(--text-muted)',
+                    rowText: 'var(--text-main)',
+                    rowTextDim: 'var(--text-muted)',
+                    rowNoDim: 'var(--text-dim)',
+                    detailBg: 'var(--card-bg)',
+                    detailBorder: 'var(--border)',
+                    detailText: 'var(--text-muted)',
+                    detailTitle: 'var(--text-main)'
+                };
+
+                const badge = (kind, st) => {
+                    if (kind === 'unchanged') return '';
+                    if (kind === 'reordered') return `↕ ${st.oldPos || '?'}→${st.newPos || '?'}`;
+                    if (kind === 'renumbered') return `# ${st.oldNo || '?'}→${st.newNo || '?'}`;
+                    if (kind === 'text_changed') return '✎ Text';
+                    if (kind === 'added') return '+ Added';
+                    if (kind === 'removed') return '- Removed';
+                    return kindLabel[kind] || kind;
+                };
+
+                const rowStyle = (kind) => {
+                    if (kind === 'added') return 'background:rgba(34,197,94,0.09);border-left:3px solid #22c55e;';
+                    if (kind === 'removed') return 'background:rgba(239,68,68,0.09);border-left:3px solid #ef4444;';
+                    if (kind === 'text_changed') return 'background:rgba(250,204,21,0.08);border-left:3px solid #facc15;';
+                    if (kind === 'renumbered') return 'background:rgba(56,189,248,0.08);border-left:3px solid #38bdf8;';
+                    if (kind === 'reordered') return 'background:rgba(192,132,252,0.08);border-left:3px solid #c084fc;';
+                    return '';
+                };
+
+                const renderRow = (row, side) => {
+                    const st = (side === 'old' ? stateOld.get(row.id) : stateNew.get(row.id)) || { type: 'unchanged' };
+                    const k = st.type || 'unchanged';
+                    const no = row.no || '—';
+                    const txt = row.text || '—';
+                    const b = badge(k, st);
+                    return `<tr class="cmp-row" data-kind="${k}" data-key="${row.id}" style="border-bottom:1px solid var(--border);cursor:pointer;${rowStyle(k)}">
+                        <td style="padding:8px 10px;font-weight:700;white-space:nowrap;color:${k === 'unchanged' ? cmpUI.rowNoDim : cmpUI.rowText}">${no}</td>
+                        <td style="padding:8px 10px;line-height:1.45;color:${k === 'unchanged' ? cmpUI.rowNoDim : cmpUI.rowTextDim}">${txt}</td>
+                        <td style="padding:8px 10px;white-space:nowrap">${b ? `<span style="font-size:10px;font-weight:700;color:${kindColor[k]};border:1px solid ${kindColor[k]}55;padding:2px 6px;border-radius:999px">${b}</span>` : ''}</td>
+                    </tr>`;
+                };
+
+                body.innerHTML = `
+                <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;padding:10px 12px;background:${cmpUI.shellBg};border:1px solid ${cmpUI.shellBorder};border-radius:10px">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        ${['added', 'removed', 'text_changed', 'renumbered', 'reordered'].map(k => `<button class="cmp-chip active" data-kind="${k}" style="background:transparent;border:1px solid ${kindColor[k]}55;color:${kindColor[k]};font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer">${kindLabel[k]} (${summary[k] || 0})</button>`).join('')}
+                        <button class="cmp-chip" data-kind="unchanged" style="opacity:0.45;background:transparent;border:1px solid #64748b55;color:#64748b;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer">${kindLabel.unchanged} (${summary.unchanged || 0})</button>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${cmpUI.shellText};cursor:pointer">
+                        <input id="cmp-hide-unchanged" type="checkbox" checked style="accent-color:#6366f1"> Hide unchanged
+                    </label>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;max-height:62vh;overflow-y:auto;padding-right:4px">
+                    <div style="background:${cmpUI.panelOldBg};border:1px solid ${cmpUI.panelOldBorder};border-radius:12px;padding:14px">
+                        <div style="font-weight:700;color:${cmpUI.panelOldHead};margin-bottom:10px;font-size:12px;text-transform:uppercase;letter-spacing:0.05em">Current Active (V${vO?.meta?.version || '—'})</div>
+                        ${!vO?.meta ? `<div style="color:#475569;font-size:12px;padding:20px;text-align:center">No active version found.</div>` : `
+                        <table style="width:100%;border-collapse:collapse;font-size:12px">
+                            <thead><tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadOld};font-size:11px">No</th><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadOld};font-size:11px">Element Text</th><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadOld};font-size:11px">Type</th></tr></thead>
+                            <tbody>${oldElements.map(r => renderRow(r, 'old')).join('')}</tbody>
+                        </table>`}
+                    </div>
+
+                    <div style="background:${cmpUI.panelNewBg};border:1px solid ${cmpUI.panelNewBorder};border-radius:12px;padding:14px">
+                        <div style="font-weight:700;color:${cmpUI.panelNewHead};margin-bottom:10px;font-size:12px;text-transform:uppercase;letter-spacing:0.05em">Proposed New (V${vN?.meta?.version || '—'})</div>
+                        <table style="width:100%;border-collapse:collapse;font-size:12px">
+                            <thead><tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadNew};font-size:11px">No</th><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadNew};font-size:11px">Element Text</th><th style="text-align:left;padding:8px 10px;color:${cmpUI.tableHeadNew};font-size:11px">Type</th></tr></thead>
+                            <tbody>${newElements.map(r => renderRow(r, 'new')).join('')}</tbody>
                         </table>
-                    `}
+                    </div>
                 </div>
-                <!-- Column New -->
-                <div style="background:rgba(99,102,241,0.05);border:1px solid rgba(99,102,241,0.1);border-radius:12px;padding:12px">
-                    <div style="font-weight:700;color:#818cf8;margin-bottom:12px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">Proposed New (V${vN.meta.version})</div>
-                    <table style="width:100%;border-collapse:collapse;font-size:11px;color:#e2e8f0">
-                        <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><th style="text-align:left;padding:6px">No</th><th style="text-align:left;padding:6px">Element Text</th></tr></thead>
-                        <tbody>${vN.elements.map(e => `<tr style="border-bottom:1px solid rgba(255,255,255,0.05)"><td style="padding:6px;font-weight:700">${e.elem_no || e.element_number || '—'}</td><td style="padding:6px">${e.elem_text || e.element_text || '—'}</td></tr>`).join('')}</tbody>
-                    </table>
-                </div>
-            </div>`;
-                body.innerHTML = h;
-                // Repurpose Save button for approval if it was pending
-                // For simplicity, just close or keep the flow. User can close and then click 'Approve' in table.
+
+                <div id="cmp-detail" style="margin-top:14px;padding:12px 14px;background:${cmpUI.detailBg};border:1px solid ${cmpUI.detailBorder};border-radius:10px;font-size:12px;color:${cmpUI.detailText}">
+                    Select any highlighted row to view exact old/new details and impact.
+                </div>`;
+
+                const filterState = {
+                    added: true,
+                    removed: true,
+                    text_changed: true,
+                    renumbered: true,
+                    reordered: true,
+                    unchanged: false
+                };
+
+                const applyFilter = () => {
+                    const hideUnchanged = document.getElementById('cmp-hide-unchanged')?.checked;
+                    document.querySelectorAll('.cmp-row').forEach(r => {
+                        const kind = r.dataset.kind || 'unchanged';
+                        const show = kind === 'unchanged'
+                            ? (!hideUnchanged && !!filterState.unchanged)
+                            : !!filterState[kind];
+                        r.style.display = show ? '' : 'none';
+                    });
+                };
+
+                document.querySelectorAll('.cmp-chip').forEach(chip => {
+                    chip.addEventListener('click', function () {
+                        const k = this.dataset.kind;
+                        filterState[k] = !filterState[k];
+                        this.classList.toggle('active', !!filterState[k]);
+                        this.style.opacity = filterState[k] ? '1' : '0.45';
+                        applyFilter();
+                    });
+                });
+                const hideChk = document.getElementById('cmp-hide-unchanged');
+                if (hideChk) hideChk.addEventListener('change', applyFilter);
+                applyFilter();
+
+                document.querySelectorAll('.cmp-row').forEach(r => {
+                    r.addEventListener('click', function () {
+                        const info = detailMap.get(this.dataset.key);
+                        const kind = this.dataset.kind || 'unchanged';
+                        const impact = kind === 'added' || kind === 'text_changed' || kind === 'renumbered'
+                            ? 'Creator action: Upload full or step-wise video for impacted step(s).'
+                            : kind === 'removed'
+                                ? 'System action: Retire/archive old step video linkage.'
+                                : kind === 'reordered'
+                                    ? 'No mandatory video upload. Sequence/order update only.'
+                                    : 'No action required.';
+                        document.getElementById('cmp-detail').innerHTML = `
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+                                <div style="font-size:12px;font-weight:700;color:${cmpUI.detailTitle}">${info?.caseType || 'Change Detail'}</div>
+                                <span style="font-size:10px;font-weight:700;color:${kindColor[kind] || '#94a3b8'};border:1px solid ${(kindColor[kind] || '#94a3b8')}55;padding:2px 8px;border-radius:999px">${kindLabel[kind] || kind}</span>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                                <div style="background:${cmpUI.panelOldBg};border:1px solid ${cmpUI.detailBorder};border-radius:8px;padding:8px 10px">
+                                    <div style="font-size:10px;color:${cmpUI.tableHeadOld};text-transform:uppercase;font-weight:700;margin-bottom:3px">Old</div>
+                                    <div style="font-size:11px;color:${cmpUI.rowText}"><b>${info?.oldNo || '—'}</b> — ${info?.oldText || '—'}</div>
+                                </div>
+                                <div style="background:${cmpUI.panelNewBg};border:1px solid ${cmpUI.panelNewBorder};border-radius:8px;padding:8px 10px">
+                                    <div style="font-size:10px;color:${cmpUI.panelNewHead};text-transform:uppercase;font-weight:700;margin-bottom:3px">New</div>
+                                    <div style="font-size:11px;color:${cmpUI.rowText}"><b>${info?.newNo || '—'}</b> — ${info?.newText || '—'}</div>
+                                </div>
+                            </div>
+                            <div style="margin-top:8px;font-size:11px;color:${cmpUI.detailText}">${info?.note || ''}</div>
+                            <div style="margin-top:6px;font-size:11px;color:#a5b4fc">${impact}</div>`;
+                    });
+                });
             } catch (e) { body.innerHTML = `<div style="color:#fca5a5;padding:20px">${e.message}</div>`; }
         }
 
@@ -8122,6 +8614,521 @@
             </div>
         </div>
     </div>
+
+    <!-- ================================================================
+     NOTIFICATION & CHANGE TRACKER JAVASCRIPT
+    ================================================================ -->
+    <script>
+    (function() {
+        // ===== CSS animations =====
+        const notifStyle = document.createElement('style');
+        notifStyle.textContent = `
+            @keyframes slideInRight { from { transform: translateX(100%); opacity: 0 } to { transform: translateX(0); opacity: 1 } }
+            .notif-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; position: relative }
+            .notif-card:hover { background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.2); transform: translateX(-2px) }
+            .notif-card.unread { border-left: 3px solid #818cf8 }
+            .notif-card.unread::before { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: #6366f1; border-radius: 50% }
+            .notif-type-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0 }
+            .notif-type-icon.gspas_change { background: rgba(34,197,94,0.12); color: #4ade80 }
+            .notif-type-icon.change_tracker_created { background: rgba(6,182,212,0.12); color: #22d3ee }
+            .notif-type-icon.video_upload_required { background: rgba(245,158,11,0.12); color: #fbbf24 }
+            .notif-type-icon.acknowledgment_required { background: rgba(168,85,247,0.12); color: #c084fc }
+            .ct-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 20px; transition: all 0.2s }
+            .ct-card:hover { border-color: rgba(6,182,212,0.3); background: rgba(6,182,212,0.03) }
+            .ct-progress-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden; margin-top: 12px }
+            .ct-progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; background: linear-gradient(90deg, #6366f1, #06b6d4) }
+            .ct-status-badge { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px }
+            .ct-status-badge.pending { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2) }
+            .ct-status-badge.in_progress { background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.2) }
+            .ct-status-badge.completed { background: rgba(34,197,94,0.12); color: #4ade80; border: 1px solid rgba(34,197,94,0.2) }
+            .diff-section { margin-bottom: 16px }
+            .diff-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px }
+            .diff-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border-radius: 8px; margin-bottom: 4px; font-size: 12px }
+            .diff-row.added { background: rgba(34,197,94,0.08); border-left: 3px solid #22c55e }
+            .diff-row.removed { background: rgba(239,68,68,0.08); border-left: 3px solid #ef4444 }
+            .diff-row.modified { background: rgba(250,204,21,0.08); border-left: 3px solid #facc15 }
+            .diff-elem-no { font-weight: 800; font-family: 'JetBrains Mono', monospace; min-width: 60px; flex-shrink: 0 }
+            .diff-elem-text { color: #94a3b8; flex: 1 }
+            .ack-btn { padding: 8px 20px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: all 0.2s }
+            .ack-btn:hover { transform: scale(1.02) }
+            .ack-btn.primary { background: linear-gradient(135deg, #6366f1, #818cf8); color: #fff }
+            .ack-btn.success { background: linear-gradient(135deg, #10b981, #34d399); color: #fff }
+            .ack-btn.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none }
+        `;
+        document.head.appendChild(notifStyle);
+
+        const _api = typeof api === 'function' ? api : async function(path, opts = {}) {
+            const token = localStorage.getItem('token');
+            opts.headers = Object.assign({ 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, opts.headers || {});
+            const res = await fetch(path, opts);
+            if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || res.statusText); }
+            return res.json();
+        };
+
+        // ===== Notification Bell & Badge =====
+        let _notifData = [];
+
+        async function pollNotifCount() {
+            try {
+                const data = await _api('/notifications/count');
+                const badge = document.getElementById('notifBadge');
+                if (badge) {
+                    if (data.unread > 0) {
+                        badge.textContent = data.unread > 99 ? '99+' : data.unread;
+                        badge.style.display = 'flex';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                }
+            } catch (_) { }
+        }
+
+        // Poll every 30s
+        pollNotifCount();
+        setInterval(pollNotifCount, 30000);
+
+        // ===== Notification Panel =====
+        window.toggleNotifPanel = function() {
+            const overlay = document.getElementById('notifPanelOverlay');
+            if (overlay.style.display === 'none') {
+                overlay.style.display = 'block';
+                loadNotifications();
+            } else {
+                overlay.style.display = 'none';
+            }
+        };
+
+        window.closeNotifPanel = function() {
+            document.getElementById('notifPanelOverlay').style.display = 'none';
+        };
+
+        async function loadNotifications() {
+            const list = document.getElementById('notifList');
+            list.innerHTML = '<div style="padding:40px; text-align:center; color:#475569"><div class="spinner"></div></div>';
+            try {
+                _notifData = await _api('/notifications');
+                if (_notifData.length === 0) {
+                    list.innerHTML = '<div style="text-align:center; padding:60px 20px; color:#475569"><i class="fa-solid fa-bell-slash" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.3"></i><div style="font-size:13px">No notifications yet</div><div style="font-size:11px; margin-top:4px; opacity:0.6">You\'ll be notified when GSPAS changes happen</div></div>';
+                    return;
+                }
+                list.innerHTML = _notifData.map(n => _renderNotifCard(n)).join('');
+            } catch (e) {
+                list.innerHTML = `<div style="text-align:center; padding:40px; color:#ef4444">${e.message}</div>`;
+            }
+        }
+
+        function _renderNotifCard(n) {
+            const typeIcons = {
+                'gspas_change': '<i class="fa-solid fa-code-branch"></i>',
+                'change_tracker_created': '<i class="fa-solid fa-arrows-rotate"></i>',
+                'video_upload_required': '<i class="fa-solid fa-video"></i>',
+                'acknowledgment_required': '<i class="fa-solid fa-check-double"></i>'
+            };
+            const icon = typeIcons[n.type] || '<i class="fa-solid fa-bell"></i>';
+            const ago = _timeAgo(n.created_at);
+            const unreadCls = n.is_read ? '' : ' unread';
+            const ackedBadge = n.is_acknowledged
+                ? '<span style="background:rgba(34,197,94,0.12); color:#4ade80; font-size:9px; padding:2px 8px; border-radius:4px; font-weight:700">✓ Acknowledged</span>'
+                : '';
+
+            const cs = n.change_summary || {};
+            let chips = '';
+            if (cs.added_count) chips += `<span style="color:#4ade80; font-size:10px">+${cs.added_count} added</span> `;
+            if (cs.removed_count) chips += `<span style="color:#f87171; font-size:10px">-${cs.removed_count} removed</span> `;
+            if (cs.modified_count) chips += `<span style="color:#fbbf24; font-size:10px">~${cs.modified_count} modified</span>`;
+
+            return `
+            <div class="notif-card${unreadCls}" onclick="openNotifDetail('${n._id}')">
+                <div style="display:flex; gap:12px; align-items:flex-start">
+                    <div class="notif-type-icon ${n.type}">${icon}</div>
+                    <div style="flex:1; min-width:0">
+                        <div style="font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:3px">${n.title}</div>
+                        <div style="font-size:11px; color:#94a3b8; margin-bottom:6px; line-height:1.4">${n.message}</div>
+                        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap">
+                            ${n.gspas_number ? `<span style="background:rgba(99,102,241,0.1); color:#a5b4fc; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:600">${n.gspas_number}</span>` : ''}
+                            ${chips}
+                            ${ackedBadge}
+                        </div>
+                    </div>
+                    <div style="font-size:10px; color:#475569; white-space:nowrap; flex-shrink:0">${ago}</div>
+                </div>
+            </div>`;
+        }
+
+        // ===== Notification Detail Modal =====
+        window.openNotifDetail = async function(notifId) {
+            const overlay = document.getElementById('notifDetailOverlay');
+            const body = document.getElementById('notifDetailBody');
+            overlay.style.display = 'flex';
+            body.innerHTML = '<div style="padding:40px; text-align:center; color:#475569"><div class="spinner"></div></div>';
+
+            try {
+                const data = await _api(`/notifications/${notifId}/detail`);
+                document.getElementById('notifDetailTitle').textContent = data.title || 'Notification Detail';
+                body.innerHTML = _renderNotifDetail(data);
+                // Mark read & refresh badge
+                if (!data.is_read) {
+                    await _api(`/notifications/${notifId}/read`, { method: 'PUT' });
+                    pollNotifCount();
+                }
+            } catch (e) {
+                body.innerHTML = `<div style="color:#ef4444; padding:40px; text-align:center">${e.message}</div>`;
+            }
+        };
+
+        window.closeNotifDetail = function() {
+            document.getElementById('notifDetailOverlay').style.display = 'none';
+        };
+
+        function _renderNotifDetail(data) {
+            const cs = data.change_summary || {};
+            const added = cs.added || [];
+            const removed = cs.removed || [];
+            const modified = cs.modified || [];
+
+            let html = '';
+
+            // Header info
+            html += `<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:24px">
+                <div style="background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.15); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:10px; color:#818cf8; font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px">GSPAS Number</div>
+                    <div style="font-size:16px; font-weight:800; color:#e2e8f0">${data.gspas_number || '-'}</div>
+                </div>
+                <div style="background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.15); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:10px; color:#22d3ee; font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px">Type</div>
+                    <div style="font-size:14px; font-weight:700; color:#e2e8f0">${data.type === 'gspas_change' ? 'GSPAS Version Change' : data.type === 'change_tracker_created' ? 'Change Tracker' : data.type}</div>
+                </div>
+                <div style="background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.15); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:10px; color:#c084fc; font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px">Status</div>
+                    <div style="font-size:14px; font-weight:700; color:${data.is_acknowledged ? '#4ade80' : '#fbbf24'}">${data.is_acknowledged ? '✓ Acknowledged' : '⏳ Pending'}</div>
+                </div>
+            </div>`;
+
+            // Message
+            html += `<div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:16px; margin-bottom:20px">
+                <div style="font-size:13px; color:#cbd5e1; line-height:1.5">${data.message}</div>
+            </div>`;
+
+            // Diff Legend
+            if (added.length || removed.length || modified.length) {
+                html += `<div style="display:flex; gap:16px; margin-bottom:16px; padding:10px 14px; background:rgba(0,0,0,0.2); border-radius:8px">
+                    <div style="display:flex; align-items:center; gap:6px; font-size:11px"><span style="width:10px;height:10px;border-radius:2px;background:#22c55e;display:inline-block"></span><span style="color:#94a3b8">Added (${added.length})</span></div>
+                    <div style="display:flex; align-items:center; gap:6px; font-size:11px"><span style="width:10px;height:10px;border-radius:2px;background:#ef4444;display:inline-block"></span><span style="color:#94a3b8">Removed (${removed.length})</span></div>
+                    <div style="display:flex; align-items:center; gap:6px; font-size:11px"><span style="width:10px;height:10px;border-radius:2px;background:#facc15;display:inline-block"></span><span style="color:#94a3b8">Modified (${modified.length})</span></div>
+                </div>`;
+            }
+
+            // Added elements
+            if (added.length) {
+                html += `<div class="diff-section">
+                    <div class="diff-section-title" style="color:#4ade80"><i class="fa-solid fa-plus-circle"></i> New Steps Added</div>
+                    ${added.map(e => `<div class="diff-row added">
+                        <span class="diff-elem-no" style="color:#22c55e">${e.elem_no}</span>
+                        <span class="diff-elem-text">${e.elem_text || ''}</span>
+                    </div>`).join('')}
+                </div>`;
+            }
+
+            // Removed elements
+            if (removed.length) {
+                html += `<div class="diff-section">
+                    <div class="diff-section-title" style="color:#f87171"><i class="fa-solid fa-minus-circle"></i> Steps Removed</div>
+                    ${removed.map(e => `<div class="diff-row removed">
+                        <span class="diff-elem-no" style="color:#ef4444">${e.elem_no}</span>
+                        <span class="diff-elem-text" style="text-decoration:line-through">${e.elem_text || ''}</span>
+                    </div>`).join('')}
+                </div>`;
+            }
+
+            // Modified elements
+            if (modified.length) {
+                html += `<div class="diff-section">
+                    <div class="diff-section-title" style="color:#fbbf24"><i class="fa-solid fa-pen-to-square"></i> Steps Modified</div>
+                    ${modified.map(e => `<div class="diff-row modified">
+                        <span class="diff-elem-no" style="color:#facc15">${e.elem_no}</span>
+                        <div style="flex:1">
+                            <div style="color:#f87171; font-size:11px; margin-bottom:2px; text-decoration:line-through">${e.old_text || ''}</div>
+                            <div style="color:#4ade80; font-size:11px">${e.new_text || ''}</div>
+                        </div>
+                    </div>`).join('')}
+                </div>`;
+            }
+
+            // Tracker info (if available)
+            if (data.tracker) {
+                const t = data.tracker;
+                const opsDone = (t.operator_acks || []).filter(o => o.acknowledged).length;
+                const opsTotal = (t.operator_acks || []).length;
+                html += `<div style="margin-top:20px; border-top:1px solid rgba(255,255,255,0.06); padding-top:20px">
+                    <div style="font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:12px"><i class="fa-solid fa-chart-pie" style="color:#818cf8; margin-right:6px"></i> Change Tracker Status</div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px">
+                        <div style="background:rgba(255,255,255,0.02); border-radius:8px; padding:12px; text-align:center">
+                            <div style="font-size:18px; font-weight:800; color:${t.creator_acknowledged ? '#4ade80' : '#fbbf24'}">${t.creator_acknowledged ? '✓' : '⏳'}</div>
+                            <div style="font-size:10px; color:#64748b; margin-top:4px">Creator Ack</div>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); border-radius:8px; padding:12px; text-align:center">
+                            <div style="font-size:18px; font-weight:800; color:#e2e8f0">${opsDone}/${opsTotal}</div>
+                            <div style="font-size:10px; color:#64748b; margin-top:4px">Operators Acked</div>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); border-radius:8px; padding:12px; text-align:center">
+                            <div style="font-size:18px; font-weight:800; color:#e2e8f0">${(t.videos_uploaded || []).length}/${(t.videos_required || []).length}</div>
+                            <div style="font-size:10px; color:#64748b; margin-top:4px">Videos Uploaded</div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            // Action button
+            if (!data.is_acknowledged) {
+                html += `<div style="margin-top:24px; text-align:center">
+                    <button class="ack-btn primary" onclick="acknowledgeNotif('${data._id}')">
+                        <i class="fa-solid fa-check-double" style="margin-right:6px"></i> Acknowledge & Confirm
+                    </button>
+                </div>`;
+            } else {
+                html += `<div style="margin-top:24px; text-align:center">
+                    <button class="ack-btn success disabled">
+                        <i class="fa-solid fa-circle-check" style="margin-right:6px"></i> Already Acknowledged
+                    </button>
+                </div>`;
+            }
+
+            return html;
+        }
+
+        window.acknowledgeNotif = async function(notifId) {
+            try {
+                await _api(`/notifications/${notifId}/acknowledge`, { method: 'PUT' });
+                showToast('Change acknowledged successfully', '✓');
+                closeNotifDetail();
+                pollNotifCount();
+                loadNotifications();
+            } catch (e) {
+                showToast('Failed: ' + e.message, '✗');
+            }
+        };
+
+        window.markAllNotifRead = async function() {
+            try {
+                await _api('/notifications/read-all', { method: 'PUT' });
+                pollNotifCount();
+                loadNotifications();
+                showToast('All notifications marked as read', '✓');
+            } catch (e) {
+                showToast('Failed: ' + e.message, '✗');
+            }
+        };
+
+        // ===== Change Tracker Panel =====
+        window.loadChangeTracker = async function() {
+            const grid = document.getElementById('ct-grid');
+            if (!grid) return;
+            grid.innerHTML = '<div style="padding:80px; text-align:center; color:#475569; grid-column:1/-1"><div class="spinner"></div></div>';
+            try {
+                const statusFilter = document.getElementById('ct-status-filter')?.value || '';
+                const url = statusFilter ? `/admin/change-tracker?status=${statusFilter}` : '/admin/change-tracker';
+                const trackers = await _api(url);
+
+                const cnt = document.getElementById('cnt-changetracker');
+                if (cnt) cnt.textContent = trackers.length;
+                const tc = document.getElementById('title-count-changetracker');
+                if (tc) tc.textContent = trackers.length;
+
+                if (trackers.length === 0) {
+                    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:80px 20px">
+                        <i class="fa-solid fa-arrows-rotate" style="font-size:40px; color:#1e293b; margin-bottom:16px; display:block"></i>
+                        <div style="font-size:15px; font-weight:700; color:#475569">No change trackers</div>
+                        <div style="font-size:12px; color:#334155; margin-top:6px">When GSPAS versions are approved, change trackers will appear here</div>
+                    </div>`;
+                    return;
+                }
+
+                grid.innerHTML = trackers.map(t => _renderTrackerCard(t)).join('');
+            } catch (e) {
+                grid.innerHTML = `<div style="grid-column:1/-1; padding:40px; text-align:center; color:#ef4444">${e.message}</div>`;
+            }
+        };
+
+        function _renderTrackerCard(t) {
+            const statusCls = (t.status || 'pending').replace(/ /g, '_');
+            const cs = t.change_summary || {};
+            const ago = _timeAgo(t.created_at);
+
+            return `
+            <div class="ct-card" onclick="openTrackerDetail('${t._id}')">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px">
+                    <div>
+                        <div style="font-size:15px; font-weight:800; color:#e2e8f0">${t.gspas_number || '-'}</div>
+                        <div style="font-size:11px; color:#64748b; margin-top:2px">V${t.old_version || '?'} → V${t.new_version || '?'} · ${ago}</div>
+                    </div>
+                    <span class="ct-status-badge ${statusCls}">${t.status || 'pending'}</span>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap">
+                    ${cs.added_count ? `<span style="background:rgba(34,197,94,0.1); color:#4ade80; font-size:10px; padding:3px 8px; border-radius:5px">+${cs.added_count} added</span>` : ''}
+                    ${cs.removed_count ? `<span style="background:rgba(239,68,68,0.1); color:#f87171; font-size:10px; padding:3px 8px; border-radius:5px">-${cs.removed_count} removed</span>` : ''}
+                    ${cs.modified_count ? `<span style="background:rgba(250,204,21,0.1); color:#fbbf24; font-size:10px; padding:3px 8px; border-radius:5px">~${cs.modified_count} modified</span>` : ''}
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; font-size:11px">
+                    <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center">
+                        <div style="font-weight:800; color:${t.creator_done ? '#4ade80' : '#fbbf24'}">${t.creator_done ? '✓' : '⏳'}</div>
+                        <div style="color:#64748b; font-size:9px; margin-top:2px">Creator</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center">
+                        <div style="font-weight:800; color:#e2e8f0">${t.ops_acked || 0}/${t.ops_total || 0}</div>
+                        <div style="color:#64748b; font-size:9px; margin-top:2px">Operators</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center">
+                        <div style="font-weight:800; color:#e2e8f0">${t.vids_done || 0}/${t.vids_required || 0}</div>
+                        <div style="color:#64748b; font-size:9px; margin-top:2px">Videos</div>
+                    </div>
+                </div>
+
+                <div class="ct-progress-bar">
+                    <div class="ct-progress-fill" style="width:${t.completion_pct || 0}%"></div>
+                </div>
+                <div style="text-align:right; font-size:10px; color:#64748b; margin-top:4px">${t.completion_pct || 0}% complete</div>
+            </div>`;
+        }
+
+        window.openTrackerDetail = async function(trackerId) {
+            const overlay = document.getElementById('notifDetailOverlay');
+            const body = document.getElementById('notifDetailBody');
+            const title = document.getElementById('notifDetailTitle');
+            overlay.style.display = 'flex';
+            body.innerHTML = '<div style="padding:40px; text-align:center; color:#475569"><div class="spinner"></div></div>';
+
+            try {
+                const t = await _api(`/admin/change-tracker/${trackerId}`);
+                title.textContent = `Change Tracker: ${t.gspas_number} V${t.old_version}→V${t.new_version}`;
+                body.innerHTML = _renderTrackerDetailBody(t);
+            } catch (e) {
+                body.innerHTML = `<div style="color:#ef4444; padding:40px; text-align:center">${e.message}</div>`;
+            }
+        };
+
+        function _renderTrackerDetailBody(t) {
+            const cs = t.change_summary || {};
+            const added = cs.added || [];
+            const removed = cs.removed || [];
+            const modified = cs.modified || [];
+            const ops = t.operator_acks || [];
+            const stns = t.affected_stations || [];
+
+            let html = '';
+
+            // Summary
+            html += `<div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-bottom:24px">
+                <div style="background:rgba(34,197,94,0.08); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:22px; font-weight:800; color:#4ade80">${added.length}</div>
+                    <div style="font-size:10px; color:#64748b; margin-top:2px">Added</div>
+                </div>
+                <div style="background:rgba(239,68,68,0.08); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:22px; font-weight:800; color:#f87171">${removed.length}</div>
+                    <div style="font-size:10px; color:#64748b; margin-top:2px">Removed</div>
+                </div>
+                <div style="background:rgba(250,204,21,0.08); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:22px; font-weight:800; color:#fbbf24">${modified.length}</div>
+                    <div style="font-size:10px; color:#64748b; margin-top:2px">Modified</div>
+                </div>
+                <div style="background:rgba(99,102,241,0.08); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:22px; font-weight:800; color:#a5b4fc">${stns.length}</div>
+                    <div style="font-size:10px; color:#64748b; margin-top:2px">Stations</div>
+                </div>
+                <div style="background:rgba(168,85,247,0.08); border-radius:10px; padding:14px; text-align:center">
+                    <div style="font-size:22px; font-weight:800; color:#c084fc">${ops.length}</div>
+                    <div style="font-size:10px; color:#64748b; margin-top:2px">Operators</div>
+                </div>
+            </div>`;
+
+            // Affected Stations
+            if (stns.length) {
+                html += `<div style="margin-bottom:16px"><div style="font-size:12px; font-weight:700; color:#818cf8; margin-bottom:8px">Affected Stations</div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap">${stns.map(s => `<span style="background:rgba(99,102,241,0.1); color:#a5b4fc; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:600">${s.station_code}</span>`).join('')}</div></div>`;
+            }
+
+            // Diff sections
+            if (added.length) {
+                html += `<div class="diff-section"><div class="diff-section-title" style="color:#4ade80"><i class="fa-solid fa-plus-circle"></i> New Steps — Videos Required</div>
+                    ${added.map(e => {
+                        const uploaded = (t.videos_uploaded || []).includes(e.elem_no);
+                        return `<div class="diff-row added"><span class="diff-elem-no" style="color:#22c55e">${e.elem_no}</span><span class="diff-elem-text">${e.elem_text || ''}</span><span style="font-size:10px; color:${uploaded ? '#4ade80' : '#f59e0b'}; font-weight:700">${uploaded ? '✓ Video' : '⏳ Needs Video'}</span></div>`;
+                    }).join('')}</div>`;
+            }
+            if (removed.length) {
+                html += `<div class="diff-section"><div class="diff-section-title" style="color:#f87171"><i class="fa-solid fa-minus-circle"></i> Steps Removed</div>
+                    ${removed.map(e => `<div class="diff-row removed"><span class="diff-elem-no" style="color:#ef4444">${e.elem_no}</span><span class="diff-elem-text" style="text-decoration:line-through">${e.elem_text || ''}</span></div>`).join('')}</div>`;
+            }
+            if (modified.length) {
+                html += `<div class="diff-section"><div class="diff-section-title" style="color:#fbbf24"><i class="fa-solid fa-pen-to-square"></i> Steps Modified</div>
+                    ${modified.map(e => `<div class="diff-row modified"><span class="diff-elem-no" style="color:#facc15">${e.elem_no}</span><div style="flex:1"><div style="color:#f87171; font-size:11px; text-decoration:line-through">${e.old_text || ''}</div><div style="color:#4ade80; font-size:11px; margin-top:2px">${e.new_text || ''}</div></div></div>`).join('')}</div>`;
+            }
+
+            // Operator Acknowledgments
+            html += `<div style="margin-top:20px; border-top:1px solid rgba(255,255,255,0.06); padding-top:20px">
+                <div style="font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:12px"><i class="fa-solid fa-users" style="color:#c084fc; margin-right:6px"></i> Operator Acknowledgments</div>`;
+            if (ops.length === 0) {
+                html += '<div style="font-size:12px; color:#475569; padding:12px">No operators assigned to affected stations</div>';
+            } else {
+                html += ops.map(op => `
+                    <div style="display:flex; align-items:center; gap:12px; padding:10px 14px; background:rgba(255,255,255,0.02); border-radius:8px; margin-bottom:6px">
+                        <div style="width:32px; height:32px; border-radius:8px; background:${op.acknowledged ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.15)'}; display:flex; align-items:center; justify-content:center; font-size:13px; color:${op.acknowledged ? '#4ade80' : '#fbbf24'}">
+                            ${op.acknowledged ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-clock"></i>'}
+                        </div>
+                        <div style="flex:1">
+                            <div style="font-size:12px; font-weight:700; color:#e2e8f0">${op.name || 'Unknown'}</div>
+                            <div style="font-size:10px; color:#64748b">${op.qps_id || ''}</div>
+                        </div>
+                        <div style="font-size:10px; font-weight:700; color:${op.acknowledged ? '#4ade80' : '#fbbf24'}">${op.acknowledged ? '✓ Acknowledged' : '⏳ Pending'}</div>
+                    </div>`).join('');
+            }
+
+            // Creator status
+            html += `<div style="margin-top:16px"><div style="font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:8px"><i class="fa-solid fa-palette" style="color:#818cf8; margin-right:6px"></i> Creator Status</div>
+                <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; background:rgba(255,255,255,0.02); border-radius:8px">
+                    <div style="width:32px; height:32px; border-radius:8px; background:${t.creator_acknowledged ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.15)'}; display:flex; align-items:center; justify-content:center; font-size:13px; color:${t.creator_acknowledged ? '#4ade80' : '#fbbf24'}">
+                        ${t.creator_acknowledged ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-clock"></i>'}
+                    </div>
+                    <div style="font-size:12px; color:#e2e8f0">${t.creator_acknowledged ? 'Creator has acknowledged & uploaded videos' : 'Waiting for creator acknowledgment'}</div>
+                </div>
+            </div></div>`;
+
+            return html;
+        }
+
+        // ===== Panel navigation hook =====
+        const _origShowPanel = window.showPanel;
+        window.showPanel = function(n) {
+            if (typeof _origShowPanel === 'function') _origShowPanel(n);
+            // Ensure change tracker panel is toggled correctly
+            const ctPanel = document.getElementById('panel-changetracker');
+            if (ctPanel) {
+                if (n === 'changetracker') {
+                    ctPanel.classList.add('active');
+                    document.getElementById('topBarTitle').textContent = 'Change Tracker';
+                    document.getElementById('topBarBreadcrumb').textContent = 'JLR WES › Super Admin › Change Tracker';
+                    loadChangeTracker();
+                } else {
+                    ctPanel.classList.remove('active');
+                }
+            }
+        };
+
+        // Helper
+        function _timeAgo(iso) {
+            if (!iso) return '';
+            const diff = Date.now() - new Date(iso).getTime();
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return mins + 'm ago';
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) return hrs + 'h ago';
+            return Math.floor(hrs / 24) + 'd ago';
+        }
+
+    })();
+    </script>
 
 
 </body>
