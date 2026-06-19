@@ -207,20 +207,27 @@ async def batch_translate_text(text: str, source_lang: str, target_langs: List[s
 
     text_chunks = chunk_text(text)
 
-    for target_lang in target_langs:
+    async def translate_single_lang(target_lang):
         if target_lang == source_lang:
-            continue
+            return target_lang, text
         try:
             translator = GoogleTranslator(source=source_lang, target=target_lang)
             translated_full = []
             for chunk in text_chunks:
                 if chunk.strip():
-                    translated_full.append(translator.translate(chunk))
-            translations[target_lang] = "\n".join(translated_full)
+                    translated_chunk = await asyncio.to_thread(translator.translate, chunk)
+                    translated_full.append(translated_chunk)
+            return target_lang, "\n".join(translated_full)
         except Exception as e:
             logger.error(f"Translation error for {target_lang}: {str(e)}")
-            translations[target_lang] = text  # Fallback to original on failure
+            return target_lang, text
+
+    tasks = [translate_single_lang(lang) for lang in target_langs if lang != source_lang]
+    results = await asyncio.gather(*tasks)
+    for lang, trans_text in results:
+        translations[lang] = trans_text
     return translations
+
 
 async def batch_translate_transcript(transcript: str, source_lang: str) -> Dict[str, str]:
     target_langs = [lang for lang in SUPPORTED_LANGUAGES if lang != source_lang]
@@ -780,9 +787,8 @@ async def process_video(
                 video_id = str((await videos.insert_one(video_doc)).inserted_id)
 
             video_steps = get_video_steps_collection()
-            step_responses = []
-            
-            for step in steps_data:
+
+            async def process_single_step(step):
                 step_number = step.get("step_number")
                 start_time = step.get("start_time", 0.0)
                 end_time = step.get("end_time", 0.0)
@@ -798,19 +804,19 @@ async def process_video(
                 # Enforce minimum segment duration of 0.5s
                 if end_time - start_time < 0.5:
                     logger.warning(f"Step {step_number} has near-zero duration ({end_time - start_time:.3f}s), skipping")
-                    continue
+                    return None
                 
                 segment_filename = f"{base_name}_step_{step_number}.mp4"
                 segment_path = os.path.join(uploads_dir, segment_filename)
+                thumbnail_filename = f"{base_name}_step_{step_number}_thumb.jpg"
+                thumbnail_path = os.path.join(uploads_dir, thumbnail_filename)
 
                 try:
-                    trim_video_segment(perm_video_path, segment_path, start_time, end_time)
-                    thumbnail_filename = f"{base_name}_step_{step_number}_thumb.jpg"
-                    thumbnail_path = os.path.join(uploads_dir, thumbnail_filename)
-                    generate_thumbnail(perm_video_path, thumbnail_path, start_time + (end_time - start_time) / 2)
+                    await asyncio.to_thread(trim_video_segment, perm_video_path, segment_path, start_time, end_time)
+                    await asyncio.to_thread(generate_thumbnail, perm_video_path, thumbnail_path, start_time + (end_time - start_time) / 2)
                 except Exception as segment_err:
                     logger.error(f"Failed to generate segment for step {step_number}: {segment_err}")
-                    continue
+                    return None
 
                 # -- gspas enrichment --------------------------------------
                 elem_no = step.get("elem_no", "") or (gspas_elements[step_number-1].get("elem_no") if gspas_id and step_number <= len(gspas_elements) else "")
@@ -826,9 +832,6 @@ async def process_video(
                         matched_elem = gspas_elements[step_number-1]
                     
                     if matched_elem:
-                        # We NO LONGER override what_dict/why_dict with English-only text here.
-                        # The Gemini prompt has been updated to use the gspas/FMEA text as its basis
-                        # and provide professional translations into all 6 languages.
                         pass
 
                 step_doc = {
@@ -848,11 +851,17 @@ async def process_video(
                 }
                 await video_steps.insert_one(step_doc)
                 
-                step_responses.append(Step(
+                return Step(
                     number=step_number, start_time=start_time, end_time=end_time, 
                     text=how_dict.get("en", ""), title=what_dict.get("en", ""), 
                     segment_video_path=f"/uploads/{segment_filename}", thumbnail_path=f"/uploads/{thumbnail_filename}"
-                ))
+                )
+
+            # Process all steps in parallel threads
+            tasks = [process_single_step(s) for s in steps_data]
+            processed_results = await asyncio.gather(*tasks)
+            step_responses = [res for res in processed_results if res is not None]
+
             
             return ProcessingResult(video_path=f"/uploads/{safe_filename}", vtt_path=f"/uploads/{base_name}.vtt", steps=step_responses, transcript=transcript, video_id=video_id, detected_language="multilingual")
             

@@ -56,6 +56,9 @@ run_cmd([
     "--add-volume", volume_flag,
     "--add-volume-mount", mount_flag,
     "--use-http2",
+    "--cpu", "4",
+    "--memory", "8Gi",
+    "--timeout", "600",
     "--quiet"
 ])
 
