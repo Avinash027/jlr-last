@@ -535,17 +535,18 @@ async def process_video(
             # --- VERTEX AI / GCS PROCESSING ---
             logger.info("Uploading video to GCS for Vertex AI processing...")
             _gcs_blob_name = f"videos/{uuid.uuid4().hex}_{os.path.basename(video_path)}"
-            gcs_uri = _gcs_upload_video(video_path, _gcs_blob_name)
+            # Run GCS upload in a thread to avoid blocking the event loop
+            gcs_uri = await asyncio.to_thread(_gcs_upload_video, video_path, _gcs_blob_name)
             video_part = Part.from_uri(uri=gcs_uri, mime_type="video/mp4")
 
             try:
                 _vx_model = GenerativeModel(GEMINI_MODEL)
 
-                # --- STAGE 1: RELEVANCE CHECK ---
+                # Build prompts
                 gspas_elem_ctx = ""
                 if gspas_elements:
-                    lines = [f"  {e['elem_no']}: {e.get('elem_text','')}" for e in gspas_elements]
-                    gspas_elem_ctx = "\n".join(lines)
+                    ctx_lines = [f"  {e['elem_no']}: {e.get('elem_text','')}" for e in gspas_elements]
+                    gspas_elem_ctx = "\n".join(ctx_lines)
 
                 relevance_prompt = f"""
                 You are a manufacturing quality auditor. Your task is to perform a quick sanity check.
@@ -561,40 +562,22 @@ async def process_video(
                   "warning_message": "Describe mismatch if score < 7, else null"
                 }}
                 """
-                
-                logger.info("Pass 1: Checking video-to-GSPAS relevance...")
-                rel_resp = _vx_model.generate_content(
-                    [video_part, relevance_prompt],
-                    generation_config=GenerationConfig(response_mime_type="application/json")
-                )
-                rel_data = _parse_json_response(rel_resp.text)
-                score = rel_data.get("relevance_score", 10)
-                
-                if score < 7 and not force_proceed:
-                    _gcs_delete_blob(_gcs_blob_name)
-                    return ProcessingResult(
-                        status="warning",
-            relevance_score=score,
-                        warning_message=rel_data.get("warning_message", "Video does not strictly match GSPAS elements.")
-                    )
 
-                # --- STAGE 2: ENGLISH CORE + RISK EXTRACTION ---
-                # We force exactly N steps if GSPAS elements exist, else we let the model auto-detect logical steps.
-                lines = []
+                extraction_lines = []
                 for e in gspas_elements:
                     en = e['elem_no']
                     text = e.get('elem_text','')[:120]
                     fmea = gspas_fmea_map.get(en, "")
-                    lines.append(f"  {en}: {text} (GSPAS BASIS: {fmea})")
-                
+                    extraction_lines.append(f"  {en}: {text} (GSPAS BASIS: {fmea})")
+
                 if gspas_elements:
                     extraction_instruction = f"""
                 You are a world-class Industrial Engineer. Break down this video into EXACTLY {len(gspas_elements)} steps.
                 Each step [i] in your JSON MUST correspond to GSPAS Element [i] below.
-                
+
                 GSPAS REFERENCE:
-                {chr(10).join(lines)}
-                
+                {chr(10).join(extraction_lines)}
+
                 FOR EACH STEP:
                 1. Extract "how": Direct instruction on the physical actions seen in the video for this element.
                 2. Extract "why": Engineering reason (Combine GSPAS BASIS with any visual quality/safety observations you see).
@@ -602,7 +585,7 @@ async def process_video(
                 else:
                     extraction_instruction = """
                 You are a world-class Industrial Engineer. Break down this video into logical assembly steps (typically 4 to 10 steps depending on the complexity of the assembly process shown in the video).
-                
+
                 FOR EACH STEP:
                 1. Extract "how": Direct instruction on the physical actions seen in the video.
                 2. Extract "why": Engineering reason for this action (explain safety or quality rationale).
@@ -610,12 +593,12 @@ async def process_video(
 
                 extraction_prompt = f"""
                 {extraction_instruction}
-                
+
                 3. Generate "ai_pfmea": Identify 1-2 potential failure modes for the observed actions.
                 4. Generate "ai_control_plan": Identify 1-2 controls (Characteristic, Tolerance, Method).
-                
+
                 TONE: Imperative moody ("Grip", "Align").
-                
+
                 OUTPUT JSON SCHEMA (English only for now):
                 {{
                   "full_transcript_english": "...",
@@ -633,29 +616,51 @@ async def process_video(
                   ]
                 }}
                 """
-                
-                logger.info("Pass 2: Extracting English core and AI Risk analysis...")
-                main_resp = _vx_model.generate_content(
-                    [video_part, extraction_prompt],
-                    generation_config=GenerationConfig(response_mime_type="application/json")
+
+                # ── STAGE 1 + 2 RUN CONCURRENTLY (both need the video_part) ──
+                # Vertex AI SDK calls are synchronous/blocking, so we wrap them
+                # in asyncio.to_thread to run them in parallel on the thread pool.
+                def _run_relevance():
+                    return _vx_model.generate_content(
+                        [video_part, relevance_prompt],
+                        generation_config=GenerationConfig(response_mime_type="application/json")
+                    )
+
+                def _run_extraction():
+                    return _vx_model.generate_content(
+                        [video_part, extraction_prompt],
+                        generation_config=GenerationConfig(response_mime_type="application/json")
+                    )
+
+                logger.info("Pass 1+2 (concurrent): Checking relevance AND extracting English core...")
+                rel_resp, main_resp = await asyncio.gather(
+                    asyncio.to_thread(_run_relevance),
+                    asyncio.to_thread(_run_extraction)
                 )
-                
-                # Clean up GCS video after processing
-                _gcs_delete_blob(_gcs_blob_name)
-                
+
+                rel_data = _parse_json_response(rel_resp.text)
+                score = rel_data.get("relevance_score", 10)
+
+                if score < 7 and not force_proceed:
+                    await asyncio.to_thread(_gcs_delete_blob, _gcs_blob_name)
+                    return ProcessingResult(
+                        status="warning",
+                        relevance_score=score,
+                        warning_message=rel_data.get("warning_message", "Video does not strictly match GSPAS elements.")
+                    )
+
                 gemini_data = _parse_json_response(main_resp.text)
-                
                 transcript = gemini_data.get("full_transcript_english", "")
                 steps_en = gemini_data.get("steps", [])
 
-                # --- STAGE 3: MULTILINGUAL TRANSLATION PASS ---
+                # ── STAGE 3: TRANSLATION + GCS CLEANUP (run concurrently) ──
                 translation_prompt = f"""
                 Translate the following manufacturing SOP data into: Marathi (mr), Hindi (hi), Slovak (sk), Tamil (ta), and Telugu (te).
                 Maintain the JSON structure. Translate "what", "how", "why", and all fields inside "ai_pfmea" and "ai_control_plan".
-                
+
                 DATA TO TRANSLATE (JSON):
                 {json.dumps(steps_en)}
-                
+
                 OUTPUT:
                 A JSON array of steps where each step has keys:
                 "step_number", "start_time", "end_time",
@@ -666,18 +671,24 @@ async def process_video(
                 "ai_control_plan": {{"en": [...], "mr": [...], "hi": [...], "sk": [...], "ta": [...], "te": [...]}}
                 }}
                 """
-                
-                logger.info("Pass 3: Synthesizing multilingual translations...")
-                trans_resp = _vx_model.generate_content(
-                    translation_prompt,
-                    generation_config=GenerationConfig(response_mime_type="application/json")
+
+                def _run_translation():
+                    return _vx_model.generate_content(
+                        translation_prompt,
+                        generation_config=GenerationConfig(response_mime_type="application/json")
+                    )
+
+                logger.info("Pass 3 (+ GCS cleanup concurrent): Synthesizing multilingual translations...")
+                trans_resp, _ = await asyncio.gather(
+                    asyncio.to_thread(_run_translation),
+                    asyncio.to_thread(_gcs_delete_blob, _gcs_blob_name)
                 )
-                
+
                 steps_data = _parse_json_response(trans_resp.text)
                 logger.info(f"Vertex AI successfully extracted and translated {len(steps_data)} steps.")
             except Exception as e:
                 # Attempt cleanup on error
-                try: _gcs_delete_blob(_gcs_blob_name)
+                try: await asyncio.to_thread(_gcs_delete_blob, _gcs_blob_name)
                 except: pass
                 logger.error(f"Vertex AI Processing Error: {str(e)}")
                 raise HTTPException(status_code=500, detail=f"Gemini processing failed: {str(e)}")
@@ -1850,29 +1861,61 @@ async def admin_edit_logs(limit: int = 100, current_user: dict = Depends(require
 
 @app.get("/admin/all-videos")
 async def admin_all_videos(current_user: dict = Depends(require_admin)):
-    """Return all WES videos in the system with step counts and station info."""
+    """Return all WES videos in the system with step counts and station info.
+    PERF FIX: Uses aggregation pipeline to avoid N+1 DB queries for step counts.
+    """
     videos_col   = get_videos_collection()
-    steps_col    = get_video_steps_collection()
     stations_col = get_stations_collection()
+
+    # Single aggregation: join step counts and strip heavy fields in one pass
+    pipeline = [
+        {"$sort": {"uploaded_at": -1}},
+        {"$limit": 200},
+        {
+            "$lookup": {
+                "from": "video_steps",
+                "localField": "_id",
+                "foreignField": "video_id",
+                "as": "_step_docs"
+            }
+        },
+        {
+            "$addFields": {
+                "step_count": {"$size": "$_step_docs"}
+            }
+        },
+        {
+            "$project": {
+                "_step_docs": 0,
+                "transcript": 0,
+                "transcript_translations": 0,
+                "steps": 0
+            }
+        }
+    ]
+
+    raw_videos = await videos_col.aggregate(pipeline).to_list(200)
+
+    # Bulk-fetch all unique station IDs in one query
+    station_ids = list({v.get("station_id") for v in raw_videos if v.get("station_id")})
+    station_map = {}
+    for sid in station_ids:
+        try:
+            st = await stations_col.find_one({"_id": ObjectId(sid) if ObjectId.is_valid(sid) else sid})
+            if st:
+                station_map[sid] = st
+        except Exception:
+            pass
+
     videos = []
-    async for v in videos_col.find({}).sort("uploaded_at", -1).limit(200):
+    for v in raw_videos:
         doc = serialize_doc(v)
-        doc.pop("steps", None)
-        doc.pop("transcript", None)
-        doc.pop("transcript_translations", None)
-        # Add step count
-        step_count = await steps_col.count_documents({"video_id": v["_id"]})
-        doc["step_count"] = step_count
-        # Resolve station number
         station_id = v.get("station_id", "")
-        if station_id:
-            try:
-                station = await stations_col.find_one({"_id": ObjectId(station_id) if ObjectId.is_valid(station_id) else station_id})
-                doc["station_number"] = station.get("station_number", "") if station else ""
-                doc["station_name"]   = station.get("station_name", "") if station else ""
-            except Exception:
-                doc["station_number"] = ""
+        st = station_map.get(station_id)
+        doc["station_number"] = st.get("station_number", "") if st else ""
+        doc["station_name"]   = st.get("station_name", "") if st else ""
         videos.append(doc)
+
     return {"videos": videos, "total": len(videos)}
 
 @app.get("/admin/video-detail/{video_id}")

@@ -58,7 +58,10 @@ run_cmd([
     "--use-http2",
     "--cpu", "4",
     "--memory", "8Gi",
-    "--timeout", "600",
+    "--timeout", "3600",           # Max Cloud Run timeout (1hr) for long video processing
+    "--concurrency", "10",         # Each instance handles up to 10 concurrent requests
+    "--min-instances", "1",        # Keep at least 1 warm instance (avoids cold-start delays)
+    "--max-instances", "5",        # Auto-scale up to 5 instances under heavy load
     "--quiet"
 ])
 
