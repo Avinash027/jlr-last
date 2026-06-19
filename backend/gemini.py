@@ -1398,6 +1398,26 @@ async def get_video_details(video_id: str, current_user: dict = Depends(get_curr
         "elem_no": elem.get("elem_no") if elem else None
     }
 
+@app.get("/videos/{video_id}/stream")
+async def stream_video(video_id: str):
+    video = await get_videos_collection().find_one({"_id": ObjectId(video_id) if ObjectId.is_valid(video_id) else video_id})
+    if not video:
+        # Fallback element_id or WES lookup
+        video = await get_videos_collection().find_one({"$or": [{"element_id": video_id}, {"wes_number": video_id}]})
+        if not video:
+            raise HTTPException(status_code=404, detail="Video not found")
+            
+    video_path = video.get("video_path")
+    if not video_path:
+        raise HTTPException(status_code=400, detail="Video path not set for this video")
+        
+    filename = os.path.basename(video_path)
+    file_path = os.path.join(uploads_dir, filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Video file not found")
+        
+    return FileResponse(file_path, media_type="video/mp4")
+
 # ==================== TRANSLATION & Q&A ====================
 @app.post("/translate", response_model=TranslateResponse)
 async def translate_text(request: TranslateRequest):
